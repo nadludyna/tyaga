@@ -136,13 +136,18 @@ async function paste(pg, text) {
     }
     // 3. The tray menu: quiet and busy.
     if (look.w === 653) {
-      const ctx = await browser.newContext({ viewport: { width: 264, height: 246 }, colorScheme: look.theme, reducedMotion: 'reduce' });
+      // The menu's window (menuWidth, menuHeight in window_windows.go). It asks for what's going on
+      // every 0.7 s while open: the answer is the state being shown, not an empty one.
+      const ctx = await browser.newContext({ viewport: { width: 296, height: 290 }, colorScheme: look.theme, reducedMotion: 'reduce' });
       await ctx.addInitScript(([l, t]) => { try { localStorage.setItem('tyaga-lang', l); localStorage.setItem('tyaga-theme', t); } catch (e) {} }, [look.lang, look.theme]);
-      await ctx.route('**/api/tray', r => r.fulfill({ contentType: 'application/json', body: '{}' }));
+      let tray = {};
+      await ctx.route('**/api/tray', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(tray) }));
       const m = await ctx.newPage();
       await m.goto(url.replace('/?', '/menu?')); await sleep(900);
-      for (const [d, n] of [[{ busy: 0, std: true }, '13-menu-idle'], [{ busy: 3, title: 'Adele - Hello (Official Music Video)', progress: 34 }, '14-menu-busy']]) {
-        await m.evaluate(x => showNow(x), d); await sleep(300);
+      for (const [d, n] of [[{ busy: 0, std: true }, '13-menu-idle'],
+        [{ busy: 3, title: 'Adele - Hello (Official Music Video)', progress: 34, item: 34, size: '12 MB of 35 MB', speed: '2.4 MB/s', eta: '0:08', all: 11, n: 1, of: 3 }, '14-menu-busy']]) {
+        tray = d;
+        await m.evaluate(x => showNow(x), d); await sleep(900);
         await m.screenshot({ path: path.join(dir, `${tag}-${n}.png`), omitBackground: true });
       }
       await ctx.close();
