@@ -75,12 +75,7 @@ $env:CGO_ENABLED = "0"; go build -tags production -trimpath -ldflags "-s -w -H=w
 
 ### Checks
 
-- `go test ./...`: the Go tests (some need ffmpeg in PATH). `TYAGA_LIVE=1 go test -run Live -v` also asks the real YouTube, GitHub and Apple.
-- **The test stand** (`stand/README.md`): the real program against a fake yt-dlp that prints what the real one does, so every state can be seen without YouTube. On it:
-  - `stand/check.js` measures the page in every state for anything misaligned, cut off, overlapping or moving;
-  - `stand/scenarios.js` uses it the way people do (a chat message pasted, ten links, cancel, a failure, a playlist, the fishing line frame by frame) and checks what happens;
-  - `stand/snapshot.js` takes every state as a picture and compares two runs pixel by pixel: for a change that must not change how anything looks.
-- **CI** runs what a pull request touches. **Go** (a change to the Go side): `gofmt`, `go vet`, the Go tests, a Windows build. **Page** (anything but the docs): the page's scripts, the layout checks in both themes, both languages, wide and narrow, and the scenarios. Docs alone run nothing.
+`go test ./...` for the Go side, and the **test stand** (`stand/README.md`): the real program against a fake yt-dlp, so every state of the page can be looked at, measured and compared without YouTube. The full list of checks, and what CI runs, is in `CLAUDE.md`.
 
 ### Releases
 
@@ -100,7 +95,7 @@ Actions → **Release** → a version like `v2.1.0`. It builds `tyaga.exe` for W
 | `index.html`, `menu.html` | the whole page; the tray menu |
 | `stand/` | the test stand |
 | `CLAUDE.md` | the rules and checks for anyone (or any AI agent) changing the code |
-| `docs/` | how the page should behave (`ui-principles.md`), and why things are the way they are (`decisions.md`) |
+| `docs/` | how the window must behave (`ui-principles.md`); why things are the way they are, by topic (`decisions.md`) |
 
 ## The name
 

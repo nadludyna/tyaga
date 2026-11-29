@@ -39,7 +39,7 @@ way they are, and what was tried and rejected. Read both before changing the pag
    of file the program or the stand uses must not fall under the docs filter in `page.yml`.
 3. **One PR per piece of work**, its description saying what changed, why, how it was checked
    and what wasn't. A decision that changes how ТЯГА behaves gets a couple of lines in
-   `docs/decisions.md` (what was chosen, why, what was rejected); the README is updated when
+   `docs/decisions.md`, under its topic (what was chosen, why, what was rejected; what it replaced); the README is updated when
    what people see or do changes.
 4. **Releases** are made from GitHub: Actions → Release, with a version like `v1.2.0`. Never
    delete and recreate a release: a fix gets the next version (`v1.2.1`; something new `v1.3.0`).
