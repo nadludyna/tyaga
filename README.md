@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/Windows%2010%20%7C%2011-161616" alt="Windows 10 and 11">
 </p>
 
-ТЯГА downloads video and music from YouTube. Paste links any way you like, pick video or audio, and get clean files with proper tags and real album covers. It's one small portable program for Windows: nothing to install, nothing left behind. The downloading itself is done by [yt-dlp](https://github.com/yt-dlp/yt-dlp).
+ТЯГА downloads video and music from YouTube. Paste links any way you like, see what you'll get and about how big it is, pick video or audio, and get clean files with proper tags and real album covers. It's one small portable program for Windows: nothing to install, nothing left behind. The downloading itself is done by [yt-dlp](https://github.com/yt-dlp/yt-dlp).
 
 <p align="center">
   <img src="docs/screenshot.png" width="640" alt="ТЯГА's window: the links box, one row of options, a finished song with its cover and a video downloading on the fishing line">

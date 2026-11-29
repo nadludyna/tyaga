@@ -76,7 +76,7 @@ const S = {
   // enough to know: no number rather than a wrong one.
   size: async () => {
     const mb = () => pg.$eval('.pvf', e => { const m = /≈ ([\d.]+) (MB|GB|МБ|ГБ)/.exec(e.textContent); return m ? +m[1] * (/G|Г/.test(m[2]) ? 1024 : 1) : 0; });
-    const pick = async (dd, v) => { await pg.click(dd); await pg.click(`.fly:not([hidden]) button[data-v="${v}"]`); await sleep(150); };
+    const pick = async (dd, v) => { await pg.click(dd); await pg.click(`.fly:not([hidden]):not(.out) button[data-v="${v}"]`); await sleep(150); };
     const was = await pg.evaluate(() => mode());
     await pg.click('#mode button[data-v="video"]');
     await paste(L('sz'));

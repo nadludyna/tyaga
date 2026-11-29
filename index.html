@@ -1299,6 +1299,8 @@ function clipFor(fly) {
 }
 function openFly(btn, fly) {
   closeFly(true);
+  // One at a time: another one still rolling up goes at once (as going straight to it does).
+  document.querySelectorAll('.opts .fly.out').forEach(function (o) { if (o !== fly) { clearTimeout(o.closing); o.classList.remove('out'); o.hidden = true; } });
   $('tip').classList.remove('on');
   clearTimeout(fly.closing); // opened again while rolling up: it unrolls from where it is
   if (fly.classList.contains('out')) { fly.classList.remove('out'); fly.style.animation = 'none'; void fly.offsetWidth; fly.style.animation = ''; }
