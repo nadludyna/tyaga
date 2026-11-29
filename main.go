@@ -45,12 +45,14 @@ var menuPage []byte
 //go:embed fonts/*.woff2
 var fontFiles embed.FS
 
-// windowHidden: ТЯГА's window is in the tray or minimised (Windows). A hidden WebView2 page
-// isn't told it's hidden, so the page asks, and stops its animations meanwhile.
+// windowHidden: ТЯГА's window is in the tray or minimised (Windows). The page asks with every
+// round and stops its animations meanwhile; when it comes back the page hears it at once
+// (visibilitychange, focus: wake in index.html) and asks again.
 var windowHidden = func() bool { return false }
 
-// trayAction is what the tray menu's buttons do (Windows only).
-var trayAction = func(string) any { return nil }
+// trayAction is what the tray menu's buttons do. Without ТЯГА's window (the test stand) only
+// what isn't about the window (trayCommon), so the menu's page can be tried in a browser.
+var trayAction = func(what string) any { r, _ := trayCommon(what); return r }
 
 // pickFolder asks where downloads should go, with Windows' own folder dialog. Only ТЯГА's
 // window has one (window_windows.go); "" = nothing picked.

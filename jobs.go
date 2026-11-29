@@ -176,6 +176,7 @@ type Job struct {
 	avgV     float64         // the speed, averaged over the last several seconds (bytes/s)
 	avgAt    time.Time       // when avgV was last updated
 	temps    []string        // files written on the way to the finished one (noteTemp), for a cancel to clean up
+	goNo     int             // which go it was queued in (joinGo): the tray's overall line
 }
 
 // trackRe: the "[2/12] " in front of a playlist video's title.
@@ -357,20 +358,22 @@ func buildArgs(j *Job) []string {
 	}
 
 	if j.Mode == "video" {
-		// Best video + best audio in MP4, not higher than the chosen quality.
-		// "For editing" prefers H.264 and AAC. For one file too: if every piece is
-		// H.264 + AAC of one size, they can be glued without re-encoding.
-		h264 := j.Edit || merge
+		// Best video + best audio in MP4, not higher than the chosen quality, in the codec
+		// videoCodec says (and then AAC).
+		codec, first := videoCodec(j.Quality, j.Edit, merge)
 		var sort []string
-		if h264 {
-			sort = append(sort, "vcodec:h264")
+		if first {
+			sort = append(sort, "vcodec:"+codec)
 		}
 		if j.Quality > 0 {
 			sort = append(sort, fmt.Sprintf("res:%d", j.Quality))
-		} else if h264 {
+		} else if codec != "" {
 			sort = append(sort, "res")
 		}
-		if h264 {
+		if codec != "" && !first {
+			sort = append(sort, "vcodec:"+codec)
+		}
+		if codec != "" {
 			sort = append(sort, "acodec:aac")
 		}
 		if len(sort) > 0 {
@@ -827,6 +830,7 @@ func addJobs(links []string, o Options) {
 		if mix {
 			j.Note = fmt.Sprintf("A YouTube Mix never ends, so only the first %d videos.", mixLimit)
 		}
+		joinGo(j)
 		jobs = append(jobs, j)
 		nextID++
 	}
@@ -1034,6 +1038,21 @@ func jobCover(id int) []byte {
 	return nil
 }
 
+// videoCodec: the codec a video download prefers ("" for yt-dlp's own choice), and whether it
+// counts before the quality (first). "For editing" wants H.264, which opens in any editor; so
+// does "one file": pieces of one codec and size are glued without re-encoding. YouTube has
+// H.264 only up to 1080p: for editing above that, the quality picked wins, in VP9 (more editors
+// open it than AV1). The preview's size estimate (size.go) picks by the same rule.
+func videoCodec(quality int, edit, merge bool) (codec string, first bool) {
+	switch {
+	case edit && !merge && quality > 1080:
+		return "vp9", false
+	case edit || merge:
+		return "h264", true
+	}
+	return "", false
+}
+
 // cancelJob removes a queued download, or stops the running one. What it left half-done is
 // removed once yt-dlp has stopped (leftovers): cancelled means not wanted.
 func cancelJob(id int) {
@@ -1058,6 +1077,7 @@ func retryJob(id int) {
 		// Done with skipped videos counts too: Retry fetches only what's missing.
 		again := j.Status == "error" || j.Status == "cancelled" || (j.Status == "done" && j.Error != "")
 		if j.ID == id && again && current != j {
+			joinGo(j)
 			j.Status, j.Error, j.ErrorRaw, j.Now = "queued", "", "", ""
 			j.Progress, j.Speed, j.ETA, j.Size, j.Wait = 0, "", "", "", 0
 			j.Thumb, j.cover = "", nil // Cover (the counter) stays: the page asks for a new picture by it

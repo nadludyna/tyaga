@@ -105,7 +105,10 @@ label:hover{color:var(--fg)}
 .cover .bg{object-fit:cover;filter:blur(7px) brightness(.75);transform:scale(1.25)}
 .cover .fg{object-fit:contain}
 .cover.ok{opacity:1;transform:none}
-.ph{animation:fadein .25s ease both;border-radius:8px;display:grid;place-items:center;background:rgba(127,127,127,.08);box-shadow:0 0 0 1px var(--line);color:var(--dim)}
+/* Fade-ins that end where the element already is fill "backwards", not "both": an animation that
+   keeps filling after its end keeps its element on a layer of its own for good (a row's picture,
+   each preview), and every frame while downloading paid for those layers. */
+.ph{animation:fadein .25s ease backwards;border-radius:8px;display:grid;place-items:center;background:rgba(127,127,127,.08);box-shadow:0 0 0 1px var(--line);color:var(--dim)}
 .ph svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .job.running .ph{color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
 .job.error .ph{color:var(--err);background:color-mix(in srgb,var(--err) 9%,transparent)}
@@ -265,7 +268,12 @@ html.app #jobsCard #list{transition:opacity .2s}
 html.app #jobsCard.folded #list{opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s}
 html.app #jobsCard.anim{transition:height .25s cubic-bezier(.2,.8,.2,1)}
 html.app #jobsCard.come{animation:none}
-html.app #jobsCard.come>*{animation:fadein .3s ease both}
+/* What takes another's place in the same frame shows from the first frame and settles (the
+   decelerating curve, from a third, not from nothing): a plain ease from 0 left an empty card for
+   a frame or three between the previews and the list, between the hook and the previews (either way): a blink. */
+html.app #jobsCard.come>*{animation:comein .25s cubic-bezier(.2,.8,.2,1) both}
+@keyframes comein{from{opacity:.35}to{opacity:1}}
+html.app #jobsCard.going{opacity:0;transition:opacity .15s cubic-bezier(.4,0,1,1)}
 /* A row that leaves the list (Clear finished) folds up and fades, the rows below slide up. */
 .job.bye{overflow:hidden;opacity:0;transition:height .26s cubic-bezier(.4,0,.2,1),padding .26s cubic-bezier(.4,0,.2,1),margin .26s cubic-bezier(.4,0,.2,1),opacity .18s ease;height:0!important;padding-top:0!important;padding-bottom:0!important;margin-top:0!important;margin-bottom:0!important;border-width:0!important}
 html.app #list{min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;margin-left:-7px;margin-right:-17px;margin-top:10px}
@@ -309,7 +317,7 @@ html.app ::-webkit-scrollbar-thumb:hover{background-color:var(--dim)}
 #pick svg{color:var(--info)}
 /* A line per link: picture, title, what's in it, its switches. */
 .pv{display:flex;flex-direction:column;margin-top:12px}
-.pvi{display:flex;gap:12px;animation:fadein .2s ease both}
+.pvi{display:flex;gap:12px;animation:comein .2s cubic-bezier(.2,.8,.2,1) backwards}
 .pvp{flex:none;overflow:hidden;background:var(--line);display:grid;place-items:center;color:var(--dim)}
 .pvp img{width:100%;height:100%;object-fit:cover;display:block;animation:fadein .25s ease}
 .pvp svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -437,9 +445,9 @@ textarea{resize:none;min-height:68px;height:68px;max-height:150px;padding:10px 1
 .area{margin:14px -18px -18px;padding:0 18px;border-top:1px solid var(--line);position:relative}
 .area:has(>#empty[hidden]):has(>#pv[hidden]){display:none}
 body.solo .area{display:flex;flex-direction:column;justify-content:center}
-.hook0{display:flex;flex-direction:column;align-items:center;color:var(--dim);font-size:14px;animation:fadein .25s ease both}
+.hook0{display:flex;flex-direction:column;align-items:center;color:var(--dim);font-size:14px;animation:comein .25s cubic-bezier(.2,.8,.2,1) both}
 .hook0 svg{width:40px;height:40px;color:color-mix(in srgb,var(--acc) 55%,var(--dim))}
-.pv{margin:0;gap:0;animation:fadein .2s ease both}
+.pv{margin:0;gap:0;animation:comein .2s cubic-bezier(.2,.8,.2,1) backwards}
 .pvi{align-items:center;padding:14px 0;border:0;border-radius:0;border-bottom:1px solid var(--line)}
 .pvi:last-child{border-bottom:0}
 .pvp{width:128px;height:72px;border-radius:8px;position:relative}
@@ -516,8 +524,15 @@ html.app header{padding-left:6px}
 #destMenu.up{top:auto;bottom:calc(100% - 1px)}
 .opts .dd[aria-expanded=true]{position:relative;z-index:41;background:var(--menu);border-color:var(--line2);border-bottom-color:transparent;border-bottom-left-radius:0;border-bottom-right-radius:0}
 .opts .ddw:has(>.fly.up:not([hidden]))>.dd[aria-expanded=true]{border-radius:0 0 8px 8px;border-bottom-color:var(--line2);border-top-color:transparent}
-@keyframes unroll{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(-60px)}}
-@keyframes unrollup{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(-60px)}}
+/* The drop-down itself unrolls over the whole 0.12 s; the room for its shadow (-60px) opens in the
+   last moment. Unrolling to -60px in one go spent most of the time on the shadow: the menu was
+   there in two frames. Closing rolls it back up in 0.1 s (it vanished in one frame). */
+@keyframes unroll{from{clip-path:inset(-60px -60px 100% -60px)}88%{clip-path:inset(-60px -60px 0 -60px)}to{clip-path:inset(-60px)}}
+@keyframes unrollup{from{clip-path:inset(100% -60px -60px -60px)}88%{clip-path:inset(0 -60px -60px -60px)}to{clip-path:inset(-60px)}}
+@keyframes rollup{from{clip-path:inset(-60px)}to{clip-path:inset(-60px -60px 100% -60px)}}
+@keyframes rollupup{from{clip-path:inset(-60px)}to{clip-path:inset(100% -60px -60px -60px)}}
+.opts .fly.out{animation:rollup .1s cubic-bezier(.4,0,1,1) both;pointer-events:none}
+.opts .fly.up.out{animation-name:rollupup}
 @media (prefers-reduced-motion:reduce){.opts .fly{animation:none}}
 /* Icons in the row bigger and bolder (the owner: they didn't read at a glance). */
 .opts .dd svg,.opts .dd.icon svg{width:18px;height:18px;stroke-width:2}
@@ -581,6 +596,21 @@ html.app .card.form:has(+#jobsCard:not([hidden])){clip-path:inset(-40px -40px 0 
 /* Switching the language: every word slides in (no fading out the whole window first). */
 html.lang-swap :is([data-t],#goT,#qualT,#fmtT,#cutT,#dest>span,#lsum,.kind,.nums,.st,.pvf,.pvch span,.ovr){animation:langin .18s cubic-bezier(.2,.8,.2,1) both}
 @keyframes langin{from{opacity:0;transform:translateY(5px)}}
+/* The scene goes on across the window, fainter than the sky in the gap and the water under the
+   list (the owner: "the ornament over the whole program, no fanaticism"), and still, drawn once:
+   - the sky over the whole header: faint behind the name, the gap's own sky left alone (a narrow
+     window has none: this one fills the gap then), and none under the buttons, where gulls read
+     as more icons (placeSky sets where);
+   - one wave along the first card's bottom when the list is under it, the water's top wave
+     (it fades in after the list has come, not in the frame the water moves down to the list);
+   - a drop-down ends in a short wave with a little fish. Not the hints: a line of text that's
+     there for a second, sized to fit at the window's edges. */
+html.app header::before{content:"";position:absolute;left:0;right:0;top:var(--skyt,14px);height:38px;z-index:-1;pointer-events:none;opacity:.7;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='38' viewBox='0 0 300 38'%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.4'%3E%3Cpath d='M18 30h34a7 7 0 0 0-3-13 9 9 0 0 0-17-3 7 7 0 0 0-13 4 6 6 0 0 0-1 12z' stroke-opacity='.26'/%3E%3Cpath d='M170 20h24a5 5 0 0 0-2-9 6 6 0 0 0-11-2 5 5 0 0 0-9 3 4 4 0 0 0-2 8z' stroke-opacity='.22'/%3E%3Cg stroke-opacity='.3'%3E%3Cpath d='M86 14c3-3 6-3 8 0c2-3 5-3 8 0'/%3E%3Cpath d='M112 24c2-2 4-2 5 0c1-2 3-2 5 0'/%3E%3Cpath d='M236 10c3-3 6-3 8 0c2-3 5-3 8 0'/%3E%3C/g%3E%3Cpath d='M60 35h12M214 34h16' stroke-opacity='.16'/%3E%3C/g%3E%3Cg fill='%23ff6b2c' fill-opacity='.28'%3E%3Ccircle cx='140' cy='6' r='1'/%3E%3Ccircle cx='280' cy='22' r='1.1'/%3E%3Ccircle cx='70' cy='4' r='.9'/%3E%3C/g%3E%3C/svg%3E") left -40px top 0/300px 38px repeat-x;-webkit-mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.45) 56px,rgba(0,0,0,.45) var(--tl,40%),#000 calc(var(--tl,40%) + 14px),#000 calc(var(--gl,50%) - 14px),transparent var(--gl,50%),transparent var(--gr,50%),#000 calc(var(--gr,50%) + 14px),#000 calc(var(--hb,60%) - 14px),transparent var(--hb,60%),transparent 100%);mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.45) 56px,rgba(0,0,0,.45) var(--tl,40%),#000 calc(var(--tl,40%) + 14px),#000 calc(var(--gl,50%) - 14px),transparent var(--gl,50%),transparent var(--gr,50%),#000 calc(var(--gr,50%) + 14px),#000 calc(var(--hb,60%) - 14px),transparent var(--hb,60%),transparent 100%)}
+html.app body:not(.solo) .card.form::after{content:"";position:absolute;left:0;right:0;bottom:3px;height:10px;pointer-events:none;z-index:0;animation:fadein .3s ease .12s backwards;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='10' viewBox='0 0 132 10'%3E%3Cpath d='M0 5c22-4 44-4 66 0s44 4 66 0' fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-opacity='.24' stroke-width='1.4'/%3E%3C/svg%3E") left -20px center/132px 10px repeat-x;-webkit-mask:linear-gradient(90deg,transparent 4px,#000 40px,#000 calc(100% - 40px),transparent calc(100% - 4px));mask:linear-gradient(90deg,transparent 4px,#000 40px,#000 calc(100% - 40px),transparent calc(100% - 4px))}
+.fly{padding-bottom:20px}
+.fly::after{content:"";position:absolute;left:8px;right:8px;bottom:4px;height:14px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14' viewBox='0 0 40 14'%3E%3Cpath d='M8 9c4-4 11-4 15 0-4 4-11 4-15 0zm-5-3.5 5 3.5-5 3.5z' fill='%23ff6b2c' fill-opacity='.24'/%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-opacity='.28' stroke-width='1'%3E%3Ccircle cx='28' cy='6' r='1.5'/%3E%3Ccircle cx='32' cy='3' r='1'/%3E%3C/g%3E%3C/svg%3E") left 22% bottom 0/40px 14px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='10' viewBox='0 0 132 10'%3E%3Cpath d='M0 5c22-4 44-4 66 0s44 4 66 0' fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-opacity='.24' stroke-width='1.4'/%3E%3C/svg%3E") left -30px bottom 0/132px 10px repeat-x;-webkit-mask:linear-gradient(90deg,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%);mask:linear-gradient(90deg,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%)}
+html.app[data-theme=light] header::before,html.app[data-theme=light] body:not(.solo) .card.form::after,html.app[data-theme=light] .fly::after{filter:drop-shadow(0 0 0 #c2410c)}
+@media (prefers-color-scheme:light){html.app:not([data-theme=dark]) header::before,html.app:not([data-theme=dark]) body:not(.solo) .card.form::after,html.app:not([data-theme=dark]) .fly::after{filter:drop-shadow(0 0 0 #c2410c)}}
 /* The empty window (no downloads yet): the same water as under the list, at the first card's bottom. */
 html.app #jobsCard::after,html.app body.solo .card.form::after{height:44px;bottom:3px;border-radius:0;background:var(--water);-webkit-mask:linear-gradient(90deg,transparent 4px,#000 28px,#000 calc(100% - 28px),transparent calc(100% - 4px));mask:linear-gradient(90deg,transparent 4px,#000 28px,#000 calc(100% - 28px),transparent calc(100% - 4px))}
 /* The water's pictures: written once each, the theme picks one (a darker orange on white). */
@@ -670,7 +700,7 @@ html.app body.solo .pv{margin-bottom:30px}
   <div class="wbtns"><button id="wMin" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 14 14"><path d="M2 7h10"/></svg></button><button class="x" id="wClose" title="Close to tray" aria-label="Close"><svg viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8"/></svg></button></div>
 </header>
   <div class="input">
-    <textarea id="links" rows="2" data-ph="Paste links any way you like: several at once, untidy, mixed with text. ТЯГА finds them and puts each on its own line."></textarea>
+    <textarea id="links" rows="2" data-ph="Paste links any way you like"></textarea>
   </div>
   <div class="row opts">
     <div class="seg" id="mode"><button data-v="video"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/></svg><span data-t="Video">Video</span></button><button data-v="audio" class="on"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span data-t="Audio">Audio</span></button></div>
@@ -683,7 +713,7 @@ html.app body.solo .pv{margin-bottom:30px}
         <div class="trim" id="cutTrim" hidden><div class="tr-track" id="trTrack"><i class="tr-fill"></i><b class="tr-h" data-h="a" tabindex="0" role="slider" aria-label="from"></b><b class="tr-h" data-h="z" tabindex="0" role="slider" aria-label="to"></b></div></div>
         <div class="times" id="cutTimes"><span class="tl" data-t="from">from</span><input type="text" inputmode="numeric" autocomplete="off" spellcheck="false" id="cutFrom" placeholder="0:00" aria-label="from"><span class="tl" data-t="to">to</span><input type="text" inputmode="numeric" autocomplete="off" spellcheck="false" id="cutTo" placeholder="–" aria-label="to"></div>
         <div class="chaps" id="cutChaps" hidden></div></div></div>
-    <div class="ddw" id="editW"><button class="dd icon" id="editB" aria-pressed="false" title="For editing: H.264 + AAC, opens in any editor. Up to 1080p"><svg viewBox="0 0 24 24"><path d="M4 10.5h16V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M4 10.5 3.4 7.6a1.2 1.2 0 0 1 .9-1.4l13.4-2.9a1.2 1.2 0 0 1 1.4.9l.6 2.9z"/><path d="m8.4 5.6 2.6 3.2M13.4 4.5 16 7.7"/></svg></button><input type="checkbox" id="edit" hidden></div>
+    <div class="ddw" id="editW"><button class="dd icon" id="editB" aria-pressed="false" title="For editing: H.264 + AAC, opens in any editor. Up to 1080p: above that YouTube has only VP9"><svg viewBox="0 0 24 24"><path d="M4 10.5h16V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M4 10.5 3.4 7.6a1.2 1.2 0 0 1 .9-1.4l13.4-2.9a1.2 1.2 0 0 1 1.4.9l.6 2.9z"/><path d="m8.4 5.6 2.6 3.2M13.4 4.5 16 7.7"/></svg></button><input type="checkbox" id="edit" hidden></div>
     
     <div class="ddw destw"><button class="dd" id="dest" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span id="destT"></span><svg class="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
         <div class="fly menu" id="destMenu" role="menu" hidden><button id="open" role="menuitem"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-t="Open">Open</span></button><button id="pick" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2"/><path d="M3 7v10a2 2 0 0 0 2 2h6.5"/><path d="M14.5 17.5h7m-3-3 3 3-3 3"/></svg><span data-t="Change…">Change…</span></button><button id="std" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5"/></svg><span data-t="Music and Videos">Music and Videos</span></button></div></div>
@@ -754,7 +784,7 @@ var RU = {
   "Couldn't copy the file": 'Не удалось скопировать файл',
   'Done ✓': 'Готово ✓',
   "Nothing on the hook yet. Cast a link above.": "На крючке пусто. Закинь ссылку сверху.",
-  "Paste links any way you like: several at once, untidy, mixed with text. ТЯГА finds them and puts each on its own line.": "Вставляй ссылки как угодно: пачкой, с мусором, вперемешку с текстом. ТЯГА сама их найдёт и разложит по строкам.",
+  "Paste links any way you like": "Вставляй ссылки как угодно",
   "Video quality": "Качество видео",
   "Best quality": "Лучшее качество",
   "Audio format": "Формат звука",
@@ -767,7 +797,8 @@ var RU = {
   "Only a part of it": "Скачать только кусок",
   "Reset": "Сбросить",
   "Open": "Открыть",
-  "For editing: H.264 + AAC, opens in any editor. Up to 1080p": "Для монтажа: H.264 + AAC, откроется в любом редакторе. До 1080p",
+  "For editing: H.264 + AAC, opens in any editor. Up to 1080p: above that YouTube has only VP9": "Для монтажа: H.264 + AAC, откроется в любом редакторе. До 1080p: выше у YouTube только VP9",
+  "For editing above 1080p: YouTube has no H.264 there, it comes in VP9 + AAC. Not every editor opens VP9": "Для монтажа выше 1080p: H.264 у YouTube там нет, придёт VP9 + AAC. Не каждый редактор его откроет",
   "For editing: only for video": "Для монтажа: только для видео",
   "The link starts there. Off: from the beginning": "Ссылка начинается отсюда. Выключить — скачать с начала",
   "Pin on top": "Закрепить поверх окон",
@@ -1024,7 +1055,8 @@ function plural(n, one, few, many) { var a = n % 10, b = n % 100; return a === 1
 function pvFacts(f, o) {
   if (f.looking) return tr('Looking at the link…', 'Смотрю, что за ссылка…');
   if (f.failed) return tr("Couldn't look it up: it'll download with the usual settings", 'Не вышло посмотреть: скачаю с обычными настройками');
-  var bits = [];
+  var bits = [], b = pvSize(f, o);
+  if (b) bits.push(sizeText(b));
   if (o.kind === 'list') bits.push(tr('Playlist · ' + f.listCount + ' videos', 'Плейлист · ' + f.listCount + ' видео'));
   else {
     if (f.duration && !f.id) bits.push(clockOf(f.duration)); // (with a picture, the length is on it)
@@ -1032,6 +1064,27 @@ function pvFacts(f, o) {
     if (f.ads > 0) bits.push(tr(f.ads + (f.ads === 1 ? ' ad' : ' ads') + ' inside', f.ads + ' ' + plural(f.ads, 'рекламная вставка', 'рекламные вставки', 'рекламных вставок')));
   }
   return bits.join(' · ');
+}
+// How big the file will be, from what yt-dlp says of the video's formats (size.go) and what's
+// picked: audio or video, the format, the quality, for editing; a fragment is that part of it, cut
+// ads take their length off. 0: not known (a whole playlist is looked at only as a list).
+function pvSize(f, o) {
+  var s = f.sizes, d = f.duration;
+  if (!s || !d || o.whole) return 0;
+  var audio = mode() === 'audio', b = s[audio ? (format() === 'mp3' ? 'mp3' : 'm4a') : ($('edit').checked ? 'e' : 'v') + quality()];
+  if (!b) return 0;
+  if (cutOn() && linksIn($('links').value).length === 1) { var e = trimEnds(d); return b * (e[1] - e[0]) / d; }
+  if (o.sponsors) b *= Math.max(0, d - (f.adsSec || 0) - (audio && f.offtopic || 0)) / d;
+  return b;
+}
+// "≈ 48 MB", "≈ 4.2 MB", "≈ 1.3 GB" (MB as yt-dlp counts them, 1024 × 1024).
+function sizeText(b) {
+  var mb = b / 1048576;
+  return '≈ ' + Tnums(mb >= 1000 ? (mb / 1024).toFixed(1) + ' GB' : (mb >= 10 ? Math.round(mb) : mb.toFixed(1)) + ' MB');
+}
+// The sizes follow the switches (the quality, the format, the fragment's handles) as they change.
+function pvSizes() {
+  Object.keys(pvRows).forEach(function (l) { var f = facts[l]; if (f) setText(pvRows[l].f, pvFacts(f, plan(l))); });
 }
 // A switch in a preview line: a chip, on or off.
 function pvChip(on, text, tip, flip) {
@@ -1212,18 +1265,26 @@ function optLabels() {
   // it says why in its hint. Nothing moves when switching.
   var vid = mode() === 'video';
   $('editB').setAttribute('aria-disabled', vid ? 'false' : 'true');
-  $('editB').dataset.tip = vid ? 'For editing: H.264 + AAC, opens in any editor. Up to 1080p' : 'For editing: only for video';
+  // Above 1080p YouTube has no H.264: the quality picked wins, in VP9 (videoCodec in jobs.go).
+  $('editB').dataset.tip = !vid ? 'For editing: only for video' : $('edit').checked && +q > 1080 ? 'For editing above 1080p: YouTube has no H.264 there, it comes in VP9 + AAC. Not every editor opens VP9' : 'For editing: H.264 + AAC, opens in any editor. Up to 1080p: above that YouTube has only VP9';
   if (!vid) $('editB').setAttribute('aria-pressed', 'false');
+  pvSizes();
 }
 // Drop-downs: one open at a time; under the button, or above it when there's no room below in
 // the window (the window never grows for one); at the right edge they open leftwards.
 var flyOpen = null;
-function closeFly() {
+// Closing rolls it back up into its button (0.1 s), then it's hidden and the card's clip closes;
+// going straight to another drop-down (now = true) hides it at once, as menus do.
+function closeFly(now) {
   if (!flyOpen) return;
-  flyOpen.fly.hidden = true;
+  var fly = flyOpen.fly, card = document.querySelector('.card.form');
   flyOpen.btn.setAttribute('aria-expanded', 'false');
   flyOpen = null;
-  document.querySelector('.card.form').style.clipPath = '';
+  var done = function () { fly.classList.remove('out'); fly.hidden = true; if (!flyOpen) card.style.clipPath = ''; };
+  clearTimeout(fly.closing);
+  if (now || still()) return done();
+  fly.classList.add('out');
+  fly.closing = setTimeout(done, 110);
 }
 // Over the list, the top card is clipped at its bottom edge (its shadow would darken the list's
 // top). An open drop-down hangs out of it: the clip opens only where the drop-down is, so the
@@ -1237,8 +1298,12 @@ function clipFor(fly) {
   card.style.clipPath = 'polygon(-40px -40px,' + (c.width + 40) + 'px -40px,' + (c.width + 40) + 'px ' + H + 'px,' + r + 'px ' + H + 'px,' + r + 'px ' + b + 'px,' + l + 'px ' + b + 'px,' + l + 'px ' + H + 'px,-40px ' + H + 'px)';
 }
 function openFly(btn, fly) {
-  closeFly();
+  closeFly(true);
+  // One at a time: another one still rolling up goes at once (as going straight to it does).
+  document.querySelectorAll('.opts .fly.out').forEach(function (o) { if (o !== fly) { clearTimeout(o.closing); o.classList.remove('out'); o.hidden = true; } });
   $('tip').classList.remove('on');
+  clearTimeout(fly.closing); // opened again while rolling up: it unrolls from where it is
+  if (fly.classList.contains('out')) { fly.classList.remove('out'); fly.style.animation = 'none'; void fly.offsetWidth; fly.style.animation = ''; }
   fly.classList.remove('up', 'end');
   fly.style.left = '';
   fly.hidden = false;
@@ -1270,7 +1335,7 @@ function openFly(btn, fly) {
 });
 addEventListener('click', function (e) { if (flyOpen && !flyOpen.fly.contains(e.target)) closeFly(); });
 addEventListener('keydown', function (e) { if (e.key === 'Escape' && flyOpen) { var b = flyOpen.btn; closeFly(); b.focus(); } });
-addEventListener('resize', function () { closeFly(); optLabels(); });
+addEventListener('resize', function () { closeFly(true); optLabels(); });
 $('editB').onclick = function () { if (this.getAttribute('aria-disabled') === 'true') return; $('edit').checked = !$('edit').checked; $('edit').dispatchEvent(new Event('change')); };
 $('cutOff').onclick = function () { TIMES.forEach(function (id) { $(id).value = ''; }); optLabels(); closeFly(); };
 $('edit').addEventListener('change', optLabels);
@@ -2058,6 +2123,11 @@ function placeSky() {
   var w = Math.min(230, Math.floor(r - l - 16)), fits = c.width > 0 && w >= 150;
   card.style.setProperty('--sky', fits ? 'block' : 'none');
   if (fits) { card.style.setProperty('--skyw', w + 'px'); card.style.setProperty('--skyx', Math.round((l + r) / 2 - w / 2 - c.left) + 'px'); }
+  // The faint sky over the whole header (header::before) leaves the gap to this one, and lies at its height.
+  var hd = document.querySelector('header'), h = hd.getBoundingClientRect(), gl = Math.round((l + r) / 2 - w / 2 - h.left), hb = Math.round(r - h.left - 6);
+  hd.style.setProperty('--tl', Math.round(l - h.left) + 'px'); hd.style.setProperty('--hb', hb + 'px');
+  hd.style.setProperty('--gl', (fits ? gl : hb) + 'px'); hd.style.setProperty('--gr', (fits ? gl + w : hb) + 'px');
+  hd.style.setProperty('--skyt', Math.round(c.top + 22 - h.top) + 'px');
 }
 // Placed again whenever the header changes size: ТЯГА's window starts hidden (zero size), and
 // a placement made then hid the sky for good (build 13, the owner's PC).
@@ -2205,7 +2275,9 @@ function bye(row) {
 }
 // A new row opens up from nothing; the rows below glide down with it.
 var booted = false;
-function still() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+// (one query, asked once: matchMedia every frame of the fishing line cost as much as drawing the fish)
+var REDUCE = matchMedia('(prefers-reduced-motion: reduce)');
+function still() { return REDUCE.matches; }
 // Several rows at once (ten links pasted): every height is read first, then every row starts
 // from nothing, one layout for all of them. One grow() after another laid the page out once per
 // row: 270 ms with the CPU 6× slower (the stand measured it).
@@ -2247,13 +2319,17 @@ function setGone(on, animate) {
       renderPv();
       windowFit();
     };
-    // The list hands over to the empty state in one frame, the reverse of how it came (folding it
-    // first and then growing the empty state made the window shrink and grow again).
-    return away();
+    // The list fades out (0.15 s), then hands over to the empty state in one frame and the window
+    // shrinks once: the reverse of how it came. (It vanished in one frame; folding it first and
+    // then growing the empty state made the window shrink and grow again.)
+    if (!animate) return away();
+    card.classList.add('going');
+    setTimeout(function () { card.classList.remove('going'); away(); }, 150);
+    return;
   }
   fold.on = false;
   comeAt = Date.now();
-  card.classList.remove('folded', 'anim');
+  card.classList.remove('folded', 'anim', 'going');
   card.style.height = '';
   var show = function () {
     if (fold.gone) return;
@@ -2394,6 +2470,13 @@ function pollDelay() {
   return state.hidden ? 3000 : busy ? 700 : 2000;
 }
 (function poll() { refresh().then(function () { setTimeout(poll, pollDelay()); }); })();
+// Shown again (from the tray, un-minimised, back to the front): ask at once. Waiting for the next
+// round left the list and the fishing line standing still for up to 3 s (the round while hidden)
+// and then catching up in a jump. WebView2 tells the page when ТЯГА's window hides or comes back
+// (Wails hides its view with the window); a click on it gives the focus anyway.
+function wake() { if (!document.hidden && state.hidden !== undefined) refresh(); }
+document.addEventListener('visibilitychange', wake);
+addEventListener('focus', wake);
 
 // The progress bar is a fishing line with ТЯГА's fish on it (the one from the logo). The line
 // is a gentle wave the whole length, grey ahead and orange where the fish has been, and the
@@ -2488,7 +2571,7 @@ var waveTarget = {}, waveState = {};
         lastP: t.p, lastPAt: now, ev: {} };
       if (t.status !== 'running') st.born = st.at = now - 1e5; // already over when the page saw it: its last look at once
     }
-    var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var still = REDUCE.matches;
     var mode = t.status === 'done' ? 'done' : t.status === 'error' ? 'err' : t.status === 'cancelled' ? 'cancel'
       : t.wait ? 'wait' : t.conv ? 'conv' : t.ind ? 'start' : 'move';
     if (t.p !== st.lastP) { st.lastP = t.p; st.lastPAt = now; }

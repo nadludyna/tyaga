@@ -18,22 +18,23 @@ import (
 // already set the sensible way: "split into tracks" for an album uploaded as one video,
 // "cut the ads" when SponsorBlock knows of ads in it, the qualities the video really has.
 type Facts struct {
-	Kind      string  `json:"kind"` // "video"; "list": a playlist or a channel; "inlist": a video inside a playlist
-	ID        string  `json:"id"`
-	Title     string  `json:"title"`
-	Channel   string  `json:"channel"`
-	Duration  float64 `json:"duration"`
-	Thumb     string  `json:"thumb"`
-	Chapters  int     `json:"chapters"`
-	Parts     []Part  `json:"parts,omitempty"` // the chapters themselves: picked in the fragment drop-down
-	Music     bool    `json:"music"`           // YouTube Music, an artist's "- Topic" channel, or the Music category
-	Heights   []int   `json:"heights"`         // the video heights there are, biggest first
-	ListTitle string  `json:"listTitle"`
-	ListCount int     `json:"listCount"`
-	Ads       int     `json:"ads"`    // SponsorBlock: sponsor, self-promotion and "subscribe!" bits
-	AdsSec    float64 `json:"adsSec"` // how long they are together
-	Offtopic  float64 `json:"offtopic"`
-	Error     string  `json:"error,omitempty"`
+	Kind      string           `json:"kind"` // "video"; "list": a playlist or a channel; "inlist": a video inside a playlist
+	ID        string           `json:"id"`
+	Title     string           `json:"title"`
+	Channel   string           `json:"channel"`
+	Duration  float64          `json:"duration"`
+	Thumb     string           `json:"thumb"`
+	Chapters  int              `json:"chapters"`
+	Parts     []Part           `json:"parts,omitempty"` // the chapters themselves: picked in the fragment drop-down
+	Music     bool             `json:"music"`           // YouTube Music, an artist's "- Topic" channel, or the Music category
+	Heights   []int            `json:"heights"`         // the video heights there are, biggest first
+	ListTitle string           `json:"listTitle"`
+	ListCount int              `json:"listCount"`
+	Ads       int              `json:"ads"`    // SponsorBlock: sponsor, self-promotion and "subscribe!" bits
+	AdsSec    float64          `json:"adsSec"` // how long they are together
+	Offtopic  float64          `json:"offtopic"`
+	Sizes     map[string]int64 `json:"sizes,omitempty"` // how big each download of it would be (size.go)
+	Error     string           `json:"error,omitempty"`
 }
 
 // Part is one chapter of a video: where it starts and ends, in seconds, and its name.
@@ -196,10 +197,7 @@ func lookup(link string, flat bool) Facts {
 			StartTime float64 `json:"start_time"`
 			EndTime   float64 `json:"end_time"`
 		}
-		Formats []struct {
-			Height int
-			Vcodec string
-		}
+		Formats       []format
 		Entries       []json.RawMessage
 		PlaylistCount int `json:"playlist_count"`
 	}
@@ -222,7 +220,7 @@ func lookup(link string, flat bool) Facts {
 	}
 	f.Music = slices.Contains(v.Categories, "Music") || strings.HasSuffix(f.Channel, " - Topic")
 	for _, x := range v.Formats {
-		if x.Height > 0 && x.Vcodec != "none" && !slices.Contains(f.Heights, x.Height) {
+		if x.video() && !slices.Contains(f.Heights, x.Height) {
 			f.Heights = append(f.Heights, x.Height)
 		}
 	}
@@ -230,6 +228,8 @@ func lookup(link string, flat bool) Facts {
 	slices.Reverse(f.Heights)
 	if flat {
 		f.ListTitle, f.ListCount = v.Title, max(v.PlaylistCount, len(v.Entries))
+	} else {
+		f.Sizes = sizes(v.Formats, v.Duration)
 	}
 	return f
 }

@@ -155,32 +155,106 @@ func quit() {
 	exitApp()
 }
 
-// trayInfo is what the tray menu shows on top: how many downloads are left, the one going
-// now and how far it is, and the folder the files go to.
+// trayInfo is what the tray menu shows on top, live while it's open: the download now (its
+// numbers as the window's row has them, and how far it is: in a playlist, the video it's on),
+// how far everything in this go is, and the folder the files go to.
 type trayInfo struct {
-	Busy     int     `json:"busy"`
+	Busy     int     `json:"busy"` // downloading and waiting in the queue
 	Title    string  `json:"title"`
-	Progress float64 `json:"progress"`
+	Progress float64 `json:"progress"` // the download now, all of it (a whole playlist)
+	Item     float64 `json:"item"`     // the video it's on, 0…100 (one video: the same as progress)
+	Pos      int     `json:"pos"`      // a playlist: which video of how many
+	Count    int     `json:"count"`
+	Audio    bool    `json:"audio"`
+	Size     string  `json:"size"`
+	Speed    string  `json:"speed"`
+	ETA      string  `json:"eta"`
+	Wait     int     `json:"wait"`
+	Step     string  `json:"step"` // the last step ("Converting to MP3"), as the window's row has it
+	All      float64 `json:"all"`  // everything in this go, 0…100
+	N        int     `json:"n"`    // the download now is the N-th of Of in this go
+	Of       int     `json:"of"`
 	Folder   string  `json:"folder"`
 	Std      bool    `json:"std"` // not picked: Windows' Music and Videos
 	CanPick  bool    `json:"canPick"`
+}
+
+// A go: the downloads added since the queue was last empty. The tray's overall line counts
+// these, not what finished an hour ago and is still in the list.
+var goNow int
+
+// joinGo puts a download that's just been queued into this go, or starts a new one when
+// nothing else is waiting or downloading. Call with mu held, before its status is queued.
+func joinGo(j *Job) {
+	busy := false
+	for _, o := range jobs {
+		if o != j && (o.Status == "queued" || o.Status == "running") && o.goNo == goNow {
+			busy = true
+		}
+	}
+	if !busy || goNow == 0 {
+		goNow++
+	}
+	j.goNo = goNow
 }
 
 func trayStatus() trayInfo {
 	mu.Lock()
 	defer mu.Unlock()
 	t := trayInfo{Folder: folderName(outDir), Std: !outPicked && mediaDir(true) != "", CanPick: pickFolder != nil}
+	var sum float64
 	for _, j := range jobs {
 		switch j.Status {
 		case "running":
 			t.Busy++
-			t.Title, t.Progress = j.Title, j.Progress
+			t.Title, t.Progress, t.Item = j.Title, j.Progress, j.Progress
 			if t.Title == "" {
 				t.Title = j.URL
+			}
+			if j.Of > 1 && j.Pos >= 1 { // a playlist: the video it's on, from its share of the list
+				t.Pos, t.Count = j.Pos, j.Of
+				t.Item = min(100, max(0, j.Progress/100*float64(j.Of)-float64(j.Pos-1))*100)
+			}
+			t.Audio, t.Size, t.Speed, t.ETA, t.Wait = j.Mode == "audio", j.Size, j.Speed, j.ETA, j.Wait
+			if len(j.Log) > 0 {
+				t.Step = j.Log[len(j.Log)-1]
 			}
 		case "queued":
 			t.Busy++
 		}
+		if j.goNo != goNow || goNow == 0 {
+			continue
+		}
+		t.Of++
+		switch j.Status {
+		case "running":
+			t.N = t.Of
+			sum += j.Progress
+		case "queued":
+		default: // over: done, failed or cancelled, nothing more to wait for
+			sum += 100
+		}
+	}
+	if t.Of > 0 {
+		t.All = sum / float64(t.Of)
 	}
 	return t
+}
+
+// trayCommon: what the tray menu asks that isn't about ТЯГА's window, so the test stand can
+// answer it too: what's going on, and cancelling the download now.
+func trayCommon(what string) (any, bool) {
+	switch what {
+	case "busy":
+		return trayStatus(), true
+	case "cancel":
+		mu.Lock()
+		j := current
+		mu.Unlock()
+		if j != nil {
+			cancelJob(j.ID)
+		}
+		return trayStatus(), true
+	}
+	return nil, false
 }

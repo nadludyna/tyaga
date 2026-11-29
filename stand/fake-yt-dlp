@@ -17,6 +17,23 @@ def own(link): return 'Song ' + vid_of(link).split('NEW', 1)[1] if 'NEW' in vid_
 # -J: what the link is, no download (inspect.go). Words in the link pick what it is like:
 # CHAP an album with 10 chapters (Music), SPON a video with ads (SponsorBlock, see inspect.go),
 # HD720 only up to 720p, FAIL fails; a playlist link (list=) gives 3 entries with --flat-playlist.
+# The formats as YouTube lists them in -J (format id, codecs, kbit/s; a size known for the DASH
+# ones, an estimate for the old one-file 18): H.264 up to 1080p, VP9 above, AV1 at the top,
+# two sounds, and the storyboard (a height, no codecs).
+def formats(dur, top):
+    V = [(2160, '401', 'av01.0.12M.08', 11000), (2160, '313', 'vp09.00.51.08', 17000), (1440, '271', 'vp09.00.50.08', 9000),
+         (1080, '137', 'avc1.640028', 4200), (1080, '248', 'vp09.00.40.08', 2600), (720, '136', 'avc1.4d401f', 2100),
+         (720, '247', 'vp09.00.31.08', 1400), (480, '135', 'avc1.4d401e', 1000), (360, '134', 'avc1.4d401e', 600)]
+    size = lambda kbps: int(kbps * 1000 / 8 * dur)
+    out = [{'format_id': 'sb0', 'height': 90, 'vcodec': 'none', 'acodec': 'none', 'ext': 'mhtml'},
+           {'format_id': '140', 'height': None, 'vcodec': 'none', 'acodec': 'mp4a.40.2', 'ext': 'm4a', 'tbr': 129.5, 'filesize': size(129.5)},
+           {'format_id': '251', 'height': None, 'vcodec': 'none', 'acodec': 'opus', 'ext': 'webm', 'tbr': 135.1, 'filesize': size(135.1)},
+           {'format_id': '18', 'height': 360, 'fps': 30, 'vcodec': 'avc1.42001E', 'acodec': 'mp4a.40.2', 'ext': 'mp4', 'tbr': 520, 'filesize_approx': size(520)}]
+    for h, fid, vc, kbps in V:
+        if h <= top:
+            out.append({'format_id': fid, 'height': h, 'fps': 30, 'vcodec': vc, 'acodec': 'none', 'dynamic_range': 'SDR',
+                        'ext': 'mp4' if vc.startswith(('avc1', 'av01')) else 'webm', 'tbr': kbps, 'filesize': size(kbps)})
+    return out
 if '-J' in a:
     link = a[-1]
     time.sleep(1.0)
@@ -37,7 +54,7 @@ if '-J' in a:
             'channel': 'Pink Floyd' if chap else 'Pilotredsky', 'duration': 2580 if chap else 200,
             'thumbnail': '', 'categories': ['Music'] if (chap or 'MUSIC' in link) else ['Entertainment'],
             'chapters': ALBUM if chap else [],
-            'formats': [{'height': h, 'vcodec': 'avc1'} for h in ([720, 480, 360] if 'HD720' in link else [2160, 1440, 1080, 720, 480])] + [{'height': None, 'vcodec': 'none'}]}
+            'formats': formats(2580 if chap else 200, 720 if 'HD720' in link else 2160)}
     print(json.dumps(info)); sys.exit(0)
 audio = '-x' in a
 fmt = a[a.index('--audio-format') + 1] if '--audio-format' in a else 'mp4'

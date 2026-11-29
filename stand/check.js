@@ -217,11 +217,12 @@
       if (!seen(b)) return;
       b.click();
       // Measured where it ends up: a drop-down that unrolls is clipped (and not hit) while it does.
-      var fo = document.querySelector('.fly:not([hidden])');
+      // (one rolling up after being closed is still there for 0.1 s: not the open one)
+      var fo = document.querySelector('.fly:not([hidden]):not(.out)');
       if (fo && fo.getAnimations) fo.getAnimations().forEach(function (x) { x.finish(); });
       var h = document.querySelector('main').scrollHeight;
       // the open drop-down is really on top: nothing covers or clips any of its corners
-      var f = document.querySelector('.fly:not([hidden])');
+      var f = document.querySelector('.fly:not([hidden]):not(.out)');
       if (f) {
         // it comes in as one piece: nothing inside it moves or fades by itself (the owner saw the
         // fragment's fields rise inside it)
