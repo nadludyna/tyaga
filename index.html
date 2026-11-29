@@ -105,7 +105,10 @@ label:hover{color:var(--fg)}
 .cover .bg{object-fit:cover;filter:blur(7px) brightness(.75);transform:scale(1.25)}
 .cover .fg{object-fit:contain}
 .cover.ok{opacity:1;transform:none}
-.ph{animation:fadein .25s ease both;border-radius:8px;display:grid;place-items:center;background:rgba(127,127,127,.08);box-shadow:0 0 0 1px var(--line);color:var(--dim)}
+/* Fade-ins that end where the element already is fill "backwards", not "both": an animation that
+   keeps filling after its end keeps its element on a layer of its own for good (a row's picture,
+   each preview), and every frame while downloading paid for those layers. */
+.ph{animation:fadein .25s ease backwards;border-radius:8px;display:grid;place-items:center;background:rgba(127,127,127,.08);box-shadow:0 0 0 1px var(--line);color:var(--dim)}
 .ph svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .job.running .ph{color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
 .job.error .ph{color:var(--err);background:color-mix(in srgb,var(--err) 9%,transparent)}
@@ -309,7 +312,7 @@ html.app ::-webkit-scrollbar-thumb:hover{background-color:var(--dim)}
 #pick svg{color:var(--info)}
 /* A line per link: picture, title, what's in it, its switches. */
 .pv{display:flex;flex-direction:column;margin-top:12px}
-.pvi{display:flex;gap:12px;animation:fadein .2s ease both}
+.pvi{display:flex;gap:12px;animation:fadein .2s ease backwards}
 .pvp{flex:none;overflow:hidden;background:var(--line);display:grid;place-items:center;color:var(--dim)}
 .pvp img{width:100%;height:100%;object-fit:cover;display:block;animation:fadein .25s ease}
 .pvp svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -439,7 +442,7 @@ textarea{resize:none;min-height:68px;height:68px;max-height:150px;padding:10px 1
 body.solo .area{display:flex;flex-direction:column;justify-content:center}
 .hook0{display:flex;flex-direction:column;align-items:center;color:var(--dim);font-size:14px;animation:fadein .25s ease both}
 .hook0 svg{width:40px;height:40px;color:color-mix(in srgb,var(--acc) 55%,var(--dim))}
-.pv{margin:0;gap:0;animation:fadein .2s ease both}
+.pv{margin:0;gap:0;animation:fadein .2s ease backwards}
 .pvi{align-items:center;padding:14px 0;border:0;border-radius:0;border-bottom:1px solid var(--line)}
 .pvi:last-child{border-bottom:0}
 .pvp{width:128px;height:72px;border-radius:8px;position:relative}
@@ -2230,7 +2233,9 @@ function bye(row) {
 }
 // A new row opens up from nothing; the rows below glide down with it.
 var booted = false;
-function still() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+// (one query, asked once: matchMedia every frame of the fishing line cost as much as drawing the fish)
+var REDUCE = matchMedia('(prefers-reduced-motion: reduce)');
+function still() { return REDUCE.matches; }
 // Several rows at once (ten links pasted): every height is read first, then every row starts
 // from nothing, one layout for all of them. One grow() after another laid the page out once per
 // row: 270 ms with the CPU 6× slower (the stand measured it).
@@ -2419,6 +2424,13 @@ function pollDelay() {
   return state.hidden ? 3000 : busy ? 700 : 2000;
 }
 (function poll() { refresh().then(function () { setTimeout(poll, pollDelay()); }); })();
+// Shown again (from the tray, un-minimised, back to the front): ask at once. Waiting for the next
+// round left the list and the fishing line standing still for up to 3 s (the round while hidden)
+// and then catching up in a jump. WebView2 tells the page when ТЯГА's window hides or comes back
+// (Wails hides its view with the window); a click on it gives the focus anyway.
+function wake() { if (!document.hidden && state.hidden !== undefined) refresh(); }
+document.addEventListener('visibilitychange', wake);
+addEventListener('focus', wake);
 
 // The progress bar is a fishing line with ТЯГА's fish on it (the one from the logo). The line
 // is a gentle wave the whole length, grey ahead and orange where the fish has been, and the
@@ -2513,7 +2525,7 @@ var waveTarget = {}, waveState = {};
         lastP: t.p, lastPAt: now, ev: {} };
       if (t.status !== 'running') st.born = st.at = now - 1e5; // already over when the page saw it: its last look at once
     }
-    var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var still = REDUCE.matches;
     var mode = t.status === 'done' ? 'done' : t.status === 'error' ? 'err' : t.status === 'cancelled' ? 'cancel'
       : t.wait ? 'wait' : t.conv ? 'conv' : t.ind ? 'start' : 'move';
     if (t.p !== st.lastP) { st.lastP = t.p; st.lastPAt = now; }
