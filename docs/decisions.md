@@ -180,3 +180,25 @@ Updated at the end of every work session.
 - **The stand answers the tray menu too** (`trayCommon`: what's going on, cancel), so `/menu`
   can be tried in a browser and `scenarios.js` checks it; the window's own actions stay Windows'.
 
+## 2026-11-29: faster where it shows, and the scene across the window
+
+- **Measured before changing anything** (the stand, every common action with the CPU 6× slower,
+  frame by frame): clicks, drop-downs, switches and the language already fit in a frame; what
+  costs is drawing while something downloads, and on Windows what DWM redraws under the
+  transparent window, which only the owner's PC shows. So no rewrite: it wouldn't be faster.
+- **Awake at once when the window comes back** (from the tray, un-minimised): the page asks for
+  the state on visibilitychange and focus. It waited for the next round, up to 3 s, with the list
+  and the fishing line standing still, then caught up in a jump: the one hitch on restoring that
+  could be seen.
+- **Fade-ins fill "backwards", not "both"** where they end where the element already is (a row's
+  picture, the previews): a filling animation kept each on a layer of its own for good. 24 layers
+  → 13 while downloading. Not the cards: their "both" leaves an identity transform that the
+  drop-downs and hints inside are placed by. Paired runs (before, after, twice) put the total CPU
+  within the stand's noise: the gain, if any, is on Windows' compositor, to be seen there.
+- **The scene goes on, fainter, across the window** (the owner: "no fanaticism"): the sky over the
+  whole header (faint behind the name, never under the buttons, where gulls read as more icons;
+  it fills the gap when the window is too narrow for the gap's own sky), one wave along the first
+  card's bottom under the list (fading in after the list has come), a short wave with a fish under
+  each drop-down, and a strip of sky over the tray menu (16 px taller). All still, drawn once.
+  Not the hints: text that's there for a second, sized to fit at the window's edges.
+

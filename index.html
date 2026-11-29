@@ -584,6 +584,21 @@ html.app .card.form:has(+#jobsCard:not([hidden])){clip-path:inset(-40px -40px 0 
 /* Switching the language: every word slides in (no fading out the whole window first). */
 html.lang-swap :is([data-t],#goT,#qualT,#fmtT,#cutT,#dest>span,#lsum,.kind,.nums,.st,.pvf,.pvch span,.ovr){animation:langin .18s cubic-bezier(.2,.8,.2,1) both}
 @keyframes langin{from{opacity:0;transform:translateY(5px)}}
+/* The scene goes on across the window, fainter than the sky in the gap and the water under the
+   list (the owner: "the ornament over the whole program, no fanaticism"), and still, drawn once:
+   - the sky over the whole header: faint behind the name, the gap's own sky left alone (a narrow
+     window has none: this one fills the gap then), and none under the buttons, where gulls read
+     as more icons (placeSky sets where);
+   - one wave along the first card's bottom when the list is under it, the water's top wave
+     (it fades in after the list has come, not in the frame the water moves down to the list);
+   - a drop-down ends in a short wave with a little fish. Not the hints: a line of text that's
+     there for a second, sized to fit at the window's edges. */
+html.app header::before{content:"";position:absolute;left:0;right:0;top:var(--skyt,14px);height:38px;z-index:-1;pointer-events:none;opacity:.7;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='38' viewBox='0 0 300 38'%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.4'%3E%3Cpath d='M18 30h34a7 7 0 0 0-3-13 9 9 0 0 0-17-3 7 7 0 0 0-13 4 6 6 0 0 0-1 12z' stroke-opacity='.26'/%3E%3Cpath d='M170 20h24a5 5 0 0 0-2-9 6 6 0 0 0-11-2 5 5 0 0 0-9 3 4 4 0 0 0-2 8z' stroke-opacity='.22'/%3E%3Cg stroke-opacity='.3'%3E%3Cpath d='M86 14c3-3 6-3 8 0c2-3 5-3 8 0'/%3E%3Cpath d='M112 24c2-2 4-2 5 0c1-2 3-2 5 0'/%3E%3Cpath d='M236 10c3-3 6-3 8 0c2-3 5-3 8 0'/%3E%3C/g%3E%3Cpath d='M60 35h12M214 34h16' stroke-opacity='.16'/%3E%3C/g%3E%3Cg fill='%23ff6b2c' fill-opacity='.28'%3E%3Ccircle cx='140' cy='6' r='1'/%3E%3Ccircle cx='280' cy='22' r='1.1'/%3E%3Ccircle cx='70' cy='4' r='.9'/%3E%3C/g%3E%3C/svg%3E") left -40px top 0/300px 38px repeat-x;-webkit-mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.45) 56px,rgba(0,0,0,.45) var(--tl,40%),#000 calc(var(--tl,40%) + 14px),#000 calc(var(--gl,50%) - 14px),transparent var(--gl,50%),transparent var(--gr,50%),#000 calc(var(--gr,50%) + 14px),#000 calc(var(--hb,60%) - 14px),transparent var(--hb,60%),transparent 100%);mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.45) 56px,rgba(0,0,0,.45) var(--tl,40%),#000 calc(var(--tl,40%) + 14px),#000 calc(var(--gl,50%) - 14px),transparent var(--gl,50%),transparent var(--gr,50%),#000 calc(var(--gr,50%) + 14px),#000 calc(var(--hb,60%) - 14px),transparent var(--hb,60%),transparent 100%)}
+html.app body:not(.solo) .card.form::after{content:"";position:absolute;left:0;right:0;bottom:3px;height:10px;pointer-events:none;z-index:0;animation:fadein .3s ease .12s backwards;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='10' viewBox='0 0 132 10'%3E%3Cpath d='M0 5c22-4 44-4 66 0s44 4 66 0' fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-opacity='.24' stroke-width='1.4'/%3E%3C/svg%3E") left -20px center/132px 10px repeat-x;-webkit-mask:linear-gradient(90deg,transparent 4px,#000 40px,#000 calc(100% - 40px),transparent calc(100% - 4px));mask:linear-gradient(90deg,transparent 4px,#000 40px,#000 calc(100% - 40px),transparent calc(100% - 4px))}
+.fly{padding-bottom:20px}
+.fly::after{content:"";position:absolute;left:8px;right:8px;bottom:4px;height:14px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14' viewBox='0 0 40 14'%3E%3Cpath d='M8 9c4-4 11-4 15 0-4 4-11 4-15 0zm-5-3.5 5 3.5-5 3.5z' fill='%23ff6b2c' fill-opacity='.24'/%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-opacity='.28' stroke-width='1'%3E%3Ccircle cx='28' cy='6' r='1.5'/%3E%3Ccircle cx='32' cy='3' r='1'/%3E%3C/g%3E%3C/svg%3E") left 22% bottom 0/40px 14px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='10' viewBox='0 0 132 10'%3E%3Cpath d='M0 5c22-4 44-4 66 0s44 4 66 0' fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-opacity='.24' stroke-width='1.4'/%3E%3C/svg%3E") left -30px bottom 0/132px 10px repeat-x;-webkit-mask:linear-gradient(90deg,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%);mask:linear-gradient(90deg,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%)}
+html.app[data-theme=light] header::before,html.app[data-theme=light] body:not(.solo) .card.form::after,html.app[data-theme=light] .fly::after{filter:drop-shadow(0 0 0 #c2410c)}
+@media (prefers-color-scheme:light){html.app:not([data-theme=dark]) header::before,html.app:not([data-theme=dark]) body:not(.solo) .card.form::after,html.app:not([data-theme=dark]) .fly::after{filter:drop-shadow(0 0 0 #c2410c)}}
 /* The empty window (no downloads yet): the same water as under the list, at the first card's bottom. */
 html.app #jobsCard::after,html.app body.solo .card.form::after{height:44px;bottom:3px;border-radius:0;background:var(--water);-webkit-mask:linear-gradient(90deg,transparent 4px,#000 28px,#000 calc(100% - 28px),transparent calc(100% - 4px));mask:linear-gradient(90deg,transparent 4px,#000 28px,#000 calc(100% - 28px),transparent calc(100% - 4px))}
 /* The water's pictures: written once each, the theme picks one (a darker orange on white). */
@@ -2086,6 +2101,11 @@ function placeSky() {
   var w = Math.min(230, Math.floor(r - l - 16)), fits = c.width > 0 && w >= 150;
   card.style.setProperty('--sky', fits ? 'block' : 'none');
   if (fits) { card.style.setProperty('--skyw', w + 'px'); card.style.setProperty('--skyx', Math.round((l + r) / 2 - w / 2 - c.left) + 'px'); }
+  // The faint sky over the whole header (header::before) leaves the gap to this one, and lies at its height.
+  var hd = document.querySelector('header'), h = hd.getBoundingClientRect(), gl = Math.round((l + r) / 2 - w / 2 - h.left), hb = Math.round(r - h.left - 6);
+  hd.style.setProperty('--tl', Math.round(l - h.left) + 'px'); hd.style.setProperty('--hb', hb + 'px');
+  hd.style.setProperty('--gl', (fits ? gl : hb) + 'px'); hd.style.setProperty('--gr', (fits ? gl + w : hb) + 'px');
+  hd.style.setProperty('--skyt', Math.round(c.top + 22 - h.top) + 'px');
 }
 // Placed again whenever the header changes size: ТЯГА's window starts hidden (zero size), and
 // a placement made then hid the sky for good (build 13, the owner's PC).
