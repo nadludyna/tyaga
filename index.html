@@ -268,7 +268,12 @@ html.app #jobsCard #list{transition:opacity .2s}
 html.app #jobsCard.folded #list{opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s}
 html.app #jobsCard.anim{transition:height .25s cubic-bezier(.2,.8,.2,1)}
 html.app #jobsCard.come{animation:none}
-html.app #jobsCard.come>*{animation:fadein .3s ease both}
+/* What takes another's place in the same frame shows from the first frame and settles (the
+   decelerating curve, from a third, not from nothing): a plain ease from 0 left an empty card for
+   a frame or three between the previews and the list, between the hook and the previews: a blink. */
+html.app #jobsCard.come>*{animation:comein .25s cubic-bezier(.2,.8,.2,1) both}
+@keyframes comein{from{opacity:.35}to{opacity:1}}
+html.app #jobsCard.going{opacity:0;transition:opacity .15s cubic-bezier(.4,0,1,1)}
 /* A row that leaves the list (Clear finished) folds up and fades, the rows below slide up. */
 .job.bye{overflow:hidden;opacity:0;transition:height .26s cubic-bezier(.4,0,.2,1),padding .26s cubic-bezier(.4,0,.2,1),margin .26s cubic-bezier(.4,0,.2,1),opacity .18s ease;height:0!important;padding-top:0!important;padding-bottom:0!important;margin-top:0!important;margin-bottom:0!important;border-width:0!important}
 html.app #list{min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;margin-left:-7px;margin-right:-17px;margin-top:10px}
@@ -312,7 +317,7 @@ html.app ::-webkit-scrollbar-thumb:hover{background-color:var(--dim)}
 #pick svg{color:var(--info)}
 /* A line per link: picture, title, what's in it, its switches. */
 .pv{display:flex;flex-direction:column;margin-top:12px}
-.pvi{display:flex;gap:12px;animation:fadein .2s ease backwards}
+.pvi{display:flex;gap:12px;animation:comein .2s cubic-bezier(.2,.8,.2,1) backwards}
 .pvp{flex:none;overflow:hidden;background:var(--line);display:grid;place-items:center;color:var(--dim)}
 .pvp img{width:100%;height:100%;object-fit:cover;display:block;animation:fadein .25s ease}
 .pvp svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -442,7 +447,7 @@ textarea{resize:none;min-height:68px;height:68px;max-height:150px;padding:10px 1
 body.solo .area{display:flex;flex-direction:column;justify-content:center}
 .hook0{display:flex;flex-direction:column;align-items:center;color:var(--dim);font-size:14px;animation:fadein .25s ease both}
 .hook0 svg{width:40px;height:40px;color:color-mix(in srgb,var(--acc) 55%,var(--dim))}
-.pv{margin:0;gap:0;animation:fadein .2s ease backwards}
+.pv{margin:0;gap:0;animation:comein .2s cubic-bezier(.2,.8,.2,1) backwards}
 .pvi{align-items:center;padding:14px 0;border:0;border-radius:0;border-bottom:1px solid var(--line)}
 .pvi:last-child{border-bottom:0}
 .pvp{width:128px;height:72px;border-radius:8px;position:relative}
@@ -519,8 +524,15 @@ html.app header{padding-left:6px}
 #destMenu.up{top:auto;bottom:calc(100% - 1px)}
 .opts .dd[aria-expanded=true]{position:relative;z-index:41;background:var(--menu);border-color:var(--line2);border-bottom-color:transparent;border-bottom-left-radius:0;border-bottom-right-radius:0}
 .opts .ddw:has(>.fly.up:not([hidden]))>.dd[aria-expanded=true]{border-radius:0 0 8px 8px;border-bottom-color:var(--line2);border-top-color:transparent}
-@keyframes unroll{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(-60px)}}
-@keyframes unrollup{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(-60px)}}
+/* The drop-down itself unrolls over the whole 0.12 s; the room for its shadow (-60px) opens in the
+   last moment. Unrolling to -60px in one go spent most of the time on the shadow: the menu was
+   there in two frames. Closing rolls it back up in 0.1 s (it vanished in one frame). */
+@keyframes unroll{from{clip-path:inset(-60px -60px 100% -60px)}88%{clip-path:inset(-60px -60px 0 -60px)}to{clip-path:inset(-60px)}}
+@keyframes unrollup{from{clip-path:inset(100% -60px -60px -60px)}88%{clip-path:inset(0 -60px -60px -60px)}to{clip-path:inset(-60px)}}
+@keyframes rollup{from{clip-path:inset(-60px)}to{clip-path:inset(-60px -60px 100% -60px)}}
+@keyframes rollupup{from{clip-path:inset(-60px)}to{clip-path:inset(100% -60px -60px -60px)}}
+.opts .fly.out{animation:rollup .1s cubic-bezier(.4,0,1,1) both;pointer-events:none}
+.opts .fly.up.out{animation-name:rollupup}
 @media (prefers-reduced-motion:reduce){.opts .fly{animation:none}}
 /* Icons in the row bigger and bolder (the owner: they didn't read at a glance). */
 .opts .dd svg,.opts .dd.icon svg{width:18px;height:18px;stroke-width:2}
@@ -1261,12 +1273,18 @@ function optLabels() {
 // Drop-downs: one open at a time; under the button, or above it when there's no room below in
 // the window (the window never grows for one); at the right edge they open leftwards.
 var flyOpen = null;
-function closeFly() {
+// Closing rolls it back up into its button (0.1 s), then it's hidden and the card's clip closes;
+// going straight to another drop-down (now = true) hides it at once, as menus do.
+function closeFly(now) {
   if (!flyOpen) return;
-  flyOpen.fly.hidden = true;
+  var fly = flyOpen.fly, card = document.querySelector('.card.form');
   flyOpen.btn.setAttribute('aria-expanded', 'false');
   flyOpen = null;
-  document.querySelector('.card.form').style.clipPath = '';
+  var done = function () { fly.classList.remove('out'); fly.hidden = true; if (!flyOpen) card.style.clipPath = ''; };
+  clearTimeout(fly.closing);
+  if (now || still()) return done();
+  fly.classList.add('out');
+  fly.closing = setTimeout(done, 110);
 }
 // Over the list, the top card is clipped at its bottom edge (its shadow would darken the list's
 // top). An open drop-down hangs out of it: the clip opens only where the drop-down is, so the
@@ -1280,8 +1298,10 @@ function clipFor(fly) {
   card.style.clipPath = 'polygon(-40px -40px,' + (c.width + 40) + 'px -40px,' + (c.width + 40) + 'px ' + H + 'px,' + r + 'px ' + H + 'px,' + r + 'px ' + b + 'px,' + l + 'px ' + b + 'px,' + l + 'px ' + H + 'px,-40px ' + H + 'px)';
 }
 function openFly(btn, fly) {
-  closeFly();
+  closeFly(true);
   $('tip').classList.remove('on');
+  clearTimeout(fly.closing); // opened again while rolling up: it unrolls from where it is
+  if (fly.classList.contains('out')) { fly.classList.remove('out'); fly.style.animation = 'none'; void fly.offsetWidth; fly.style.animation = ''; }
   fly.classList.remove('up', 'end');
   fly.style.left = '';
   fly.hidden = false;
@@ -1313,7 +1333,7 @@ function openFly(btn, fly) {
 });
 addEventListener('click', function (e) { if (flyOpen && !flyOpen.fly.contains(e.target)) closeFly(); });
 addEventListener('keydown', function (e) { if (e.key === 'Escape' && flyOpen) { var b = flyOpen.btn; closeFly(); b.focus(); } });
-addEventListener('resize', function () { closeFly(); optLabels(); });
+addEventListener('resize', function () { closeFly(true); optLabels(); });
 $('editB').onclick = function () { if (this.getAttribute('aria-disabled') === 'true') return; $('edit').checked = !$('edit').checked; $('edit').dispatchEvent(new Event('change')); };
 $('cutOff').onclick = function () { TIMES.forEach(function (id) { $(id).value = ''; }); optLabels(); closeFly(); };
 $('edit').addEventListener('change', optLabels);
@@ -2297,13 +2317,17 @@ function setGone(on, animate) {
       renderPv();
       windowFit();
     };
-    // The list hands over to the empty state in one frame, the reverse of how it came (folding it
-    // first and then growing the empty state made the window shrink and grow again).
-    return away();
+    // The list fades out (0.15 s), then hands over to the empty state in one frame and the window
+    // shrinks once: the reverse of how it came. (It vanished in one frame; folding it first and
+    // then growing the empty state made the window shrink and grow again.)
+    if (!animate) return away();
+    card.classList.add('going');
+    setTimeout(function () { card.classList.remove('going'); away(); }, 150);
+    return;
   }
   fold.on = false;
   comeAt = Date.now();
-  card.classList.remove('folded', 'anim');
+  card.classList.remove('folded', 'anim', 'going');
   card.style.height = '';
   var show = function () {
     if (fold.gone) return;

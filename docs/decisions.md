@@ -204,3 +204,22 @@ Updated at the end of every work session.
 - **The tray menu's actions are centred** (the owner), each an icon and its words, the hover the
   whole width. Windows' own menus keep them on the left; the owner chose the middle knowing it.
 
+## 2026-11-29: transitions, frame by frame
+
+- **Every state change recorded and measured** (the stand, a screencast frame on every change,
+  how much of the change lands in one frame): 37 transitions. Real pops found and fixed:
+  - **A drop-down closing vanished in one frame.** It rolls back up into its button in 0.1 s
+    (an accelerating curve, as things leave); going straight to another drop-down still swaps at
+    once, as menus do, and the card's clip stays open until it's up.
+  - **A drop-down opening spent its 0.12 s on the room for its shadow**: unrolling to -60px in one
+    go, the menu itself was there in two frames. The menu unrolls over the whole time now, the
+    shadow's room opens at the end. Still 0.12 s, the same curve (the owner: snappy).
+  - **Previews → list, and hook → previews, blinked**: what takes another's place in the same
+    frame faded in from nothing with a plain ease, leaving an empty card for a frame or three.
+    It comes in from a third of its opacity, on the decelerating curve.
+  - **Clearing the whole list vanished in one frame.** It fades out (0.15 s), then the empty state
+    takes its place and the window shrinks once. Was: one frame (folding first made the window
+    shrink and grow again; this doesn't).
+- Not pops, though they looked like it in numbers: the links box's focus ring (a 0.1 s
+  transition, two frames), a row's "just done" glow and a hint fading out together.
+
