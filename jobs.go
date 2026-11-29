@@ -175,7 +175,7 @@ type Job struct {
 	had, got bool            // yt-dlp found a file already there / downloaded something itself
 	avgV     float64         // the speed, averaged over the last several seconds (bytes/s)
 	avgAt    time.Time       // when avgV was last updated
-	temps    []string        // every file yt-dlp wrote for it (noteTemp), for a cancel to clean up
+	temps    []string        // files written on the way to the finished one (noteTemp), for a cancel to clean up
 }
 
 // trackRe: the "[2/12] " in front of a playlist video's title.
@@ -995,18 +995,18 @@ func pump() {
 				}
 			}
 		}
-		// Cancelled by hand: everything it wrote goes, finished or not (stopped by Quit: it stays,
-		// to resume).
+		// Cancelled by hand: what it left half-done goes (stopped by Quit: it stays, to resume).
 		var drop []string
-		dir := j.dir
 		if j.Status == "cancelled" && !quitting {
 			drop = leftovers(j)
 		}
 		running, current = nil, nil
 		mu.Unlock()
-		removeAll(dir, drop)
+		for _, p := range drop {
+			os.Remove(p)
+		}
 		if len(drop) > 0 {
-			logf("Cancelled: removed %d file(s)", len(drop))
+			logf("Cancelled: removed %d unfinished file(s)", len(drop))
 		}
 		pump()
 	}()
@@ -1051,8 +1051,8 @@ func videoCodec(quality int, edit, merge bool) (codec string, first bool) {
 	return "", false
 }
 
-// cancelJob removes a queued download, or stops the running one. What it wrote, finished or
-// not, is removed once yt-dlp has stopped (leftovers): cancelled means not wanted.
+// cancelJob removes a queued download, or stops the running one. What it left half-done is
+// removed once yt-dlp has stopped (leftovers): cancelled means not wanted.
 func cancelJob(id int) {
 	mu.Lock()
 	defer mu.Unlock()
