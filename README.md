@@ -28,15 +28,15 @@ On the first start ТЯГА fetches yt-dlp, ffmpeg and Deno from their official 
 ## What it does
 
 - **Any paste works.** Several links at once, a chat message with links in it, links without `https://`, the same video twice: ТЯГА finds every link, cleans it and adds each video once.
-- **A preview first.** Each link shows its picture and title at once, then what's in it: length, chapters, the qualities there are, ads that can be cut.
-- **Video:** MP4 at the best quality or capped at a height you pick. "For editing" (the clapperboard) gives H.264 + AAC, which opens in DaVinci Resolve and any editor.
+- **A preview first.** Each link shows its picture and title at once, then what's in it: length, chapters, the qualities there are, ads that can be cut, and about how big the file will be with what's picked.
+- **Video:** MP4 at the best quality or capped at a height you pick. "For editing" (the clapperboard) gives H.264 + AAC, which opens in DaVinci Resolve and any editor. YouTube has H.264 only up to 1080p: pick 1440p or 4K and it comes in VP9 at that quality.
 - **Music:** the original track (M4A) or MP3, clean tags, and the cover of the album the track is really from (the Apple Music catalogue), not of a compilation that has the same song.
 - **Albums** uploaded as one long video are split into tracks by chapters.
 - **Playlists and channels** go into a folder of their own, numbered, or into one file with a chapter per video. A deleted or private video is skipped, and Retry fetches only what's missing.
 - **Fragment:** download only a piece of a video: drag the ends on a slider or pick chapters. A link with `?t=` starts where the link does.
 - **No sponsors:** SponsorBlock cuts the ads and the "don't forget to subscribe" bits.
 - **Clear progress:** one row per download, with its picture, "17 MB of 45 MB · 3.5 MB/s · 0:05 left", and ТЯГА's fish swimming along a line. The taskbar button shows it too.
-- **Nothing lost:** what was still downloading when ТЯГА closed is back in the list next time, and resumes. A file that's already there isn't downloaded again.
+- **Nothing lost:** what was still downloading when ТЯГА closed is back in the list next time, and resumes. A file that's already there isn't downloaded again. Cancel means not wanted: what that download wrote goes, finished tracks of a playlist too (Retry fetches it again); files that were there before it stay.
 - **Into a chat in one go:** copy a finished file with one click and paste it into Telegram or any chat with Ctrl+V.
 - **Sign in to YouTube** for videos that need it: one click on the badge by the logo. The sign-in is read from the browser you use.
 

@@ -42,8 +42,9 @@ func TestQueueSurvivesRestart(t *testing.T) {
 	}
 }
 
-// A cancel removes the half-done pieces, the picture and the source file, but never a finished
-// file and nothing outside the download's folder.
+// A cancel removes everything the download wrote: what it finished, the half-done pieces, the
+// picture and the source file. Not a file that was in the folder before it (yt-dlp: "has already
+// been downloaded"), and nothing outside the download's folder.
 func TestLeftovers(t *testing.T) {
 	dir := t.TempDir()
 	mk := func(name string) string {
@@ -53,19 +54,22 @@ func TestLeftovers(t *testing.T) {
 		return p
 	}
 	done := mk("List [x]/01 - Done.m4a")
+	before := mk("List [x]/00 - Before.m4a")
 	mk("List [x]/02 - Half.webm.part")
 	mk("List [x]/02 - Half.webm.part-Frag3")
 	mk("List [x]/02 - Half.webp")
 	video := mk("Clip.f299.mp4")
+	track := mk("List [x]/01 - Done - 003 Time [abc].m4a")
 	outside := filepath.Join(t.TempDir(), "other.mp4")
 	os.WriteFile(outside, []byte("x"), 0o644)
 
-	j := &Job{dir: dir, paths: []string{done}}
+	j := &Job{dir: dir, paths: []string{before, done}}
 	for _, l := range []string{
 		"[download] Destination: " + done,
 		"[download] Destination: " + filepath.Join(dir, "List [x]", "02 - Half.webm"),
 		"[info] Writing video thumbnail 44 to: " + filepath.Join(dir, "List [x]", "02 - Half.webp"),
 		"[download] Destination: " + video,
+		"[SplitChapters] Chapter 003; Destination: " + track,
 		"[download] Destination: " + outside,
 	} {
 		noteTemp(j, l)
@@ -74,13 +78,27 @@ func TestLeftovers(t *testing.T) {
 	for _, p := range leftovers(j) {
 		got[filepath.Base(p)] = true
 	}
-	for _, want := range []string{"02 - Half.webm.part", "02 - Half.webm.part-Frag3", "02 - Half.webp", "Clip.f299.mp4"} {
+	for _, want := range []string{"01 - Done.m4a", "01 - Done - 003 Time [abc].m4a", "02 - Half.webm.part", "02 - Half.webm.part-Frag3", "02 - Half.webp", "Clip.f299.mp4"} {
 		if !got[want] {
 			t.Errorf("%s should go; got %v", want, got)
 		}
 	}
-	if got["01 - Done.m4a"] || got["other.mp4"] {
-		t.Errorf("a finished file or one outside the folder would go: %v", got)
+	if got["00 - Before.m4a"] || got["other.mp4"] {
+		t.Errorf("a file from before or one outside the folder would go: %v", got)
+	}
+
+	// Removed, the playlist's folder goes too once it's empty; the download's own folder stays.
+	removeAll(j.dir, leftovers(j))
+	if !fileExists(before) || fileExists(done) {
+		t.Errorf("after the cancel: the file from before must stay, the new one go")
+	}
+	os.Remove(before) // the folder is empty now: it goes with the files
+	removeAll(j.dir, []string{done})
+	if _, err := os.Stat(filepath.Join(dir, "List [x]")); !os.IsNotExist(err) {
+		t.Errorf("the emptied playlist folder stays: %v", err)
+	}
+	if _, err := os.Stat(dir); err != nil {
+		t.Errorf("the download's folder itself must stay: %v", err)
 	}
 }
 

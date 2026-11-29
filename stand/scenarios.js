@@ -71,6 +71,36 @@ const S = {
     expect(/Уже в списке|Already in the list/.test(await msg()), '"already in the list" is said: ' + (await msg()));
     await pg.$$eval('.job .x:not(.off)', xs => xs.forEach(x => x.click()));
   },
+  // The preview says how big the file will be, and the number follows the switches: the quality,
+  // for editing, audio or video, the format, a fragment. A whole playlist isn't looked at deep
+  // enough to know: no number rather than a wrong one.
+  size: async () => {
+    const mb = () => pg.$eval('.pvf', e => { const m = /≈ ([\d.]+) (MB|GB|МБ|ГБ)/.exec(e.textContent); return m ? +m[1] * (/G|Г/.test(m[2]) ? 1024 : 1) : 0; });
+    const pick = async (dd, v) => { await pg.click(dd); await pg.click(`.fly:not([hidden]) button[data-v="${v}"]`); await sleep(150); };
+    const was = await pg.evaluate(() => mode());
+    await pg.click('#mode button[data-v="video"]');
+    await paste(L('sz'));
+    const best = await mb();
+    expect(best > 0, 'a size for the video (' + best + ' MB)');
+    await pick('#qualB', '720'); const q720 = await mb();
+    expect(q720 > 0 && q720 < best, '720p is smaller than the best (' + q720 + ')');
+    await pick('#qualB', '2160'); await pg.click('#editB'); await sleep(150);
+    expect(await mb() > q720, 'for editing at 4K: still 4K, not H.264 at 1080p (' + await mb() + ')');
+    expect(/VP9/.test(await pg.$eval('#editB', b => b.dataset.tip)), 'its hint says it comes in VP9');
+    await pg.click('#editB'); await pick('#qualB', '0');
+    await pg.click('#mode button[data-v="audio"]'); await sleep(150);
+    const m4a = await mb();
+    await pick('#fmtB', 'mp3'); const mp3 = await mb();
+    expect(m4a > 0 && mp3 > m4a, 'audio: MP3 is bigger than the original (' + m4a + ' → ' + mp3 + ')');
+    await pg.evaluate(() => { $('cutFrom').value = '1:40'; optLabels(); }); await sleep(150);
+    expect(Math.abs(await mb() - mp3 / 2) < 0.15, 'a fragment of half the video is half the size (' + await mb() + ')');
+    await pg.evaluate(() => { $('cutFrom').value = ''; optLabels(); });
+    await pick('#fmtB', 'm4a');
+    await pg.fill('#links', ''); await paste('https://www.youtube.com/playlist?list=PLxyz');
+    expect(!/≈/.test(await pg.$eval('.pvf', e => e.textContent)), 'a whole playlist: no size');
+    await pg.fill('#links', ''); await pg.dispatchEvent('#links', 'input');
+    await pg.click(`#mode button[data-v="${was}"]`);
+  },
   // Ten links: kept in the order they were pasted, the running one always in sight.
   many: async () => {
     await paste(Array.from({ length: 10 }, (_, i) => L(String(i).padStart(2, '0'), 'TINY')).join('\n'), 5000);

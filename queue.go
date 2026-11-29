@@ -119,6 +119,10 @@ func noteTemp(j *Job, line string) {
 		p = strings.TrimPrefix(line, "[ExtractAudio] Destination: ")
 	case strings.HasPrefix(line, "[Merger] Merging formats into \""):
 		p = strings.TrimSuffix(strings.TrimPrefix(line, "[Merger] Merging formats into \""), "\"")
+	case strings.HasPrefix(line, "[") && strings.Contains(line, "; Destination: "):
+		// "[SplitChapters] Chapter 003; Destination: …", "[VideoRemuxer] Remuxing video from webm
+		// to mp4; Destination: …"
+		p = line[strings.LastIndex(line, "; Destination: ")+15:]
 	case strings.HasPrefix(line, "[info] Writing video thumbnail ") && strings.Contains(line, " to: "):
 		p = line[strings.LastIndex(line, " to: ")+5:]
 	default:
@@ -129,15 +133,13 @@ func noteTemp(j *Job, line string) {
 	}
 }
 
-// leftovers: the files a cancelled download left that aren't finished files: its unfinished
-// pieces, pictures and half-converted files. Only inside its own folder. Call with mu held.
+// leftovers: every file a cancelled download wrote (yt-dlp named it as a destination): what it
+// finished, its unfinished pieces, pictures and half-converted files. Not a file that was there
+// before it ("has already been downloaded": no destination is named for that one). Only inside
+// its own folder. Call with mu held.
 func leftovers(j *Job) []string {
 	if j.dir == "" {
 		return nil
-	}
-	final := map[string]bool{}
-	for _, p := range j.paths {
-		final[filepath.Clean(p)] = true
 	}
 	var out []string
 	for _, t := range j.temps {
@@ -146,7 +148,7 @@ func leftovers(j *Job) []string {
 			p = filepath.Join(j.dir, p)
 		}
 		p = filepath.Clean(p)
-		if rel, err := filepath.Rel(j.dir, p); err != nil || rel == "." || strings.HasPrefix(rel, "..") || final[p] {
+		if rel, err := filepath.Rel(j.dir, p); err != nil || rel == "." || strings.HasPrefix(rel, "..") {
 			continue
 		}
 		frags, _ := filepath.Glob(globEscape(p) + ".part-Frag*")
@@ -157,6 +159,22 @@ func leftovers(j *Job) []string {
 		}
 	}
 	return out
+}
+
+// removeAll removes the files, then the folders they were in that are empty now (a playlist's),
+// up to dir, which stays.
+func removeAll(dir string, files []string) {
+	dir = filepath.Clean(dir)
+	for _, f := range files {
+		os.Remove(f)
+	}
+	for _, f := range files {
+		for d := filepath.Dir(filepath.Clean(f)); d != dir && strings.HasPrefix(d, dir+string(filepath.Separator)); d = filepath.Dir(d) {
+			if os.Remove(d) != nil { // not empty: it and the folders above it stay
+				break
+			}
+		}
+	}
 }
 
 // globEscape keeps [ ] * ? in a file name from being read as a pattern.

@@ -151,3 +151,23 @@ Updated at the end of every work session.
   values; the page shows titles and errors as text only (checked).
 - **Lighter on slow PCs**: several new rows grow in one layout, and folded lines aren't drawn
   every frame: the worst frame 83 → 24 ms, and half the frame time with the CPU 6× slower.
+
+## 2026-11-29: what I'll get, and cancel means not wanted
+
+- **The preview says how big the file will be** ("≈ 48 MB"), first in its line, and follows the
+  switches (quality, for editing, format, fragment, cut ads). Worked out from the formats yt-dlp's
+  `-J` already lists (no new request), picked the way yt-dlp picks them with ТЯГА's `-S`
+  (`size.go`, its rule shared with `buildArgs` through `videoCodec`). A whole playlist gets no
+  number: it's looked at only as a list, and a wrong number is worse than none.
+- **For editing above 1080p: the quality wins.** YouTube has H.264 only up to 1080p, so "for
+  editing" with 1440p or 4K picked quietly gave 1080p. Now it gives that quality in VP9 (more
+  editors open it than AV1) + AAC, and its hint says not every editor opens VP9. "Best" stays
+  H.264. Rejected: re-encoding 4K to H.264 (minutes per minute of video, hot laptop, huge files).
+- **Cancel removes everything the download wrote**, finished files too (a playlist's finished
+  tracks, and its folder once empty); was: only the half-done pieces. The owner: cancelled means
+  not wanted, half a playlist in the folder is junk to clean by hand. Files that were there
+  before it ("has already been downloaded") stay; Quit still keeps everything, to resume; Retry
+  fetches it all again (rule 3 in ui-principles: a way out). Rejected: asking first (one more
+  click on every cancel).
+- **The links box says only "Paste links any way you like".** The longer text was cut off in
+  the narrow Russian window, and the box shows what happens anyway.

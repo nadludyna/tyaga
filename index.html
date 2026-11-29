@@ -670,7 +670,7 @@ html.app body.solo .pv{margin-bottom:30px}
   <div class="wbtns"><button id="wMin" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 14 14"><path d="M2 7h10"/></svg></button><button class="x" id="wClose" title="Close to tray" aria-label="Close"><svg viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8"/></svg></button></div>
 </header>
   <div class="input">
-    <textarea id="links" rows="2" data-ph="Paste links any way you like: several at once, untidy, mixed with text. ТЯГА finds them and puts each on its own line."></textarea>
+    <textarea id="links" rows="2" data-ph="Paste links any way you like"></textarea>
   </div>
   <div class="row opts">
     <div class="seg" id="mode"><button data-v="video"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/></svg><span data-t="Video">Video</span></button><button data-v="audio" class="on"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span data-t="Audio">Audio</span></button></div>
@@ -683,7 +683,7 @@ html.app body.solo .pv{margin-bottom:30px}
         <div class="trim" id="cutTrim" hidden><div class="tr-track" id="trTrack"><i class="tr-fill"></i><b class="tr-h" data-h="a" tabindex="0" role="slider" aria-label="from"></b><b class="tr-h" data-h="z" tabindex="0" role="slider" aria-label="to"></b></div></div>
         <div class="times" id="cutTimes"><span class="tl" data-t="from">from</span><input type="text" inputmode="numeric" autocomplete="off" spellcheck="false" id="cutFrom" placeholder="0:00" aria-label="from"><span class="tl" data-t="to">to</span><input type="text" inputmode="numeric" autocomplete="off" spellcheck="false" id="cutTo" placeholder="–" aria-label="to"></div>
         <div class="chaps" id="cutChaps" hidden></div></div></div>
-    <div class="ddw" id="editW"><button class="dd icon" id="editB" aria-pressed="false" title="For editing: H.264 + AAC, opens in any editor. Up to 1080p"><svg viewBox="0 0 24 24"><path d="M4 10.5h16V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M4 10.5 3.4 7.6a1.2 1.2 0 0 1 .9-1.4l13.4-2.9a1.2 1.2 0 0 1 1.4.9l.6 2.9z"/><path d="m8.4 5.6 2.6 3.2M13.4 4.5 16 7.7"/></svg></button><input type="checkbox" id="edit" hidden></div>
+    <div class="ddw" id="editW"><button class="dd icon" id="editB" aria-pressed="false" title="For editing: H.264 + AAC, opens in any editor. Up to 1080p: above that YouTube has only VP9"><svg viewBox="0 0 24 24"><path d="M4 10.5h16V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M4 10.5 3.4 7.6a1.2 1.2 0 0 1 .9-1.4l13.4-2.9a1.2 1.2 0 0 1 1.4.9l.6 2.9z"/><path d="m8.4 5.6 2.6 3.2M13.4 4.5 16 7.7"/></svg></button><input type="checkbox" id="edit" hidden></div>
     
     <div class="ddw destw"><button class="dd" id="dest" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span id="destT"></span><svg class="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
         <div class="fly menu" id="destMenu" role="menu" hidden><button id="open" role="menuitem"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-t="Open">Open</span></button><button id="pick" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2"/><path d="M3 7v10a2 2 0 0 0 2 2h6.5"/><path d="M14.5 17.5h7m-3-3 3 3-3 3"/></svg><span data-t="Change…">Change…</span></button><button id="std" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5"/></svg><span data-t="Music and Videos">Music and Videos</span></button></div></div>
@@ -754,7 +754,7 @@ var RU = {
   "Couldn't copy the file": 'Не удалось скопировать файл',
   'Done ✓': 'Готово ✓',
   "Nothing on the hook yet. Cast a link above.": "На крючке пусто. Закинь ссылку сверху.",
-  "Paste links any way you like: several at once, untidy, mixed with text. ТЯГА finds them and puts each on its own line.": "Вставляй ссылки как угодно: пачкой, с мусором, вперемешку с текстом. ТЯГА сама их найдёт и разложит по строкам.",
+  "Paste links any way you like": "Вставляй ссылки как угодно",
   "Video quality": "Качество видео",
   "Best quality": "Лучшее качество",
   "Audio format": "Формат звука",
@@ -767,7 +767,8 @@ var RU = {
   "Only a part of it": "Скачать только кусок",
   "Reset": "Сбросить",
   "Open": "Открыть",
-  "For editing: H.264 + AAC, opens in any editor. Up to 1080p": "Для монтажа: H.264 + AAC, откроется в любом редакторе. До 1080p",
+  "For editing: H.264 + AAC, opens in any editor. Up to 1080p: above that YouTube has only VP9": "Для монтажа: H.264 + AAC, откроется в любом редакторе. До 1080p: выше у YouTube только VP9",
+  "For editing above 1080p: YouTube has no H.264 there, it comes in VP9 + AAC. Not every editor opens VP9": "Для монтажа выше 1080p: H.264 у YouTube там нет, придёт VP9 + AAC. Не каждый редактор его откроет",
   "For editing: only for video": "Для монтажа: только для видео",
   "The link starts there. Off: from the beginning": "Ссылка начинается отсюда. Выключить — скачать с начала",
   "Pin on top": "Закрепить поверх окон",
@@ -1024,7 +1025,8 @@ function plural(n, one, few, many) { var a = n % 10, b = n % 100; return a === 1
 function pvFacts(f, o) {
   if (f.looking) return tr('Looking at the link…', 'Смотрю, что за ссылка…');
   if (f.failed) return tr("Couldn't look it up: it'll download with the usual settings", 'Не вышло посмотреть: скачаю с обычными настройками');
-  var bits = [];
+  var bits = [], b = pvSize(f, o);
+  if (b) bits.push(sizeText(b));
   if (o.kind === 'list') bits.push(tr('Playlist · ' + f.listCount + ' videos', 'Плейлист · ' + f.listCount + ' видео'));
   else {
     if (f.duration && !f.id) bits.push(clockOf(f.duration)); // (with a picture, the length is on it)
@@ -1032,6 +1034,27 @@ function pvFacts(f, o) {
     if (f.ads > 0) bits.push(tr(f.ads + (f.ads === 1 ? ' ad' : ' ads') + ' inside', f.ads + ' ' + plural(f.ads, 'рекламная вставка', 'рекламные вставки', 'рекламных вставок')));
   }
   return bits.join(' · ');
+}
+// How big the file will be, from what yt-dlp says of the video's formats (size.go) and what's
+// picked: audio or video, the format, the quality, for editing; a fragment is that part of it, cut
+// ads take their length off. 0: not known (a whole playlist is looked at only as a list).
+function pvSize(f, o) {
+  var s = f.sizes, d = f.duration;
+  if (!s || !d || o.whole) return 0;
+  var audio = mode() === 'audio', b = s[audio ? (format() === 'mp3' ? 'mp3' : 'm4a') : ($('edit').checked ? 'e' : 'v') + quality()];
+  if (!b) return 0;
+  if (cutOn() && linksIn($('links').value).length === 1) { var e = trimEnds(d); return b * (e[1] - e[0]) / d; }
+  if (o.sponsors) b *= Math.max(0, d - (f.adsSec || 0) - (audio && f.offtopic || 0)) / d;
+  return b;
+}
+// "≈ 48 MB", "≈ 4.2 MB", "≈ 1.3 GB" (MB as yt-dlp counts them, 1024 × 1024).
+function sizeText(b) {
+  var mb = b / 1048576;
+  return '≈ ' + Tnums(mb >= 1000 ? (mb / 1024).toFixed(1) + ' GB' : (mb >= 10 ? Math.round(mb) : mb.toFixed(1)) + ' MB');
+}
+// The sizes follow the switches (the quality, the format, the fragment's handles) as they change.
+function pvSizes() {
+  Object.keys(pvRows).forEach(function (l) { var f = facts[l]; if (f) setText(pvRows[l].f, pvFacts(f, plan(l))); });
 }
 // A switch in a preview line: a chip, on or off.
 function pvChip(on, text, tip, flip) {
@@ -1212,8 +1235,10 @@ function optLabels() {
   // it says why in its hint. Nothing moves when switching.
   var vid = mode() === 'video';
   $('editB').setAttribute('aria-disabled', vid ? 'false' : 'true');
-  $('editB').dataset.tip = vid ? 'For editing: H.264 + AAC, opens in any editor. Up to 1080p' : 'For editing: only for video';
+  // Above 1080p YouTube has no H.264: the quality picked wins, in VP9 (videoCodec in jobs.go).
+  $('editB').dataset.tip = !vid ? 'For editing: only for video' : $('edit').checked && +q > 1080 ? 'For editing above 1080p: YouTube has no H.264 there, it comes in VP9 + AAC. Not every editor opens VP9' : 'For editing: H.264 + AAC, opens in any editor. Up to 1080p: above that YouTube has only VP9';
   if (!vid) $('editB').setAttribute('aria-pressed', 'false');
+  pvSizes();
 }
 // Drop-downs: one open at a time; under the button, or above it when there's no room below in
 // the window (the window never grows for one); at the right edge they open leftwards.

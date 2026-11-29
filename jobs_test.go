@@ -58,6 +58,18 @@ func TestBuildArgs(t *testing.T) {
 		t.Errorf("the link must come last, after --: %v", args[len(args)-2:])
 	}
 
+	// "For editing": H.264 up to 1080p, where YouTube has it; above that the quality picked
+	// wins, in VP9 (YouTube has no H.264 there). "Best" stays H.264.
+	for _, c := range []struct {
+		q    int
+		sort string
+	}{{0, "vcodec:h264,res,acodec:aac"}, {1080, "vcodec:h264,res:1080,acodec:aac"}, {2160, "res:2160,vcodec:vp9,acodec:aac"}} {
+		edit := &Job{URL: "https://youtu.be/abc", Options: Options{Mode: "video", Quality: c.q, Edit: true}}
+		if got := value(buildArgs(edit), "-S"); got != c.sort {
+			t.Errorf("for editing at %d: -S %q, want %q", c.q, got, c.sort)
+		}
+	}
+
 	merged := &Job{URL: "https://www.youtube.com/watch?v=a&list=RDa", List: true, mix: true,
 		Options: Options{Mode: "video", Merge: true, Sponsors: true}}
 	args = buildArgs(merged)

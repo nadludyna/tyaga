@@ -29,6 +29,8 @@ all "already there"; the fake also writes `.part` files while it downloads, like
 
 Link checks (`-J`, inspect.go): `CHAP` in the link is an album with 10 chapters, `SPON` a video
 with ads (the stand fakes SponsorBlock: `TYAGA_SPONSORBLOCK=fake`), `HD720` goes up to 720p only.
+The formats are listed as YouTube lists them (H.264 up to 1080p, VP9 above, AV1 at 4K, AAC and
+Opus, sizes from the bitrates), so the preview's size can be checked.
 
 The real window (Windows): `stand/run-window.sh` builds ТЯГА and opens its own window over a
 magenta screen; `powershell -ExecutionPolicy Bypass -File stand/record-window.ps1 -links
