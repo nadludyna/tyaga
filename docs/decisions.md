@@ -201,4 +201,6 @@ Updated at the end of every work session.
   card's bottom under the list (fading in after the list has come), a short wave with a fish under
   each drop-down, and a strip of sky over the tray menu (16 px taller). All still, drawn once.
   Not the hints: text that's there for a second, sized to fit at the window's edges.
+- **The tray menu's actions are centred** (the owner), each an icon and its words, the hover the
+  whole width. Windows' own menus keep them on the left; the owner chose the middle knowing it.
 

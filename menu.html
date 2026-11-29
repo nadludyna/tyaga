@@ -51,6 +51,9 @@ button svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke
 button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-box:trim-both cap alphabetic;padding-block:.3em;margin-block:-.3em}
 /* Each action its own colour, the same as in the main window: it says at a glance which is which
    (the owner: one quiet colour made them harder to tell apart, and duller). */
+/* The actions in the middle of the menu (the owner), each an icon and its words; the hover still
+   takes the whole width. */
+.items>button{justify-content:center}
 #open svg{color:var(--acc)}#folder svg{color:var(--folder)}#pick svg{color:var(--info)}.quit svg{color:var(--dim)}
 button:hover svg,button:focus-visible svg{filter:brightness(1.15)}
 .sep{height:1px;background:var(--line);margin:3px 6px}
