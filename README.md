@@ -35,7 +35,7 @@ On the first start ТЯГА fetches yt-dlp, ffmpeg and Deno from their official 
 - **Playlists and channels** go into a folder of their own, numbered, or into one file with a chapter per video. A deleted or private video is skipped, and Retry fetches only what's missing.
 - **Fragment:** download only a piece of a video: drag the ends on a slider or pick chapters. A link with `?t=` starts where the link does.
 - **No sponsors:** SponsorBlock cuts the ads and the "don't forget to subscribe" bits.
-- **Clear progress:** one row per download, with its picture, "17 MB of 45 MB · 3.5 MB/s · 0:05 left", and ТЯГА's fish swimming along a line. The taskbar button shows it too.
+- **Clear progress:** one row per download, with its picture, "17 MB of 45 MB · 3.5 MB/s · 0:05 left", and ТЯГА's fish swimming along a line. The taskbar button shows it too, and so does the tray icon's menu, live while it's open: the download now, how far all of them are ("40 % of all · download 2 of 5"), and ✕ to cancel it.
 - **Nothing lost:** what was still downloading when ТЯГА closed is back in the list next time, and resumes. A file that's already there isn't downloaded again.
 - **Into a chat in one go:** copy a finished file with one click and paste it into Telegram or any chat with Ctrl+V.
 - **Sign in to YouTube** for videos that need it: one click on the badge by the logo. The sign-in is read from the browser you use.

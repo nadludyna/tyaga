@@ -176,6 +176,7 @@ type Job struct {
 	avgV     float64         // the speed, averaged over the last several seconds (bytes/s)
 	avgAt    time.Time       // when avgV was last updated
 	temps    []string        // files written on the way to the finished one (noteTemp), for a cancel to clean up
+	goNo     int             // which go it was queued in (joinGo): the tray's overall line
 }
 
 // trackRe: the "[2/12] " in front of a playlist video's title.
@@ -829,6 +830,7 @@ func addJobs(links []string, o Options) {
 		if mix {
 			j.Note = fmt.Sprintf("A YouTube Mix never ends, so only the first %d videos.", mixLimit)
 		}
+		joinGo(j)
 		jobs = append(jobs, j)
 		nextID++
 	}
@@ -1075,6 +1077,7 @@ func retryJob(id int) {
 		// Done with skipped videos counts too: Retry fetches only what's missing.
 		again := j.Status == "error" || j.Status == "cancelled" || (j.Status == "done" && j.Error != "")
 		if j.ID == id && again && current != j {
+			joinGo(j)
 			j.Status, j.Error, j.ErrorRaw, j.Now = "queued", "", "", ""
 			j.Progress, j.Speed, j.ETA, j.Size, j.Wait = 0, "", "", "", 0
 			j.Thumb, j.cover = "", nil // Cover (the counter) stays: the page asks for a new picture by it

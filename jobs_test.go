@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -506,5 +507,43 @@ func TestTypeDir(t *testing.T) {
 	os.Mkdir(filepath.Join(root, "Audio"), 0o755)
 	if got := typeDir(root, true, "ru"); got != filepath.Join(root, "Audio") {
 		t.Errorf("audio, ru, with Audio already there: %s", got)
+	}
+}
+
+// The tray menu: the download now (a playlist's: its current video), and how far everything
+// added since the queue was last empty is. What's over (done, failed, cancelled) counts as
+// all the way, so the overall line never goes back; downloads from an earlier go don't count.
+func TestTrayStatus(t *testing.T) {
+	mu.Lock()
+	saved, savedGo := jobs, goNow
+	jobs, goNow = nil, 0
+	mu.Unlock()
+	defer func() { mu.Lock(); jobs, goNow = saved, savedGo; mu.Unlock() }()
+
+	add := func(j *Job) { joinGo(j); jobs = append(jobs, j) } // as addJobs does it
+	old := &Job{ID: 1, Status: "queued"}
+	mu.Lock()
+	add(old)
+	old.Status, old.Progress = "done", 100 // an earlier go, over
+	a, b, c := &Job{ID: 2, Status: "queued"}, &Job{ID: 3, Status: "queued"}, &Job{ID: 4, Status: "queued"}
+	for _, j := range []*Job{a, b, c} {
+		add(j)
+	}
+	a.Status = "cancelled"
+	b.Status, b.Progress, b.Pos, b.Of, b.Title = "running", 37.5, 2, 4, "Song" // 2nd video of 4, half of it: 37.5 % of the list
+	mu.Unlock()
+
+	s := trayStatus()
+	if s.Title != "Song" || s.Busy != 2 || s.N != 2 || s.Of != 3 || s.Pos != 2 || s.Count != 4 {
+		t.Errorf("what's going on: %+v", s)
+	}
+	if math.Abs(s.All-(100+37.5+0)/3) > 0.01 || math.Abs(s.Item-50) > 0.01 {
+		t.Errorf("overall %.1f (want 45.8: the cancelled one is over), this video %.1f (want 50)", s.All, s.Item)
+	}
+	mu.Lock()
+	b.Pos, b.Progress = 3, 50.5 // the 3rd video starts: its own line from 0, the list's goes on
+	mu.Unlock()
+	if s := trayStatus(); s.Item > 3 || s.All < 50 {
+		t.Errorf("next video: this one %.1f, overall %.1f", s.Item, s.All)
 	}
 }

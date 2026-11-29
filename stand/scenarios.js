@@ -101,6 +101,27 @@ const S = {
     await pg.fill('#links', ''); await pg.dispatchEvent('#links', 'input');
     await pg.click(`#mode button[data-v="${was}"]`);
   },
+  // The tray icon's menu (its own little page): live while it's open, the download now with its
+  // numbers, how far all of it is ("1 из 2"), a line that never goes back, and ✕ cancelling the
+  // download now and going on to the next.
+  tray: async () => {
+    await paste(`${L('tr1', 'LONG')}\n${L('tr2', 'TINY')}`); await go();
+    const m = await pg.context().newPage();
+    await m.setViewportSize({ width: 296, height: 300 }); // the menu's window (menuWidth)
+    await m.goto(new URL(url).origin + '/menu?t=' + new URL(url).searchParams.get('t'));
+    await sleep(7000); // YouTube's pause, then the first bytes
+    const st = () => m.evaluate(() => ({ title: nt.textContent, nums: ns.textContent, all: na.hidden ? '' : na.textContent, stop: !stop.hidden, w: parseFloat(nb.style.width) || 0 }));
+    let s = await st();
+    expect(/из 2/.test(s.all) && s.stop, 'two downloads: "of all · 1 of 2" and ✕ are there: ' + JSON.stringify(s));
+    expect(/МБ|Готовимся|Скачивается|YouTube/.test(s.nums), 'the numbers of the download now: ' + s.nums);
+    const ws = []; for (let i = 0; i < 12; i++) { ws.push((await st()).w); await sleep(250); }
+    expect(ws.every((w, i) => !i || w >= ws[i - 1]) && ws[ws.length - 1] > ws[0], 'the line only grows, live: ' + ws.map(Math.round).join(' '));
+    await m.click('#stop'); await sleep(2500);
+    s = await st();
+    expect(/2 из 2/.test(s.all) || !s.stop, 'after ✕ the next one is downloading: ' + JSON.stringify(s));
+    expect((await rows()).some(r => /cancelled/.test(r.cls)), 'the first one is cancelled in the window too');
+    await m.close();
+  },
   // Ten links: kept in the order they were pasted, the running one always in sight.
   many: async () => {
     await paste(Array.from({ length: 10 }, (_, i) => L(String(i).padStart(2, '0'), 'TINY')).join('\n'), 5000);

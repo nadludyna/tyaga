@@ -49,8 +49,9 @@ var fontFiles embed.FS
 // isn't told it's hidden, so the page asks, and stops its animations meanwhile.
 var windowHidden = func() bool { return false }
 
-// trayAction is what the tray menu's buttons do (Windows only).
-var trayAction = func(string) any { return nil }
+// trayAction is what the tray menu's buttons do. Without ТЯГА's window (the test stand) only
+// what isn't about the window (trayCommon), so the menu's page can be tried in a browser.
+var trayAction = func(what string) any { r, _ := trayCommon(what); return r }
 
 // pickFolder asks where downloads should go, with Windows' own folder dialog. Only ТЯГА's
 // window has one (window_windows.go); "" = nothing picked.

@@ -152,7 +152,7 @@ Updated at the end of every work session.
 - **Lighter on slow PCs**: several new rows grow in one layout, and folded lines aren't drawn
   every frame: the worst frame 83 → 24 ms, and half the frame time with the CPU 6× slower.
 
-## 2026-11-29: what I'll get
+## 2026-11-29: what I'll get, and the tray menu live
 
 - **The preview says how big the file will be** ("≈ 48 MB"), first in its line, and follows the
   switches (quality, for editing, format, fragment, cut ads). Worked out from the formats yt-dlp's
@@ -168,3 +168,15 @@ Updated at the end of every work session.
   near the end of a long playlist would throw away all of it.
 - **The links box says only "Paste links any way you like".** The longer text was cut off in
   the narrow Russian window, and the box shows what happens anyway.
+- **The tray menu is live** while it's open (asked every 0.7 s, nothing asked once it closes):
+  the download now with "17 MB of 45 MB · 0:05 left" (or waiting, converting), and with several
+  downloads or a playlist also "40 % of all · download 2 of 5" and a line of its own for the one
+  now. "All" is this go: what was added since the queue was last empty, not what finished an hour
+  ago; what's over (done, failed, cancelled) counts as all the way, so the line never goes back.
+  No speed there: with it the line didn't fit; the window has it. A ✕ cancels the download now.
+  Rejected (the owner): the video's picture in the menu, "download the copied link".
+- **The menu's fish and ✕ sit on one line through the middle** of the "what's going on" block
+  (the owner); the menu is 32 px wider (296) so the longest lines fit beside the ✕.
+- **The stand answers the tray menu too** (`trayCommon`: what's going on, cancel), so `/menu`
+  can be tried in a browser and `scenarios.js` checks it; the window's own actions stay Windows'.
+

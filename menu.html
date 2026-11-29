@@ -30,7 +30,18 @@ body{font:13px/1.3 Onest,system-ui,sans-serif;color:var(--fg);padding:8px;displa
 .nt span{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .now.busy .nt span{color:var(--acc)}
 .bar{position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;background:transparent}
-.bar i{display:block;height:100%;width:0;border-radius:2px;background:var(--acc)}
+.bar i{display:block;height:100%;width:0;border-radius:2px;background:var(--acc);transition:width .7s linear}
+/* Several downloads, or a playlist: the line on the edge is all of it, and the one now gets a
+   line of its own under its numbers, with how far everything is under that. */
+.ib{position:relative;height:3px;margin:2px 0 1px;border-radius:2px;background:var(--line)}
+.ib i{display:block;height:100%;width:0;border-radius:2px;background:var(--acc);transition:width .7s linear}
+.now .nt .all{color:var(--dim)}
+/* Cancel the download now, as the ✕ on its row in the window does. */
+/* On one line through the middle with the fish: the fish on the left, the ✕ on the right. */
+#stop{position:absolute;top:50%;right:4px;width:26px;height:26px;margin-top:-13px;padding:0;justify-content:center;color:var(--dim)}
+.now.busy .nt{padding-right:22px}
+#stop svg{width:14px;height:14px}
+#stop:hover,#stop:focus-visible{color:var(--err);background:color-mix(in srgb,var(--err) 12%,transparent)}
 button{position:relative;z-index:1;display:flex;align-items:center;gap:10px;width:100%;height:30px;padding:0 9px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-weight:500;text-align:left;cursor:default;transition:background .12s ease,color .12s ease,transform .1s ease}
 button:hover,button:focus-visible{background:var(--hover);outline:none}
 button:active{transform:scale(.98)}
@@ -63,7 +74,7 @@ html.off .menu{opacity:0;animation:none;transition:opacity .08s ease}
 </style></head><body>
 <div class="menu" id="menu">
   <div class="items">
-    <div class="now" id="now"><span id="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 7.5 6.8 12l-4.3 4.5z" fill="currentColor"/><ellipse cx="13.6" cy="12" rx="8.4" ry="7" fill="currentColor"/><path d="M11.4 9v6l4.8-3z" fill="var(--card)"/><circle cx="18.4" cy="9.8" r="1" fill="var(--card)"/></svg></span><div class="nt"><b id="nt">&nbsp;</b><span id="ns">&nbsp;</span></div><div class="bar"><i id="nb"></i></div></div>
+    <div class="now" id="now"><span id="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 7.5 6.8 12l-4.3 4.5z" fill="currentColor"/><ellipse cx="13.6" cy="12" rx="8.4" ry="7" fill="currentColor"/><path d="M11.4 9v6l4.8-3z" fill="var(--card)"/><circle cx="18.4" cy="9.8" r="1" fill="var(--card)"/></svg></span><div class="nt"><b id="nt">&nbsp;</b><span id="ns">&nbsp;</span><div class="ib" id="ib" hidden><i></i></div><span class="all" id="na" hidden></span></div><button id="stop" hidden aria-label="Cancel this download" data-al="Cancel this download"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="bar"><i id="nb"></i></div></div>
     <button id="open"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg><span data-t="Open ТЯГА">Open ТЯГА</span></button>
     <button id="folder"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-t="Open the downloads folder">Open the downloads folder</span></button>
     <button id="pick"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2"/><path d="M3 7v10a2 2 0 0 0 2 2h6.5"/><path d="M14.5 17.5h7m-3-3 3 3-3 3"/></svg><span data-t="Change the folder…">Change the folder…</span></button>
@@ -82,36 +93,83 @@ function $(id) { return document.getElementById(id); }
 var RU = { 'Open the downloads folder': 'Открыть папку загрузок', 'Open ТЯГА': 'Открыть ТЯГУ', 'Change the folder…': 'Сменить папку…',
   'Quit ТЯГА': 'Выйти из ТЯГИ', 'Something is still downloading.': 'Ещё что-то качается.',
   'Quit anyway? Unfinished downloads stay in the list for next time.': 'Всё равно выйти? Недокачанное останется в списке до следующего раза.',
-  'Keep going': 'Пусть качает', 'Quit': 'Выйти' }, ru = false;
+  'Keep going': 'Пусть качает', 'Quit': 'Выйти', 'Cancel this download': 'Отменить эту загрузку',
+  'Joining the picture and the sound': 'Склеиваю картинку и звук', 'Adding the cover': 'Добавляю обложку',
+  'Cutting out the sponsors': 'Вырезаю рекламу' }, ru = false;
 function langNow() {
   var l = null; try { l = localStorage.getItem('tyaga-lang'); } catch (e) {}
   ru = l === 'ru'; // English until Russian is picked in the main window
   document.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = ru && RU[e.dataset.t] || e.dataset.t; });
+  document.querySelectorAll('[data-al]').forEach(function (e) { e.setAttribute('aria-label', ru && RU[e.dataset.al] || e.dataset.al); });
 }
 function tray(text) {
   return fetch('/api/tray', { method: 'POST', headers: { 'x-token': TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ text: text }) })
     .then(function (r) { return r.json(); }, function () { return {}; });
 }
-// What's going on now: the download, how far it is, how many are left after it.
+// What's going on now, live while the menu is open (every 0.7 s, as the window's list): the
+// download, its numbers as its row in the window has them, how far it is; with several
+// downloads (or a playlist) also how far all of it is: "40 % of all · download 2 of 5".
+function T(en) { return ru && RU[en] || en; }
+function nums(s) { // "17 MB of 45 MB · 0:05 left": how much and how long (the speed is in the window; with it the line didn't fit)
+  var t = [s.size, s.eta && s.eta + ' left'].filter(Boolean).join(' · ');
+  return !ru ? t : t.replace(/ of /g, ' из ').replace(/ so far/g, ' пока').replace(/\bGB\b/g, 'ГБ').replace(/\bMB\b/g, 'МБ')
+    .replace(/\bKB\b/g, 'КБ').replace(/\/s\b/g, '/с').replace(/(\d+:\d+(?::\d+)?) left/g, 'ещё $1');
+}
+function doing(s) {
+  if (s.wait > 0) return ru ? 'YouTube просит подождать · ' + s.wait + ' с' : 'Waiting for YouTube · ' + s.wait + ' s';
+  var conv = /^Converting to (\w+)$/.exec(s.step || '');
+  if (!s.speed && conv) return ru ? 'Конвертирую в ' + conv[1] : s.step;
+  if (!s.speed && /^(Joining|Adding the cover|Cutting out)/.test(s.step || '')) return T(s.step);
+  if (s.speed) return nums(s);
+  if (s.progress >= 100) return ru ? 'Завершаем' : 'Finishing';
+  return s.progress > 0 ? (ru ? 'Скачивается' : 'Downloading') : (ru ? 'Готовимся' : 'Getting ready');
+}
+// A line that only grows: a new video of a playlist starts its own from 0 at once, not sliding back.
+function fill(i, v) {
+  v = Math.max(0, Math.min(100, v || 0));
+  i.style.transition = v < (parseFloat(i.style.width) || 0) ? 'none' : '';
+  i.style.width = v + '%';
+}
 function showNow(s) {
   s = s || {};
   busy = s.busy > 0;
-  var left = (s.busy || 1) - 1, p = Math.floor(s.progress || 0);
+  var many = busy && (s.of > 1 || s.count > 1), all = s.of > 1 ? s.all : s.progress;
   $('now').classList.toggle('busy', busy);
   $('nt').textContent = busy ? (s.title || '').replace(/^\[\d+\/\d+\] /, '').replace(/^https?:\/\/(www\.)?/, '')
     : ru ? 'Ничего не качается' : 'Nothing is downloading';
-  $('ns').textContent = busy
-    ? (ru ? 'Скачивается · ' + p + '%' + (left ? ' · ещё ' + left : '') : 'Downloading · ' + p + '%' + (left ? ' · ' + left + ' more' : ''))
+  $('ns').textContent = busy ? doing(s)
     : s.std ? (ru ? 'Папки: Музыка и Видео' : 'Folders: Music and Videos')
     : (s.folder ? (ru ? 'Папка: ' + s.folder : 'Folder: ' + s.folder) : '');
-  $('nb').style.width = busy ? p + '%' : '0';
+  if (many) {
+    var which = s.of > 1 ? (ru ? 'загрузка ' + s.n + ' из ' + s.of : 'download ' + s.n + ' of ' + s.of)
+      : s.audio ? (ru ? 'трек ' : 'track ') + s.pos + (ru ? ' из ' : ' of ') + s.count
+      : (ru ? 'видео ' : 'video ') + s.pos + (ru ? ' из ' : ' of ') + s.count;
+    $('na').textContent = Math.floor(all) + (ru ? ' % от всего · ' : ' % of all · ') + which;
+    fill($('ib').firstChild, s.item);
+  }
+  // The two lines come and go with the card growing or folding to its new height, not in a jump
+  // (while it's open: a menu that's just opening shows as it is).
+  if ($('na').hidden === many) {
+    var box = $('now'), h0 = box.offsetHeight;
+    $('ib').hidden = $('na').hidden = !many;
+    var h1 = box.offsetHeight;
+    if (h0 !== h1 && box.animate && Date.now() - shownAt > 400) box.animate([{ height: h0 + 'px', overflow: 'hidden' }, { height: h1 + 'px', overflow: 'hidden' }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+  fill($('nb'), busy ? (many ? all : s.item) : 0);
+  $('stop').hidden = !busy;
   $('pick').hidden = s.canPick === false;
+}
+// Asked again every 0.7 s while the menu is open; a new opening (or closing) ends the old round.
+var round = 0;
+function poll(r) {
+  if (r !== round) return;
+  tray('busy').then(function (s) { if (r !== round) return; showNow(s); setTimeout(function () { poll(r); }, 700); });
 }
 // Every time the menu shows: what's going on now, and the plain menu (not the question).
 function fresh() {
   try { var t = localStorage.getItem('tyaga-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
   langNow();
-  tray('busy').then(showNow, function () {});
+  poll(++round);
   // The fade-in once per opening: Windows gives the focus to the taskbar and back right after
   // the click (and "visible" comes with "focus"), and starting it over each time made it blink.
   if (Date.now() - shownAt < 600 && !document.documentElement.classList.contains('off')) return;
@@ -127,6 +185,7 @@ var shownAt = 0;
 function away(what) {
   if (what === 'hide' && Date.now() - shownAt < 520) { tray('hide'); return; }
   document.documentElement.classList.add('off');
+  round++; // closed: no more asking
   setTimeout(function () { tray(what); }, 90);
 }
 document.addEventListener('visibilitychange', function () { if (!document.hidden) fresh(); });
@@ -139,6 +198,7 @@ $('folder').onclick = function () { away('folder'); };
 $('pick').onclick = function () { away('pick'); };
 $('quit').onclick = function () { if (busy) { document.body.classList.add('asking'); $('keep').focus(); } else away('quit'); };
 $('keep').onclick = function () { away('hide'); };
+$('stop').onclick = function () { tray('cancel').then(showNow); };
 $('quit2').onclick = function () { away('quit'); };
 fresh();
 </script></body></html>
