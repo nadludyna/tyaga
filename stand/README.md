@@ -40,6 +40,7 @@ blinks and the window's size changing.
 | `CHAP` | an album with 10 chapters (YouTube Music) |
 | `SPON` | ads that SponsorBlock knows of (faked: `TYAGA_SPONSORBLOCK=fake`) |
 | `HD720` | up to 720p only |
+| the id `Kl9mNo1Pq3R` or `St5uVw7Xy9Z` | that song of the playlist on its own: Digital Love (Daft Punk), Nice Little Penguin (Lazy Lizard), each with its own picture; any other id is Rotten Apple Juice |
 
 A plain `list=` link is a playlist of three. The same link twice gives "has already been
 downloaded". Formats are listed as YouTube lists them (H.264 up to 1080p, VP9 above, AV1 at 4K,
