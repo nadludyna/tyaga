@@ -138,7 +138,9 @@ for i, (artist, title, vid) in enumerate(items, 1):
         os.remove(part)
         say(f'[download] 100% of {total/1e6:.2f}MiB in 00:00:0{random.randint(2,9)} at {v/1e6:.2f}MiB/s')
     final = f'{base}.{fmt if audio else "mp4"}'
-    if audio:
+    if audio and fmt == 'm4a':  # Original: YouTube's own M4A stream, which yt-dlp leaves as it is
+        say(f'[ExtractAudio] Not converting audio {final}; file is already in target format m4a')
+    elif audio:
         say(f'[ExtractAudio] Destination: {final}')
         say(f'Deleting original file {base}.webm (pass -k to keep)')
     else:
