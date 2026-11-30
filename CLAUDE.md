@@ -141,3 +141,5 @@ window's size changing. `go run .` on Windows, or `stand/run-window.sh` with
   that run on CI (Linux) must not assume `.exe`.
 - Mock data hides real problems: a demo page is not a test, use the stand. Its fake yt-dlp's
   output is copied from the real one; when the real one changes, change the fake too.
+
+@AGENTS.md
