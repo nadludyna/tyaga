@@ -56,7 +56,12 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   so total progress never goes backwards. No speed: it didn't fit. A ✕ cancels the current
   download. Rejected (the owner): the video's thumbnail, a "download the copied link" action.
 - **The fish and the ✕ share one line** through the middle of that block; the menu is 296 px wide
-  so the longest lines fit; a corner of sky (the sun) top right, no water. The stand serves it too (`trayCommon`).
+  so the longest lines fit; a corner of sky (the sun) top right, no water.
+- **The status icon is ТЯГА's hook on a line from above the card**: empty while nothing
+  downloads, with the icon's fish on it while something does; each opening lowers it a little
+  on its line (a response to the click). The progress under it is a fishing line with a still
+  wave. Picked by the owner from three variants on the stand (the hook; a tonal Material 3
+  Expressive menu with icons in tinted tiles, 34 px taller; both). Replaced a plain fish icon. The stand serves it too (`trayCommon`).
 
 ## Pasting and preview
 

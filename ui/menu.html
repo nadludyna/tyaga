@@ -20,17 +20,34 @@ body{font:13px/1.3 Onest,system-ui,sans-serif;color:var(--fg);padding:8px;displa
 @keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 /* On top: what's going on. An icon in the same style as the window's states, the download
    now (or that nothing is), and a line under it: how far, how many are left. */
-.now{position:relative;display:flex;align-items:center;gap:10px;padding:6px 9px 8px;margin-bottom:3px;border-bottom:1px solid var(--line)}
+.now{position:relative;display:flex;align-items:center;gap:9px;padding:6px 9px 8px;margin-bottom:3px;border-bottom:1px solid var(--line)}
 .now svg{width:20px;height:20px;flex:none;color:var(--dim)}
 .now.busy svg{color:var(--acc)}
 .now:not(.busy) .nt b{font-weight:500;color:var(--dim)}
-#ni{display:grid;flex:none}
+/* The icon is ТЯГА's hook on a line let down from above the card, as from a rod out of sight: empty
+   while nothing downloads (the main window's "Nothing on the hook yet"), with the fish of ТЯГА's
+   icon on it while something does. It sits at the top of the block so the line (on the card, not
+   on the block: the block clips itself while it grows a line) always meets it. Each opening lowers
+   it on its line a little: a response to the click, not idle motion. */
+#ni{display:grid;flex:none;align-self:flex-start;margin-top:-1px;color:var(--dim)}
+#ni .hook{width:22px;height:24px;color:inherit}
+.now.busy #ni{color:var(--fg)}
+.hook .fish{display:none}.now.busy .hook .fish{display:inline}
+.menu::after{content:"";position:absolute;left:33px;top:0;width:1.4px;height:28px;pointer-events:none;transform-origin:top;background:linear-gradient(transparent,var(--dim) 70%);opacity:.75}
+.menu:has(.now.busy)::after{background:linear-gradient(transparent,var(--acc) 70%)}
+.asking .menu::after{display:none}
+.cast #ni{animation:lower .45s cubic-bezier(.2,.8,.2,1) both}
+.cast::after{animation:line .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes lower{from{transform:translateY(-9px)}to{transform:none}}
+@keyframes line{from{transform:scaleY(.68)}to{transform:none}}
 .nt{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
 .nt b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nt span{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .now.busy .nt span{color:var(--acc)}
-.bar{position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;background:transparent}
-.bar i{display:block;height:100%;width:0;border-radius:2px;background:var(--acc);transition:width .7s linear}
+/* The progress is a fishing line with a soft wave in it, on the block's lower edge; the wave
+   stands still (it's drawn as a mask anchored on the left), only its length grows. */
+.bar{position:absolute;left:10px;right:10px;bottom:-3px;height:6px;background:transparent}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .7s linear;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath d='M0 3q3-3 6 0t6 0' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3C/svg%3E") left center/12px 6px repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath d='M0 3q3-3 6 0t6 0' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3C/svg%3E") left center/12px 6px repeat-x}
 /* Several downloads, or a playlist: the line on the edge is all of it, and the one now gets a
    line of its own under its numbers, with how far everything is under that. */
 .ib{position:relative;height:3px;margin:2px 0 1px;border-radius:2px;background:var(--line)}
@@ -75,7 +92,7 @@ html.off .menu{opacity:0;animation:none;transition:opacity .08s ease}
 </style></head><body>
 <div class="menu" id="menu">
   <div class="items">
-    <div class="now" id="now"><span id="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 7.5 6.8 12l-4.3 4.5z" fill="currentColor"/><ellipse cx="13.6" cy="12" rx="8.4" ry="7" fill="currentColor"/><path d="M11.4 9v6l4.8-3z" fill="var(--card)"/><circle cx="18.4" cy="9.8" r="1" fill="var(--card)"/></svg></span><div class="nt"><b id="nt">&nbsp;</b><span id="ns">&nbsp;</span><div class="ib" id="ib" hidden><i></i></div><span class="all" id="na" hidden></span></div><button id="stop" hidden aria-label="Cancel this download" data-al="Cancel this download"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="bar"><i id="nb"></i></div></div>
+    <div class="now" id="now"><span id="ni"><svg class="hook" viewBox="8 2 190 206" aria-hidden="true"><circle cx="178" cy="36" r="13" fill="none" stroke="currentColor" stroke-width="11"/><path d="M178 50V168A43 43 0 0 1 92 168V44" fill="none" stroke="currentColor" stroke-width="20"/><path d="M79 46 92 10 105 46z" fill="currentColor"/><g class="fish"><g fill="var(--card)" stroke="var(--card)" stroke-width="15" stroke-linejoin="round"><ellipse cx="100" cy="150" rx="60" ry="51"/><path d="M56 150 17 109q11 41 0 82z"/></g><g fill="var(--acc)"><ellipse cx="100" cy="150" rx="60" ry="51"/><path d="M56 150 17 109q11 41 0 82z"/></g><path d="M80 131v38l34-19z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><circle cx="134" cy="133" r="7.5" fill="var(--card)"/></g></svg></span><div class="nt"><b id="nt">&nbsp;</b><span id="ns">&nbsp;</span><div class="ib" id="ib" hidden><i></i></div><span class="all" id="na" hidden></span></div><button id="stop" hidden aria-label="Cancel this download" data-al="Cancel this download"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="bar"><i id="nb"></i></div></div>
     <button id="open"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg><span data-t="Open ТЯГА">Open ТЯГА</span></button>
     <button id="folder"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-t="Open the downloads folder">Open the downloads folder</span></button>
     <button id="pick"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2"/><path d="M3 7v10a2 2 0 0 0 2 2h6.5"/><path d="M14.5 17.5h7m-3-3 3 3-3 3"/></svg><span data-t="Change the folder…">Change the folder…</span></button>
@@ -177,7 +194,7 @@ function fresh() {
   shownAt = Date.now();
   document.body.classList.remove('asking');
   document.documentElement.classList.remove('off');
-  var m = $('menu'); m.style.animation = 'none'; void m.offsetWidth; m.style.animation = '';
+  var m = $('menu'); m.style.animation = 'none'; m.classList.remove('cast'); void m.offsetWidth; m.style.animation = ''; m.classList.add('cast');
 }
 // Going away: the card fades out first, then ТЯГА hides the window, so the window's last
 // frame is an empty one and the next opening doesn't flash the old menu before fading in.
