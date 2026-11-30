@@ -1,93 +1,96 @@
-# How ТЯГА's window behaves
+# ТЯГА window behaviour rules
 
-The basics every change to the page is checked against. They come from Jakob Nielsen's ten
-usability heuristics (1994), which most UI guidelines still build on, plus rules of our
-own. The visual rules (colours, motion, Material 3) are in `CLAUDE.md` under "Design rules";
-this file is about behaviour.
+Every change to the page is checked against these rules. They are based on Jakob Nielsen's ten
+usability heuristics (1994), which most UI guidelines still build on, plus our own rules. Visual
+rules (colours, motion, Material 3) are in `CLAUDE.md` under "Design rules"; this file covers
+behaviour.
 
 ## How to check a change
 
-Walk through it as the owner would, start to finish, not state by state: paste a link, sign in,
-quit. Count what he has to do. Any step the program could have done itself, any moment where he
-has to guess what's going on or wait without knowing why, is a bug to fix before showing it.
+Go through the whole flow as the owner would, start to finish, not one state at a time: paste a
+link, sign in, quit. Count the steps he has to take. Any step the program could have done itself,
+and any moment where he has to guess what's going on or wait without knowing why, is a bug: fix
+it before showing the change.
 
-Nothing that worked may break: a build that breaks what worked costs him more than one that adds
-nothing. The checks that make sure, and how to run them, are in `CLAUDE.md` ("The checks"). Each
-of them was once something the owner found by eye (a drop-down cut off under the list, a label a
-pixel above its icon, a button moving when the language switched, a page whose script didn't
-load); a new kind of mistake found by eye gets a check of its own, so it's caught next time.
+Don't break anything that worked: a build that breaks existing features costs him more than one
+that adds nothing. The checks that guard against this, and how to run them, are in `CLAUDE.md`
+("Checks"). Each of them started as a bug the owner spotted by eye (a drop-down clipped under the
+list, a label one pixel above its icon, a button shifting when the language switched, a page whose
+script didn't load). When a new kind of bug is found by eye, add a check for it.
 
-## Ours first
+## Our rules
 
-**1. Nothing jumps.** The layout is stable and predictable. Things don't grow, shrink or move
-by themselves while you look at them, and nothing moves when you click.
-- A part that shows changing content has a fixed size: a download's row is two lines in
-  every state, and what it's doing right now replaces the numbers in place.
-- Numbers that change (percent, track, speed) sit in fixed-width places.
-- The scrollbar's place is always kept, so a long list doesn't push the page sideways.
-- What appears because you asked for it (the fragment times, an error under the box) may
-  push things down; what appears by itself must not.
+**1. No layout jumps.** The layout is stable and predictable. Elements don't grow, shrink or move
+on their own while you look at them, and nothing shifts when you click.
+- An element with changing content has a fixed size: a download row is two lines in every state,
+  and the current status replaces the numbers in place.
+- Changing numbers (percent, track, speed) sit in fixed-width slots.
+- Space for the scrollbar is always reserved, so a long list doesn't shift the page sideways.
+- Content that appears because the user asked for it (fragment times, an error under the links
+  box) may push things down; content that appears on its own must not.
 
-**1a. Every change of state moves, briefly.** Nothing pops in or vanishes: what appears fades
-or slides in, what goes away folds up or fades out, a switch between two views cross-fades,
-and the neighbours glide to their new place. Snappy (the owner): hover and press 0.06–0.1 s, a
-drop-down unrolls out of its button in 0.12 s, a view or a row 0.15–0.35 s; the same easing everywhere,
-never a bounce or a show. A missing or abrupt transition is a bug, the same as a wrong number.
-Before a build, list every state change the work touches (appear, disappear, expand,
-collapse, switch views, clear, hover, press, the mouse leaving and coming back) and watch each
-one frame by frame on the stand (screenshots every ~100 ms). The owner should never have to
-point one out.
+**1a. Every state change is animated, briefly.** Nothing pops in or disappears instantly: new
+elements fade or slide in, removed ones collapse or fade out, switching between two views is a
+cross-fade, and neighbouring elements slide to their new position. Keep it snappy (the owner's
+call): hover and press 0.06–0.1 s, a drop-down unrolls from its button in 0.12 s, a view or a row
+0.15–0.35 s; the same easing everywhere, no bounce, no show. A missing or abrupt transition is a
+bug, the same as a wrong number. Before a build, list every state change your work affects
+(appear, disappear, expand, collapse, view switch, clear, hover, press, the mouse leaving and
+returning) and watch each one frame by frame on the stand (screenshots every ~100 ms). The owner
+should never have to point one out.
 
-**1b. The window changes its height only on these events, and on nothing else** (the owner's
-call: compact, but predictable):
-1. Nothing pasted, no downloads: header and the links box only, the smallest window.
-2. A link is pasted and looked at: the window grows once by the preview card. The link is
-   removed: it shrinks back.
-3. A download is added: the preview turns into a row of the list; the list grows by one row
-   per download, up to about five rows, then scrolls inside.
-4. Finished downloads are cleared, or the list is folded or unfolded: it shrinks or grows.
+**1b. The window height changes only on these events** (the owner's call: compact, but
+predictable):
+1. Nothing pasted, no downloads: only the header and the links box, the smallest window.
+2. A link is pasted and inspected: the window grows once to fit the preview card. When the link
+   is removed, it shrinks back.
+3. A download is added: the preview turns into a list row; the list grows by one row per
+   download, up to about five rows, then scrolls inside.
+4. Finished downloads are cleared, or the list is collapsed or expanded: the window shrinks or
+   grows.
 
-Opening the quality, format or fragment drop-down, the folder menu, a tooltip, hovering or
-switching an option never changes the window's size. The pickers are flyouts over the preview
-card (they only exist while there is one, and it is taller than them). Every grow is the exact
-reverse of its shrink: same duration, same easing. The see-through part of the window never
-catches clicks.
+Opening the quality, format or fragment drop-down, the folder menu or a tooltip, hovering, or
+changing an option never resizes the window. The pickers are flyouts over the preview card (they
+exist only while the card does, and the card is taller than them). Every grow animation is the
+exact reverse of its shrink: same duration, same easing. The transparent part of the window never
+receives clicks.
 
-**2. The window never freezes and nothing is lost.** Every click answers at once (at least a
-visible change), the work goes on in the background, and closing the window or the program
-doesn't throw away what was done: unfinished files resume, finished ones stay.
+**2. The UI never freezes and no work is lost.** Every click gets an immediate response (at least
+a visible change), work runs in the background, and closing the window or the program doesn't
+discard finished work: unfinished files resume, finished ones stay.
 
-**3. Don't make the person do what the program can do.** If ТЯГА can tell that a step is
-done, it takes the next one itself. The sign-in window closes by itself once you're signed in;
-"close this window when you're done" is a bug. Every step left to the person needs a reason.
+**3. Don't make the user do what the program can do.** If ТЯГА can detect that a step is done, it
+takes the next step itself. The sign-in window closes automatically once the user is signed in;
+a "close this window when you're done" message is a bug. Every manual step needs a reason.
 
-**4. Good defaults, asked once.** The settings most people want are already on; whatever you
-change is remembered. Nothing asks the same question twice.
+**4. Good defaults, asked once.** The settings most people want are on by default; any change is
+remembered. Never ask the same question twice.
 
-**5. Answer at once, say how long.** A click shows something within 0.1 s; anything over a
-second shows that it's working; anything over ten says how far along it is (Nielsen's
-response-time limits).
+**5. Respond immediately, show how long.** A click shows feedback within 0.1 s; anything over a
+second shows a busy state; anything over ten seconds shows progress (Nielsen's response-time
+limits).
 
-**6. Windows habits.** Enter does the main thing, Esc closes or cancels, the cursor is already
-where you type, a window opens in the middle of the screen. Nothing disappears silently: when
-× hides ТЯГА to the tray, a notification says it's there and the downloads go on.
+**6. Follow Windows conventions.** Enter runs the main action, Esc closes or cancels, the cursor
+starts in the input field, windows open centred on the screen. Nothing disappears silently: when
+× hides ТЯГА to the tray, a notification says it's still running and downloads continue.
 
-## Nielsen's ten, the way they apply here
+## Nielsen's ten heuristics, applied to ТЯГА
 
-1. **Show what's happening.** Queued, waiting (YouTube's pause), downloading, converting,
-   done, failed: each looks different and says so in words. If ТЯГА stops answering, the
-   page says that too, instead of doing nothing.
-2. **Speak the person's language.** "Open folder", not "output dir". No paths, ids or
-   `[youtube]` tags.
-3. **A way out.** Cancel stops a download; Retry undoes a failure or a cancel; nothing that
-   can't be undone happens without asking.
-4. **Consistent.** One kind of button looks and works the same everywhere; Windows habits
-   hold (Enter downloads, Ctrl+A selects the links, the title bar buttons work like Windows').
-5. **Prevent mistakes.** Options that make no sense together are hidden or greyed out
-   ("as one file" only for a playlist). A bad link is caught when it's added, not after.
-6. **Seen, not remembered.** All options are on screen; the chosen ones are remembered.
-7. **Shortcuts for the regulars.** Enter, drag a link anywhere onto the window, Ctrl+A.
-8. **Only what's needed.** Every extra thing on screen takes attention from the important one.
-9. **Errors in plain words.** What happened and what to do; the technical text only behind
+1. **Visibility of system status.** Queued, waiting (YouTube's pause), downloading, converting,
+   done, failed: each state looks different and is named in words. If ТЯГА stops responding, the
+   page says so instead of silently doing nothing.
+2. **Match the user's language.** "Open folder", not "output dir". No paths, ids or `[youtube]`
+   tags.
+3. **User control and freedom.** Cancel stops a download; Retry recovers from a failure or a
+   cancel; nothing irreversible happens without asking.
+4. **Consistency.** The same kind of button looks and works the same everywhere; Windows
+   conventions apply (Enter downloads, Ctrl+A selects the links, title bar buttons work like
+   Windows' own).
+5. **Error prevention.** Options that make no sense together are hidden or disabled ("as one
+   file" only for a playlist). An invalid link is rejected when it's added, not later.
+6. **Recognition over recall.** All options are visible on screen; selected ones are remembered.
+7. **Shortcuts for frequent users.** Enter, dragging a link anywhere onto the window, Ctrl+A.
+8. **Minimalism.** Every extra element on screen takes attention away from the important one.
+9. **Plain-language errors.** What happened and what to do; technical details only behind
    "Copy error".
-10. **Help where it's needed.** Hints on hover, next to the thing they explain.
+10. **Help in context.** Hover hints next to the thing they explain.
