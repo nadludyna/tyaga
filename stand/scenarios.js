@@ -88,14 +88,14 @@ const S = {
     expect(await mb() > q720, 'for editing at 4K: still 4K, not H.264 at 1080p (' + await mb() + ')');
     expect(/VP9/.test(await pg.$eval('#editB', b => b.dataset.tip)), 'its hint says it comes in VP9');
     await pg.click('#editB'); await pick('#qualB', '0');
-    await pg.click('#mode button[data-v="audio"]'); await sleep(150);
+    await pg.click('#mode button[data-v="audio"]'); await pick('#fmtB', 'm4a');
     const m4a = await mb();
     await pick('#fmtB', 'mp3'); const mp3 = await mb();
     expect(m4a > 0 && mp3 > m4a, 'audio: MP3 is bigger than the original (' + m4a + ' → ' + mp3 + ')');
     await pg.evaluate(() => { $('cutFrom').value = '1:40'; optLabels(); }); await sleep(150);
     expect(Math.abs(await mb() - mp3 / 2) < 0.15, 'a fragment of half the video is half the size (' + await mb() + ')');
     await pg.evaluate(() => { $('cutFrom').value = ''; optLabels(); });
-    await pick('#fmtB', 'm4a');
+    await pick('#fmtB', 'mp3'); // back to the default
     await pg.fill('#links', ''); await paste('https://www.youtube.com/playlist?list=PLxyz');
     expect(!/≈/.test(await pg.$eval('.pvf', e => e.textContent)), 'a whole playlist: no size');
     await pg.fill('#links', ''); await pg.dispatchEvent('#links', 'input');
