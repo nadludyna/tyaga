@@ -248,8 +248,10 @@ html.app #jobsCard{border-top-left-radius:0;border-top-right-radius:0;flex:0 1 a
 html.app #jobsCard:not(.folded){min-height:180px}
 html.app #jobsCard:not(.folded) #list{flex-grow:1}
 html.app #jobsCard>*{position:relative;z-index:1}
-html.app #list{flex:0 1 auto;padding:0 7px 30px}
-/* room for the water under the last row (44 px tall: build 47), and for a row's glow, both sides */
+html.app #list{flex:0 1 auto;padding:0 7px;margin-bottom:30px}
+/* room for the water under the list (44 px tall: build 47), and for a row's glow, both sides. The
+   room is a margin, outside the scrolling box: a long list scrolls above the water, not into it
+   (rows passing over the water showed the waves through their text). */
 /* The list card folds to one line (what's going on + an arrow), and the window shrinks with it.
    It folds when the list is empty and unfolds when a link goes in; the arrow does it by hand. */
 .lhead{display:none}

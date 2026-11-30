@@ -125,6 +125,10 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 - **Ordered by when added**: finished on top, then the active download, then the queue; the list
   scrolls to the active one. Rejected: newest first (a long queue reads upside down, the active
   download scrolls out of view).
+- **A long list scrolls above the water**, not into it: the room under the last row is outside
+  the scrolling box, so rows are cut at the water's top edge. Rows used to pass over the water,
+  with the waves showing through their text. Rejected: rows fading out before the water (it also
+  faded the last row once scrolled to the end, unless JS turned it off there).
 - **Numbers say what they count** ("video 2 of 12", "40 % of all", "3 MB of 4 MB"). Rejected:
   "2 / 3", "63 %".
 - **Row and list actions are 32 px outlined icon buttons**, side by side. Rejected: stacked
