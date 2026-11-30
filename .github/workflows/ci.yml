@@ -49,6 +49,11 @@ jobs:
       - name: ffmpeg for the merge tests
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 
+      # TestAudioNames runs yt-dlp offline on a prepared info JSON (no YouTube): ТЯГА's tag rules
+      # and file name template, as users' yt-dlp (always the latest release) applies them.
+      - name: yt-dlp for the file name tests
+        run: pipx install yt-dlp && yt-dlp --version
+
       - name: Formatting
         run: |
           unformatted=$(gofmt -l .)
