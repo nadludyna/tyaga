@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en" class="app"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ТЯГА</title>
+<link rel="icon" href='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"%3E %3Crect width="256" height="256" rx="58" fill="%23161616"/%3E %3Cpath d="M176 0 V22" stroke="%238a96a3" stroke-width="6"/%3E %3Ccircle cx="176" cy="36" r="12" fill="none" stroke="%23fff" stroke-width="9"/%3E %3Cpath d="M176 48 V170 A40 40 0 0 1 96 170 V40" fill="none" stroke="%23fff" stroke-width="18"/%3E %3Cpath d="M85 42 L96 10 L107 42 Z" fill="%23fff"/%3E %3Cpath d="M103 36 L119 54" stroke="%23fff" stroke-width="9.9" stroke-linecap="round"/%3E %3Cg fill="%23161616" stroke="%23161616" stroke-width="12" stroke-linejoin="round"%3E %3Cellipse cx="100" cy="124" rx="54" ry="47"/%3E %3Cpath d="M60 124 L24 86.4 Q33.9 124 24 161.6 Z"/%3E %3C/g%3E %3Cg fill="%23ff6b2c" stroke="%23ff6b2c" stroke-width="2" stroke-linejoin="round"%3E %3Cellipse cx="100" cy="124" rx="54" ry="47"/%3E %3Cpath d="M60 124 L24 86.4 Q33.9 124 24 161.6 Z"/%3E %3C/g%3E %3Cpath d="M83.143 108.208 L83.143 139.792 L111.76599999999999 124 Z" fill="%23fff" stroke="%23fff" stroke-width="5.922" stroke-linejoin="round"/%3E %3Ccircle cx="131.32" cy="109.9" r="6" fill="%23161616"/%3E %3C/svg%3E'>
+<link rel="stylesheet" href="page.css"></head><body><div id="tip" role="tooltip"></div><main>
+
+<div class="card note" id="setup" hidden></div>
+
+<div class="card form">
+<header>
+  <button class="logob" id="acct" type="button" aria-label="YouTube account"><svg class="logo" viewBox="0 0 256 256" aria-hidden="true">
+    <rect width="256" height="256" rx="58" fill="#161616"/>
+    <path d="M176 0 V22" stroke="#8a96a3" stroke-width="6"/>
+    <g class="catch">
+      <circle cx="176" cy="36" r="12" fill="none" stroke="#fff" stroke-width="9"/>
+      <path d="M176 48 V170 A40 40 0 0 1 96 170 V40" fill="none" stroke="#fff" stroke-width="18"/>
+      <path d="M85 42 L96 10 L107 42 Z" fill="#fff"/>
+      <path d="M103 36 L119 54" stroke="#fff" stroke-width="9.9" stroke-linecap="round"/>
+      <g class="fish">
+        <g fill="#161616" stroke="#161616" stroke-width="12" stroke-linejoin="round"><ellipse cx="100" cy="124" rx="54" ry="47"/><path d="M60 124 L24 86.4 Q33.9 124 24 161.6 Z"/></g>
+        <g fill="#ff6b2c" stroke="#ff6b2c" stroke-width="2" stroke-linejoin="round"><ellipse cx="100" cy="124" rx="54" ry="47"/><path d="M60 124 L24 86.4 Q33.9 124 24 161.6 Z"/></g>
+        <path d="M83.1 108.2 L83.1 139.8 L111.8 124 Z" fill="#fff" stroke="#fff" stroke-width="5.9" stroke-linejoin="round"/>
+        <circle cx="131.3" cy="109.9" r="6" fill="#161616"/>
+      </g>
+    </g>
+  </svg><span class="badge" id="badge" aria-hidden="true"></span></button>
+  <div class="title"><small class="motto" data-t="Reel it in.">Reel it in.</small><h1>ТЯГА</h1></div>
+  <div class="hpair"><button class="tbtn pin" id="pin" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pinb" d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v5"/></svg></button><button class="tbtn lang" id="lang" aria-label="Language"></button><button class="tbtn" id="theme" aria-label="Light or dark theme"><svg viewBox="0 0 24 24"><mask id="bite"><rect x="-4" y="-4" width="32" height="32" fill="#fff"/><circle class="bite" cx="21" cy="3" r="6" fill="#000"/></mask><circle class="body" cx="12" cy="12" r="5" mask="url(#bite)"/><g class="rays"><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></button></div>
+  <div class="wbtns"><button id="wMin" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 14 14"><path d="M2 7h10"/></svg></button><button class="x" id="wClose" title="Close to tray" aria-label="Close"><svg viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8"/></svg></button></div>
+</header>
+  <div class="input">
+    <textarea id="links" rows="2" data-ph="Paste links any way you like"></textarea>
+  </div>
+  <div class="row opts">
+    <div class="seg" id="mode"><button data-v="video"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/></svg><span data-t="Video">Video</span></button><button data-v="audio" class="on"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span data-t="Audio">Audio</span></button></div>
+    <div class="ddw" data-for="video" hidden><button class="dd" id="qualB" aria-haspopup="true" aria-expanded="false" title="Video quality"><svg class="lead" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M6.8 9.5v5M6.8 12h3.6M10.4 9.5v5M13.6 9.5v5h1.6a2.5 2.5 0 0 0 0-5z"/></svg><span id="qualT">Best quality</span><svg class="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+      <div class="fly" id="qualFly" hidden><div class="qgrid" id="quality"><button data-v="0" class="on wide"><span id="qBest">Best</span></button><button data-v="2160"><span>2160p</span></button><button data-v="1440"><span>1440p</span></button><button data-v="1080"><span>1080p</span></button><button data-v="720"><span>720p</span></button><button data-v="480"><span>480p</span></button><button data-v="360"><span>360p</span></button><button data-v="240"><span>240p</span></button><button data-v="144"><span>144p</span></button></div></div></div>
+    <div class="ddw" data-for="audio"><button class="dd" id="fmtB" aria-haspopup="true" aria-expanded="false" title="Audio format"><svg class="lead" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><circle cx="10.5" cy="16" r="1.8"/><path d="M12.3 16v-5l2.7 1"/></svg><span id="fmtT">Original</span><svg class="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+      <div class="fly" id="fmtFly" hidden><div class="flist" id="format"><button data-v="m4a" class="on"><b data-t="Original">Original</b><small data-t="Original YouTube audio, no conversion">Original YouTube audio, no conversion</small></button><button data-v="mp3"><b>MP3</b><small data-t="Converted to MP3. Plays anywhere">Converted to MP3. Plays anywhere</small></button></div></div></div>
+    <div class="ddw" id="cutW"><button class="dd" id="cutB" aria-haspopup="true" aria-expanded="false" title="Download only part of the video"><svg class="lead" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg><span id="cutT">Fragment</span><svg class="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+      <div class="fly" id="cutFly" hidden><div class="fh"><span data-t="Fragment">Fragment</span><b class="trv" id="trV"></b><button class="lnk" id="cutOff" hidden><span data-t="Reset">Reset</span></button></div>
+        <div class="trim" id="cutTrim" hidden><div class="tr-track" id="trTrack"><i class="tr-fill"></i><b class="tr-h" data-h="a" tabindex="0" role="slider" aria-label="from"></b><b class="tr-h" data-h="z" tabindex="0" role="slider" aria-label="to"></b></div></div>
+        <div class="times" id="cutTimes"><span class="tl" data-t="from">from</span><input type="text" inputmode="numeric" autocomplete="off" spellcheck="false" id="cutFrom" placeholder="0:00" aria-label="from"><span class="tl" data-t="to">to</span><input type="text" inputmode="numeric" autocomplete="off" spellcheck="false" id="cutTo" placeholder="–" aria-label="to"></div>
+        <div class="chaps" id="cutChaps" hidden></div></div></div>
+    <div class="ddw" id="editW"><button class="dd icon" id="editB" aria-pressed="false" title="For editing: H.264 + AAC, opens in any editor. Up to 1080p: above that YouTube has only VP9"><svg viewBox="0 0 24 24"><path d="M4 10.5h16V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M4 10.5 3.4 7.6a1.2 1.2 0 0 1 .9-1.4l13.4-2.9a1.2 1.2 0 0 1 1.4.9l.6 2.9z"/><path d="m8.4 5.6 2.6 3.2M13.4 4.5 16 7.7"/></svg></button><input type="checkbox" id="edit" hidden></div>
+    
+    <div class="ddw destw"><button class="dd" id="dest" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span id="destT"></span><svg class="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+        <div class="fly menu" id="destMenu" role="menu" hidden><button id="open" role="menuitem"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-t="Open">Open</span></button><button id="pick" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2"/><path d="M3 7v10a2 2 0 0 0 2 2h6.5"/><path d="M14.5 17.5h7m-3-3 3 3-3 3"/></svg><span data-t="Change…">Change…</span></button><button id="std" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5"/></svg><span data-t="Music and Videos">Music and Videos</span></button></div></div>
+    <div class="gow"><button class="go" id="go"><svg class="goi" viewBox="0 0 24 24" aria-hidden="true"><g class="ga"><path d="M12 3.5v11.5"/><path d="M7 10l5 5 5-5"/></g><path d="M5 20h14"/></svg><span id="goT">Download</span></button><b class="gon" id="goN" hidden></b></div>
+  </div>
+  <div class="msg" id="msg"></div>
+    <div class="area" id="area">
+    <div class="hook0" id="empty" hidden><i class="hline" aria-hidden="true"></i><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M176 48 V170 A40 40 0 0 1 96 170 V40" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round"/><circle cx="176" cy="36" r="12" fill="none" stroke="currentColor" stroke-width="9"/><path d="M85 42 L96 10 L107 42 Z" fill="currentColor"/></svg><span data-t="Nothing on the hook yet. Cast a link above.">Nothing on the hook yet. Cast a link above.</span></div>
+    <div class="pv" id="pv" hidden></div>
+  </div>
+</div>
+
+<div class="card folded" id="jobsCard" hidden>
+  <div class="lbar" id="lbar"><div class="lhead" id="lhead"><span id="lsum"></span></div>
+    <button class="ibtn hb" id="copyall" hidden data-tip="Copy all files" aria-label="Copy all files"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+    <button class="ibtn hb" id="clear" data-tip="Clear finished. Files stay on disk" aria-label="Clear finished"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 12h10l1-12"/></svg></button>
+    <button class="lchev" id="lchev" aria-label="Hide downloads list"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button></div>
+  <div id="list"></div>
+</div>
+
+</main><script src="page.js"></script></body></html>

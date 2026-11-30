@@ -161,4 +161,11 @@ history, with dates, is in git (this file was a dated log until 2026-11-29).
   a typo that killed it passed green.
 - **Test builds by one PowerShell line** that clones the branch fresh into the owner's builds
   folder (building from his own clone picked up `main` by mistake).
+- **The page in `ui/`: three files, one document when served.** `index.html` (the markup),
+  `page.css`, `page.js`; at start ТЯГА puts the style and the script back inside the page
+  (`inlinePage`), byte for byte what it was, so the window still loads one document with nothing to
+  wait for. Was one 2,800-line `index.html`. The Go stays one flat `package main` in the root:
+  rejected splitting it into packages (`internal/cover`, ...), since the files share the tools, the
+  log and the jobs, it would be a refactor of exported names for the folders' sake, and the `.syso`
+  icon has to sit next to `main` anyway.
 - **One piece of work = one branch = one PR.** Releases only for Windows x64 and ARM64.

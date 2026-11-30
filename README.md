@@ -80,14 +80,17 @@ Releases are made from Actions → **Release** with a version like `v2.1.0`. The
 
 | | |
 |---|---|
-| `main.go` | the local server and its API |
-| `jobs.go` | the queue, yt-dlp's command line, reading its output |
+| `main.go`, `app.go` | the local server and its API; the log, one ТЯГА at a time, quitting |
+| `jobs.go`, `size.go` | the queue, yt-dlp's command line, reading its output; how big a download will be |
 | `inspect.go` | looking a link up before downloading |
 | `tools.go`, `ytdlp_unpacked.go` | getting yt-dlp, ffmpeg and Deno, and keeping them up to date |
 | `cover.go`, `merge.go` | album covers; a playlist glued into one file |
 | `queue.go`, `data.go` | what survives a restart; the `tyaga-data` folder |
+| `login.go` | the YouTube sign-in |
 | `window_windows.go` | the window, the tray icon and its menu |
-| `index.html`, `menu.html` | the whole page; the tray menu |
+| `proc_*.go`, `media_*.go`, `window_other.go` | what differs on Windows: processes, opening files, the Music and Videos folders |
+| `ui/` | the page: `index.html`, `page.css`, `page.js` (one page when served); `menu.html`, the tray menu; the font |
+| `winres/`, `rsrc_*.syso` | the icon and version info built into the exe |
 | `stand/` | the test stand: the real program against a fake yt-dlp |
 | `docs/` | how the window must behave (`ui-principles.md`); why things are the way they are (`decisions.md`) |
 
