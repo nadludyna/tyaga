@@ -121,7 +121,8 @@ history, with dates, is in git (this file was a dated log until 2026-11-29).
   one step the fish swims the rest (up to 1.3 s). A playlist's line is the current track, the fish
   swimming out over the right edge and back in from the left at each new one; how far the whole list
   is stays in words. Converting is the fish being drawn in, a tug now and then. The line and the fish
-  go away as one, the lane folding after. Its place is under the row, full width. Rejected: one line
+  go away as one, the lane folding after. Its place is under the row, full width. The fish is `S = 7`
+  (in `ui/page.js`; about 17 px with its tail), smaller than the 8.5 it was: the owner. Rejected: one line
   for the whole list (a pixel per track), a leap at each track (it went over the row above),
   somersaults while converting (read as a spinner), the line under the text only (a hole).
 
