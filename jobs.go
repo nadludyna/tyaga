@@ -726,7 +726,7 @@ func logLine(line string) string {
 		return "Passing YouTube's check" // yt-dlp runs YouTube's script with Deno to be let in
 	case has("Downloading webpage"):
 		return "Reading the video page"
-	case has("client config"), has("Downloading player"), has("API JSON"), has("m3u8 information"):
+	case has("client config"), has("Downloading player"), has("API JSON"), has("m3u8 information"), has("MPD manifest"):
 		return "Asking YouTube for the formats"
 	case tag == "info" && has("format(s)"):
 		return "Picked the best format"
@@ -742,7 +742,8 @@ func logLine(line string) string {
 	case tag == "ExtractAudio" && strings.HasPrefix(line, "Destination: "):
 		return "Converting to " + strings.ToUpper(strings.TrimPrefix(filepath.Ext(line), "."))
 	case tag == "VideoRemuxer" && strings.HasPrefix(line, "Not remuxing"), strings.HasPrefix(tag, "Fixup"),
-		tag == "MoveFiles", tag == "VideoConvertor" && strings.HasPrefix(line, "Not converting"):
+		tag == "MoveFiles", tag == "VideoConvertor" && strings.HasPrefix(line, "Not converting"),
+		tag == "ExtractAudio" && strings.HasPrefix(line, "Not converting"):
 		return "" // yt-dlp's housekeeping: "already in the right format", fixing up a container
 	case tag == "VideoRemuxer" || tag == "VideoConvertor":
 		return "Converting to MP4"
@@ -761,7 +762,11 @@ func logLine(line string) string {
 	case strings.HasPrefix(line, "WARNING: "):
 		return "" // yt-dlp's warnings are for developers ("[youtube] id: Some web_embedded client…"); real trouble comes as ERROR
 	}
-	return line
+	// Anything else is yt-dlp talking to developers ("Got error: HTTP Error 403… Retrying
+	// fragment 12", a line a new version adds): it reached the row as raw English, in the Russian
+	// window too. The row keeps its last plain step instead; real trouble comes as ERROR, which
+	// onLine turns into the error text.
+	return ""
 }
 
 // fileStep stands for "yt-dlp starts a file" until addLog says which one (no file names on the page).
