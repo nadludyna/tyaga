@@ -1,18 +1,13 @@
 # The page, on the test stand: its script compiles, the layout checks in every state and the
 # scenarios. Runs for anything but the docs (a change to the Go side can break the page too:
 # the stand runs the real program). Docs alone (Markdown, docs/, the licence) run nothing.
+# `page` is required to merge, so on pull requests it must report every time: there the filter
+# is the `changes` job, not `paths-ignore` (a skipped job counts as passed). Pushes to main keep
+# `paths-ignore`: nothing waits on them.
 name: Page
 
 on:
   pull_request:
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - 'LICENSE'
-      - 'ui/fonts/OFL.txt'
-      - '.gitignore'
-      - '.github/workflows/ci.yml'
-      - '.github/workflows/release.yml'
   push:
     branches: [main]
     paths-ignore:
@@ -25,7 +20,26 @@ on:
       - '.github/workflows/release.yml'
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: diff
+        run: |
+          if [ "${{ github.event_name }}" != pull_request ] \
+            || git diff --name-only HEAD^1 HEAD | grep -qvE '\.md$|^docs/|^LICENSE$|^ui/fonts/OFL\.txt$|^\.gitignore$|^\.github/workflows/(ci|release)\.yml$'; then
+            echo run=true >> "$GITHUB_OUTPUT"
+          else
+            echo run=false >> "$GITHUB_OUTPUT"
+          fi
+
   page:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
