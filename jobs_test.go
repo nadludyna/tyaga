@@ -430,6 +430,10 @@ func TestClearAndUndo(t *testing.T) {
 	if n := clearFinished(); n != 2 {
 		t.Errorf("cleared %d, want 2", n)
 	}
+	// A second click on Clear (a double-click) finds nothing new: Undo still brings back the first.
+	if n := clearFinished(); n != 0 {
+		t.Errorf("second clear: %d, want 0", n)
+	}
 	mu.Lock()
 	jobs = append(jobs, &Job{ID: 5, Status: "queued"}) // added in between
 	mu.Unlock()

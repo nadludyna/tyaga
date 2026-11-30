@@ -1109,7 +1109,10 @@ func clearFinished() int {
 			gone = append(gone, j)
 		}
 	}
-	jobs, cleared = kept, gone
+	jobs = kept
+	if len(gone) > 0 { // a second click with nothing left to clear keeps the first for Undo
+		cleared = gone
+	}
 	return len(gone)
 }
 
