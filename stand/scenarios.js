@@ -71,6 +71,26 @@ const S = {
     expect(/Уже в списке|Already in the list/.test(await msg()), '"already in the list" is said: ' + (await msg()));
     await pg.$$eval('.job .x:not(.off)', xs => xs.forEach(x => x.click()));
   },
+  // Drop-downs by keyboard, as Windows menus work: Enter opens one with the focus on what's
+  // picked, the arrows move through it, Enter picks and gives the focus back to its button,
+  // and Tab out of it closes it (it used to stay open over the preview, the arrows did nothing).
+  keys: async () => {
+    const was = await pg.evaluate(() => [mode(), format()]);
+    await pg.click('#mode button[data-v="audio"]'); await pg.click('#links');
+    const at = () => pg.evaluate(() => { const a = document.activeElement; return (a.id || '') + '|' + (a.dataset.v || '') + '|' + !!a.closest('.fly'); });
+    const open = () => pg.evaluate(() => !$('fmtFly').hidden && !$('fmtFly').classList.contains('out'));
+    await pg.focus('#fmtB'); await pg.keyboard.press('Enter'); await sleep(250);
+    expect(await open() && (await at()).endsWith('|true'), 'Enter opens Format with the focus inside: ' + await at());
+    const first = await at(); await pg.keyboard.press('ArrowDown'); await sleep(80);
+    expect(await at() !== first && (await at()).endsWith('|true'), 'ArrowDown moves to the next item: ' + first + ' → ' + await at());
+    await pg.keyboard.press('Enter'); await sleep(250);
+    expect(!(await open()) && (await at()).startsWith('fmtB|'), 'Enter picks it, closes, focus back on the button: ' + await at());
+    await pg.keyboard.press('Enter'); await sleep(250);
+    for (let i = 0; i < 4; i++) { await pg.keyboard.press('Tab'); await sleep(60); }
+    await sleep(200);
+    expect(!(await open()), 'Tab out of it closes it');
+    await pg.evaluate(w => { mode(w[0]); format(w[1]); }, was);
+  },
   // The preview says how big the file will be, and the number follows the switches: the quality,
   // for editing, audio or video, the format, a fragment. A whole playlist isn't looked at deep
   // enough to know: no number rather than a wrong one.

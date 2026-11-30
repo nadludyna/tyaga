@@ -87,6 +87,11 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   (space for its shadow opens at the end), opening upwards when there's no room below; it
   collapses in 0.1 s; switching to another drop-down is instant. Rejected: an orange outline (too
   loud), a floating menu (looked detached).
+- **Drop-downs work by keyboard like Windows menus**: Enter or Space opens one with the focus on
+  what's picked, the arrows (and Home, End) step through it, Enter picks and gives the focus back
+  to its button, Esc closes it, and Tab out of it closes it. Before, the focus stayed on the
+  button, the arrows did nothing, and Tab left it open over the preview. The fragment's drop-down
+  keeps the arrows for its fields and slider.
 
 ## Downloading
 
