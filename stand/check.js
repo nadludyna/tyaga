@@ -75,6 +75,17 @@
       var ws = getComputedStyle(jc, '::after');
       if (ws.display !== 'none' && ws.content !== 'none' && (ws.maskImage || ws.webkitMaskImage || 'none') === 'none') bad.push('the water at the bottom of ' + name(jc) + ' has hard ends (no fade): the corners cut it');
     });
+    // 0e. A long list scrolls above the water, not into it: rows passing over the water showed the
+    // waves through their text and the float through their buttons.
+    var jc = document.querySelector('html.app #jobsCard:not(.folded)'), list = jc && jc.querySelector('#list');
+    if (jc && seen(jc) && list && seen(list)) {
+      var ws = getComputedStyle(jc, '::after');
+      if (ws.display !== 'none' && ws.content !== 'none') {
+        var waterTop = jc.getBoundingClientRect().bottom - parseFloat(ws.bottom) - parseFloat(ws.height);
+        var over = list.getBoundingClientRect().bottom - waterTop;
+        if (over > 1) bad.push('the list scrolls into the water (' + Math.round(over) + ' px): rows pass over it');
+      }
+    }
     // 1. Labels in the middle.
     document.querySelectorAll('button,.chip,.seg button').forEach(function (b) {
       if (!seen(b)) return;
