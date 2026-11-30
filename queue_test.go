@@ -18,20 +18,25 @@ func TestQueueSurvivesRestart(t *testing.T) {
 		{ID: 2, URL: "https://youtu.be/bbbbbbbbbbb", Status: "running", Title: "[2/5] Song", List: true, listName: "My list", Options: Options{Mode: "audio"}},
 		{ID: 3, URL: "https://youtu.be/ccccccccccc", Status: "queued", Title: "Waiting one", Thumb: "https://i.ytimg.com/vi/ccccccccccc/mqdefault.jpg"},
 		{ID: 4, URL: "https://youtu.be/ddddddddddd", Status: "cancelled", Title: "Not wanted"},
+		// A playlist still waiting: only the link check's title (addJobs), no listName yet.
+		{ID: 5, URL: "https://www.youtube.com/playlist?list=PLeeeeeeee", Status: "queued", Title: "Waiting list", List: true},
 	}
 	last := ""
 	writeQueue(unfinished(), &last)
 
 	jobs, nextID = nil, 1
 	loadQueue()
-	if len(jobs) != 2 {
-		t.Fatalf("want the 2 unfinished back, got %d", len(jobs))
+	if len(jobs) != 3 {
+		t.Fatalf("want the 3 unfinished back, got %d", len(jobs))
 	}
 	if j := jobs[0]; j.Title != "My list" || !j.List || j.Mode != "audio" || j.Status != "cancelled" || !j.Stopped {
 		t.Errorf("the playlist came back wrong: %+v", j)
 	}
 	if j := jobs[1]; j.Title != "Waiting one" || j.Thumb == "" || !j.Stopped {
 		t.Errorf("the queued one came back wrong: %+v", j)
+	}
+	if j := jobs[2]; j.Title != "Waiting list" || !j.List {
+		t.Errorf("the waiting playlist lost its title: %+v", j)
 	}
 
 	// Nothing unfinished any more: the file goes.
