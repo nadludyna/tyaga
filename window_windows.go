@@ -91,7 +91,7 @@ func runWindow(token string) bool {
 		DisableResize:   true,
 		InitialPosition: application.WindowCentered,
 		Hidden:          true,                    // shown by place() once the page has set the height, centred
-		URL:             "/?t=" + token + "&w=1", // w: the page is the window (see html.app in index.html)
+		URL:             "/?t=" + token + "&w=1", // w: the page is the window (see html.app in ui/page.css)
 		Frameless:       true,
 		BackgroundType:  application.BackgroundTypeTransparent,
 		DevToolsEnabled: os.Getenv("TYAGA_DEVTOOLS") == "1",
@@ -198,7 +198,7 @@ func runWindow(token string) bool {
 		toTray()
 	})
 
-	// The tray icon's menu (right click): a little window of ТЯГА's own (menu.html) in the same
+	// The tray icon's menu (right click): a little window of ТЯГА's own (ui/menu.html) in the same
 	// look as the main one, instead of Windows' grey menu. It opens by the mouse, over the
 	// taskbar, and goes away when you click anywhere else. Quitting while something downloads
 	// asks in the menu itself.
@@ -222,7 +222,7 @@ func runWindow(token string) bool {
 	// taskbar takes the focus back for a moment right after the click; neither may close it.
 	var menuShown atomic.Int64
 	menuWin.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) {
-		// A moment later: the menu fades its card out first (menu.html, away), then it's hidden.
+		// A moment later: the menu fades its card out first (ui/menu.html, away), then it's hidden.
 		time.AfterFunc(120*time.Millisecond, func() {
 			if time.Since(time.UnixMilli(menuShown.Load())) > 500*time.Millisecond {
 				menuWin.Hide()
@@ -319,7 +319,7 @@ func runWindow(token string) bool {
 // The window's size: the page's cards plus a little room for their shadows.
 const winWidth, winHeight = 653, 800 // exactly the options row, the same 8 px between every button (the owner); the page gets ~10 px less than this (Windows' edges, measured on the owner's PC, 23.11)
 
-// The tray menu's window: the menu card (menu.html) plus room for its shadow.
+// The tray menu's window: the menu card (ui/menu.html) plus room for its shadow.
 const menuWidth, menuHeight = 296, 290 // measured: the card is 280×243 with the sky strip on top (16 px), the "what's going on" lines and the water under the items (build 46), 28 px more with several downloads (the current one's line and "40 % of all"), plus room for the shadow; 280 wide fits the longest lines ("123 МБ из 456 МБ · ещё 12:34", "99 % от всего · загрузка 10 из 12") beside the ✕
 
 // lightWebview: WebView2 is Edge inside, and by itself it downloads Edge's add-ons into its

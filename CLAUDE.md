@@ -2,8 +2,8 @@
 
 ТЯГА (say *TYA-ga*; the file is `tyaga`) downloads video and music from YouTube with yt-dlp.
 It is a **Windows app**: one Go program with its own window and tray icon (Wails v3, WebView2)
-showing one embedded page (`index.html`); the tray icon's menu is a little window of its own
-(`menu.html`). On Linux the same program serves the page to a browser: that is only for the
+showing one embedded page (`ui/`: `index.html`, `page.css`, `page.js`, put together into one
+document when served); the tray icon's menu is a little window of its own (`ui/menu.html`). On Linux the same program serves the page to a browser: that is only for the
 test stand and CI, there are no macOS or Linux releases.
 
 `README.md` says what it does for people, how to run it from the source and where things are.

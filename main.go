@@ -1,6 +1,6 @@
 // ТЯГА (TYAGA) downloads video and audio from YouTube with yt-dlp.
 //
-// How it works: one page (index.html) and a small API behind it. The page sends links,
+// How it works: one page (ui/) and a small API behind it. The page sends links,
 // the program runs yt-dlp for them one at a time and reads its output, and the page asks
 // for progress every 0.7 s.
 // On Windows the page lives in ТЯГА's own window with a tray icon (window_windows.go),
@@ -31,23 +31,53 @@ import (
 	"time"
 )
 
-//go:embed index.html
-var page []byte
+// The page, in ui/: its markup, look and script are three files to read and change apart
+// (index.html, page.css, page.js), and one document when served: inlinePage puts the style
+// and the script back inside it once, at start, so the window loads one page with nothing
+// to wait for, as when it was one file.
+//
+//go:embed ui/index.html ui/page.css ui/page.js
+var pageFiles embed.FS
+var page = inlinePage(pageFiles)
 
 // The tray icon's menu on Windows, a little page of its own (window_windows.go).
 //
-//go:embed menu.html
+//go:embed ui/menu.html
 var menuPage []byte
 
-// The page's font, Onest (SIL Open Font License, fonts/OFL.txt): inside the program, so the
-// window looks the same on every computer and needs no internet.
+// The page's font, Onest (SIL Open Font License, ui/fonts/OFL.txt): inside the program, so
+// the window looks the same on every computer and needs no internet.
 //
-//go:embed fonts/*.woff2
+//go:embed ui/fonts/*.woff2
 var fontFiles embed.FS
+
+// inlinePage: ui/index.html with ui/page.css and ui/page.js put in place of the tags that
+// load them. A tag missing or there twice is a mistake in the page: ТЯГА doesn't start
+// (TestPage says which).
+func inlinePage(files embed.FS) []byte {
+	read := func(name string) string {
+		b, err := files.ReadFile("ui/" + name)
+		if err != nil {
+			panic(err)
+		}
+		return string(b)
+	}
+	html := read("index.html")
+	for _, in := range []struct{ tag, open, file, close string }{
+		{`<link rel="stylesheet" href="page.css">`, "<style>\n", "page.css", "</style>"},
+		{`<script src="page.js"></script>`, "<script>\n", "page.js", "</script>"},
+	} {
+		if strings.Count(html, in.tag) != 1 {
+			panic("ui/index.html must load " + in.file + " exactly once: " + in.tag)
+		}
+		html = strings.Replace(html, in.tag, in.open+read(in.file)+in.close, 1)
+	}
+	return []byte(html)
+}
 
 // windowHidden: ТЯГА's window is in the tray or minimised (Windows). The page asks with every
 // round and stops its animations meanwhile; when it comes back the page hears it at once
-// (visibilitychange, focus: wake in index.html) and asks again.
+// (visibilitychange, focus: wake in ui/page.js) and asks again.
 var windowHidden = func() bool { return false }
 
 // trayAction is what the tray menu's buttons do. Without ТЯГА's window (the test stand) only
@@ -198,7 +228,7 @@ func handler(token string) http.Handler {
 		}
 
 		if strings.HasPrefix(r.URL.Path, "/fonts/") { // nothing secret either
-			b, err := fontFiles.ReadFile(strings.TrimPrefix(r.URL.Path, "/"))
+			b, err := fontFiles.ReadFile("ui" + r.URL.Path) // /fonts/x.woff2: ui/fonts/x.woff2
 			if err != nil {
 				http.NotFound(w, r)
 				return
