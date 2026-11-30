@@ -21,6 +21,7 @@ Then, with Playwright (`npm i playwright`, or `CHROME=<path to a Chromium browse
 | `node stand/ci.js <address>` | the layout check (`check.js`) in every state, both themes, both languages, wide and narrow; must come back clean |
 | `node stand/scenarios.js <address> [name,…]` | the page used the way people use it, and what should happen checked |
 | `node stand/snapshot.js <address> <dir> [--compare <before>]` | 172 pictures of every state (motion reduced), and every pixel that differs from an earlier run: for a change that mustn't change the look |
+| `node stand/readme-shot.js <address>` | the README's screenshot (`docs/screenshot.png`): a song done and a video downloading, the fish on a crest of its line; on a fresh stand with Deno (or a stand-in) in PATH |
 
 **The real window** (Windows): `stand/run-window.sh` opens ТЯГА's own window over a magenta screen;
 `powershell -ExecutionPolicy Bypass -File stand/record-window.ps1 -links "https://youtu.be/TINYclip001" -secs 15 -name run`
