@@ -114,7 +114,8 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   Rejected (tried 2026-11-29): deleting finished files too; one misclick on ✕ near the end of a
   long playlist would have thrown everything away.
 - **Unfinished downloads are restored after a restart** (`queue.json`), paused; Retry resumes
-  them. Finished rows are not restored: the list starts empty.
+  them. Finished rows are not restored: the list starts empty. Pasting the same link again (same
+  mode) resumes its "Not finished" row instead of adding a second row for the same video.
 - **ТЯГА uses the unpacked yt-dlp build** in `tyaga-data\bin`, even if another yt-dlp is
   installed: it starts in 0.8 s instead of 2–2.5 s (the single-file exe unpacks itself on every
   run). Updated by checking the release's checksum list (0.17 s; `-U` took 2–3 s).

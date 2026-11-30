@@ -71,6 +71,14 @@ const S = {
     expect(/Уже в списке|Already in the list/.test(await msg()), '"already in the list" is said: ' + (await msg()));
     await pg.$$eval('.job .x:not(.off)', xs => xs.forEach(x => x.click()));
   },
+  // Download clicked twice fast (a double-click, Enter twice): the second click comes before
+  // the list knows about the first. Still one row (it used to be two or three).
+  double: async () => {
+    await paste(L('dc', 'LONG')); await pg.dblclick('.opts .go'); await sleep(2500);
+    const n = (await rows()).length;
+    expect(n === 1, 'a double-click on Download queues it once (' + n + ')');
+    await pg.$$eval('.job .x:not(.off)', xs => xs.forEach(x => x.click()));
+  },
   // A quality picked by hand stays picked: a video that doesn't go that high shows Best, and the
   // next video is back at what was picked (it used to be saved as Best for good).
   keep: async () => {
