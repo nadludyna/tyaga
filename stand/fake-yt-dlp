@@ -6,7 +6,8 @@
 # Sizes: a link with TINY in it is a short clip (done in a second or two), with LONG a long video
 # in many pieces; anything else is the usual few-minutes size. NEW in a video link gives it a title
 # of its own ("Song 07" from the link's last two letters), so several downloads aren't all the
-# same file ("already there").
+# same file ("already there"). A link to one of the playlist's songs by its id (Kl9mNo1Pq3R,
+# St5uVw7Xy9Z) is that song, with its own title, channel and picture; any other is the first one.
 import sys, os, time, json, random, subprocess
 a = sys.argv[1:]
 if '-U' in a or '--version' in a:
@@ -14,6 +15,10 @@ if '-U' in a or '--version' in a:
 out = a[a.index('-P') + 1] if '-P' in a else '.'
 def vid_of(link): return (link.split('v=')[-1].split('&')[0] if 'v=' in link else link.split('?')[0].rstrip('/').split('/')[-1])[:11]
 def own(link): return 'Song ' + vid_of(link).split('NEW', 1)[1] if 'NEW' in vid_of(link) else None
+# The playlist's songs (artist, title, id); a link to one of them by its id is that song.
+SONGS = [('Pilotredsky', 'Rotten Apple Juice', 'Ab3dEf5Gh7J'), ('Daft Punk', 'Digital Love', 'Kl9mNo1Pq3R'),
+         ('Lazy Lizard', 'Nice Little Penguin (Official Video)', 'St5uVw7Xy9Z')]
+def song(link): return next((x for x in SONGS if x[2] == vid_of(link)), None)
 # -J: what the link is, no download (inspect.go). Words in the link pick what it is like:
 # CHAP an album with 10 chapters (Music), SPON a video with ads (SponsorBlock, see inspect.go),
 # HD720 only up to 720p, FAIL fails; a playlist link (list=) gives 3 entries with --flat-playlist.
@@ -50,8 +55,9 @@ if '-J' in a:
     ALBUM, t0 = [], 0
     for name, sec in T:
         ALBUM.append({'start_time': float(t0), 'end_time': float(min(t0 + sec, 2580)), 'title': name}); t0 += sec
-    info = {'id': vid, 'title': 'Pink Floyd - The Dark Side of the Moon (Full Album)' if chap else own(link) or 'Rotten Apple Juice',
-            'channel': 'Pink Floyd' if chap else 'Pilotredsky', 'duration': 2580 if chap else 200,
+    known = song(link) or SONGS[0]
+    info = {'id': vid, 'title': 'Pink Floyd - The Dark Side of the Moon (Full Album)' if chap else own(link) or known[1],
+            'channel': 'Pink Floyd' if chap else 'Pilotredsky' if own(link) else known[0], 'duration': 2580 if chap else 200,
             'thumbnail': '', 'categories': ['Music'] if (chap or 'MUSIC' in link) else ['Entertainment'],
             'chapters': ALBUM if chap else [],
             'formats': formats(2580 if chap else 200, 720 if 'HD720' in link else 2160)}
@@ -61,9 +67,7 @@ fmt = a[a.index('--audio-format') + 1] if '--audio-format' in a else 'mp4'
 playlist = '--yes-playlist' in a
 def say(s, err=False):
     print(s, file=sys.stderr if err else sys.stdout, flush=True)
-SONGS = [('Pilotredsky', 'Rotten Apple Juice', 'Ab3dEf5Gh7J'), ('Daft Punk', 'Digital Love', 'Kl9mNo1Pq3R'),
-         ('Lazy Lizard', 'Nice Little Penguin (Official Video)', 'St5uVw7Xy9Z')]
-items = SONGS if playlist else [('Pilotredsky', own(a[-1]), vid_of(a[-1]))] if own(a[-1]) else SONGS[:1]
+items = SONGS if playlist else [('Pilotredsky', own(a[-1]), vid_of(a[-1]))] if own(a[-1]) else [song(a[-1]) or SONGS[0]]
 n = len(items)
 listname = 'My Wife Is Drink Paint - a very long playlist name that goes on and on'
 folder = os.path.join(out, listname) if playlist else out
@@ -140,10 +144,11 @@ for i, (artist, title, vid) in enumerate(items, 1):
     else:
         say(f'[Merger] Merging formats into "{final}"')
         say(f'Deleting original file {base}.f299.mp4 (pass -k to keep)')
-    # A thumbnail like YouTube's: 16:9; the first song has album art between plain bars.
-    # Drawn with ffmpeg (already needed), so the stand needs no Python packages.
+    # A thumbnail like YouTube's: 16:9; the first song (and a NEW one) has album art between
+    # plain bars, the others a picture of their own. Drawn with ffmpeg (already needed), so the
+    # stand needs no Python packages.
     thumb = base + '.thumb.jpg'
-    if i == 1:
+    if vid not in (SONGS[1][2], SONGS[2][2]):
         src, draw = 'color=c=0x185c46:s=1280x720', ('drawbox=x=280:y=0:w=720:h=720:color=0x8c3ca0:t=fill,'
                                                   'drawbox=x=440:y=160:w=400:h=400:color=0xf0c8dc:t=fill')
     else:
