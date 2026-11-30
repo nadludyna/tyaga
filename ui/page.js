@@ -334,7 +334,7 @@ function pvFacts(f, o) {
 function pvSize(f, o) {
   var s = f.sizes, d = f.duration;
   if (!s || !d || o.whole) return 0;
-  var audio = mode() === 'audio', b = s[audio ? (format() === 'mp3' ? 'mp3' : 'm4a') : ($('edit').checked ? 'e' : 'v') + quality()];
+  var audio = mode() === 'audio', b = s[audio ? (format() === 'mp3' ? 'mp3' : 'm4a') : ($('edit').checked ? 'e' : 'v') + qualityShown()];
   if (!b) return 0;
   if (cutOn() && linksIn($('links').value).length === 1) { var e = trimEnds(d); return b * (e[1] - e[0]) / d; }
   if (o.sponsors) b *= Math.max(0, d - (f.adsSec || 0) - (audio && f.offtopic || 0)) / d;
@@ -492,20 +492,27 @@ function syncBoxes() {
     var ls = linkStart(links[0]);
     if (ls > 0 && !fromLink[links[0]]) { fromLink[links[0]] = true; if (!cutOn()) $('cutFrom').value = clockOf(ls); }
   }
-  var top = topHeight();
+  var top = topHeight(), shown = qualityShown();
   document.querySelectorAll('#quality button').forEach(function (b) {
     var h = +b.dataset.v;
     // Only what this video has (the owner: greyed-out ones were noise); with no link, several or
     // a playlist nothing is known, so all of them.
     b.hidden = !!(top && h && h > top);
-    if (b.hidden && b.classList.contains('on')) quality('0');
+    b.classList.toggle('on', b.dataset.v === shown);
   });
   optLabels();
   renderPv();
 }
+// The quality as this video gets it: one picked higher than the video goes shows as Best (that's
+// what it downloads: the best up to the pick), but stays picked and saved for the next video.
+// Saving Best here lost the pick for good, and the next video came in 4K.
+function qualityShown() {
+  var q = quality(), top = topHeight();
+  return top && +q > top ? '0' : q;
+}
 // What each drop-down shows: what's picked now.
 function optLabels() {
-  var q = quality(), top = topHeight();
+  var q = qualityShown(), top = topHeight();
   setText($('qualT'), q === '0' ? T('Best') : q + 'p'); // narrow: the short word
   setText($('qBest'), T('Best') + (top ? ' (' + top + 'p)' : ''));
   setText($('fmtT'), format() === 'mp3' ? 'MP3' : T('Original'));

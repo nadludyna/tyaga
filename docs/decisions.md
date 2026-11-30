@@ -79,7 +79,9 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   only for a video inside a playlist, "for editing" not in audio mode, fragment not with several
   links), so nothing shifts.
 - **The quality list shows only heights the video actually has**; with no link or several links,
-  all heights.
+  all heights. A picked quality the video doesn't reach shows as Best (that's what it gets: the
+  best up to the pick) but stays picked and saved for the next video. It used to be reset to Best
+  and saved, so after one 720p video the next one came in 4K.
 - **Fragment selection is a slider plus the chapters**, not typed timestamps; a link's `?t=` sets
   the start, shown as a chip that turns it off. Rejected: frame previews (storyboards), too heavy
   and slow.
