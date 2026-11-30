@@ -19,6 +19,9 @@ On top of `CLAUDE.md`, which wins where the two differ.
 - **No excuse comments.** A comment says why (like the list at the top of `data.go`), never excuses
   a workaround: fix the code, or name the case in a test.
 - **The page talks to Go only through `api()`** in `page.js`, and shows every failure.
+- **Merging is the maintainer's.** A PR is merged, or set to merge itself when CI is green
+  (auto-merge), only when the maintainer says so for that PR: green CI shows nothing broke, not
+  that the right thing was done.
 - **No worse than before.** A touched file leaves without a new warning or a new break of these
   rules or `CLAUDE.md`'s.
 - **A bug fails first.** A test, a stand scenario or a snapshot that shows it, then the fix, then

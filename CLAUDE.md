@@ -35,7 +35,8 @@ way they are, and what was tried and rejected. Read both before changing the pag
    was tried and rejected is in `docs/decisions.md`: don't bring it back without a new reason.
 2. **Check your own work before showing it.** Nobody should have to point out a problem you
    could have seen yourself. The checks are below. CI runs what a PR touches: `Go` (`ci.yml`) for the Go side, `Page`
-   (`page.yml`, the stand) for anything but the docs; a PR of docs alone runs nothing. A new kind
+   (`page.yml`, the stand) for anything but the docs; on a PR of docs alone they skip themselves
+   (each workflow's `changes` job decides) and count as passed: `check` and `page` are required to merge. A new kind
    of file the program or the stand uses must not fall under the docs filter in `page.yml`.
 3. **One PR per piece of work**, its description saying what changed, why, how it was checked
    and what wasn't. A decision that changes how ТЯГА behaves gets a couple of lines in
