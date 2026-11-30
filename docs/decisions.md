@@ -160,7 +160,8 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   about twice as fast as the first version (the owner: snappy).
 - **Sun/moon theme button**: follows the Windows theme until clicked; switches with an expanding
   circle (View Transitions).
-- **Background scene: sky over the header, water under the list** (reeds, fish, the float),
+- **Background scene: sky over the header, water under the list** (reeds, fish, the float, a
+  bottle with a note afloat before the float, the owner's pick over an old boot on the bottom),
   fainter elsewhere (the owner: "no fanaticism"). The sky covers the whole header but never sits
   under its buttons (gulls there looked like extra icons); a short wave with a fish under a
   drop-down, a strip of sky over the tray menu. All static, drawn once. Hints don't get it:
