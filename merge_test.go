@@ -168,3 +168,45 @@ func TestMergeTags(t *testing.T) {
 		t.Errorf("chapters not in playlist order:\n%s", s)
 	}
 }
+
+// TestMergeSameName: a playlist named like the channel that uploaded it ("Echo Point Nova OST"
+// by "Echo Point Nova OST") is glued into "Echo Point Nova OST", with no artist tag (it used
+// to be "Echo Point Nova OST - Echo Point Nova OST", shown twice by Telegram and players).
+// A YouTube Music album named after its artist keeps the artist: that one is real.
+func TestMergeSameName(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg is not installed")
+	}
+	if _, err := exec.LookPath("ffprobe"); err != nil {
+		t.Skip("ffprobe is not installed")
+	}
+	tools.ffmpeg = ffmpeg
+	cases := []struct {
+		list, uploader, file, artist string
+	}{
+		{"Echo Point Nova OST", "Echo Point Nova OST", "Echo Point Nova OST.m4a", ""},
+		{"Echo Point Nova OST", "echo point nova OST - Topic", "Echo Point Nova OST.m4a", ""},
+		{"Album - Black Sabbath", "Black Sabbath - Topic", "Black Sabbath - Black Sabbath (Album).m4a", "Black Sabbath"},
+	}
+	for _, c := range cases {
+		dir := filepath.Join(t.TempDir(), "list")
+		os.MkdirAll(dir, 0o755)
+		var tracks []track
+		for i := 1; i <= 2; i++ {
+			p := filepath.Join(dir, fmt.Sprintf("%03d - Piece.m4a", i))
+			if out, err := exec.Command(ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=1", "-c:a", "aac", p).CombinedOutput(); err != nil {
+				t.Fatalf("%v %s", err, out)
+			}
+			tracks = append(tracks, track{Filepath: p, Title: "Piece", Uploader: c.uploader, PlaylistTitle: c.list, Index: i})
+		}
+		out, err := mergePlaylist(&Job{Options: Options{Mode: "audio"}, Status: "running"}, tracks)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tags, _ := exec.Command("ffprobe", "-v", "error", "-show_entries", "format_tags=artist", "-of", "default=nw=1:nk=1", out).Output()
+		if filepath.Base(out) != c.file || strings.TrimSpace(string(tags)) != c.artist {
+			t.Errorf("%q by %q: %q, artist %q; want %q, %q", c.list, c.uploader, filepath.Base(out), strings.TrimSpace(string(tags)), c.file, c.artist)
+		}
+	}
+}
