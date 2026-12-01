@@ -45,8 +45,10 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 ## Tray menu
 
 - **A custom small window** in the app's style, not the standard grey Windows menu. One colour
-  per action (the owner: colours make them easier to tell apart); actions centred (the owner's
-  call, knowing Windows aligns them left).
+  per action (the owner: colours make them easier to tell apart). Everything lines up on the
+  left, as in a Windows menu: centred actions under a left-aligned status, with water below,
+  looked strange and too big (the owner, 2026-11-30; replaced centred actions). Picked from
+  three variants on the stand: all left (chosen), all centred, plain without any scene.
 - **Live updates while open** (polled every 0.7 s, stopped when closed): the current download
   ("17 MB of 45 MB · 0:05 left", waiting, converting) with its progress line; with several
   downloads or a playlist, also "40 % of all · download 2 of 5" and a second line. "All" means the
@@ -54,7 +56,12 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   so total progress never goes backwards. No speed: it didn't fit. A ✕ cancels the current
   download. Rejected (the owner): the video's thumbnail, a "download the copied link" action.
 - **The fish and the ✕ share one line** through the middle of that block; the menu is 296 px wide
-  so the longest lines fit; a strip of sky on top. The stand serves it too (`trayCommon`).
+  so the longest lines fit; a corner of sky (the sun) top right, no water.
+- **The status icon is ТЯГА's hook on a line from above the card**: empty while nothing
+  downloads, with the icon's fish on it while something does; each opening lowers it a little
+  on its line (a response to the click). The progress under it is a fishing line with a still
+  wave. Picked by the owner from three variants on the stand (the hook; a tonal Material 3
+  Expressive menu with icons in tinted tiles, 34 px taller; both). Replaced a plain fish icon. The stand serves it too (`trayCommon`).
 
 ## Pasting and preview
 
@@ -79,7 +86,9 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   only for a video inside a playlist, "for editing" not in audio mode, fragment not with several
   links), so nothing shifts.
 - **The quality list shows only heights the video actually has**; with no link or several links,
-  all heights.
+  all heights. A picked quality the video doesn't reach shows as Best (that's what it gets: the
+  best up to the pick) but stays picked and saved for the next video. It used to be reset to Best
+  and saved, so after one 720p video the next one came in 4K.
 - **Fragment selection is a slider plus the chapters**, not typed timestamps; a link's `?t=` sets
   the start, shown as a chip that turns it off. Rejected: frame previews (storyboards), too heavy
   and slow.
@@ -90,7 +99,9 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 
 ## Downloading
 
-- **Audio first**: M4A (the original stream) or MP3.
+- **Audio first**: MP3 or M4A (the original stream). MP3 is the default (the owner, 2026-11-30:
+  it plays anywhere); the original was the default before. A format already picked and saved in
+  the page stays as it is.
 - **"For editing" = H.264 + AAC**, which opens in any editor, up to 1080p (as far as YouTube
   offers H.264). If 1440p or 4K is selected, that quality comes in VP9 (more editors support it
   than AV1), and the hint says so. "Best" stays H.264. Rejected: re-encoding 4K to H.264 (minutes
@@ -103,6 +114,11 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   album where the song first appeared. Rejected: the first catalogue match (often a
   compilation's cover), searching YouTube Music for every video (no public API, slow, can match
   a cover version).
+- **No "X - X" names.** When the artist is only guessed (from the channel or the title) and
+  repeats the song's or the playlist's name ("Echo Point Nova OST" on the channel "Echo Point
+  Nova OST"), it's dropped from the file name and the tags; Telegram showed it twice. A real
+  artist from YouTube Music stays even then ("Black Sabbath" by Black Sabbath, a self-titled
+  album).
 - **The YouTube sign-in is re-read from the user's browser** before every download; ТЯГА's own
   sign-in window only for Chrome and Edge, whose cookies Windows locks; a manual
   `youtube-cookies.txt` works too. Rejected: a one-time cookie export (it expires).
@@ -112,7 +128,8 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   Rejected (tried 2026-11-29): deleting finished files too; one misclick on ✕ near the end of a
   long playlist would have thrown everything away.
 - **Unfinished downloads are restored after a restart** (`queue.json`), paused; Retry resumes
-  them. Finished rows are not restored: the list starts empty.
+  them. Finished rows are not restored: the list starts empty. Pasting the same link again (same
+  mode) resumes its "Not finished" row instead of adding a second row for the same video.
 - **ТЯГА uses the unpacked yt-dlp build** in `tyaga-data\bin`, even if another yt-dlp is
   installed: it starts in 0.8 s instead of 2–2.5 s (the single-file exe unpacks itself on every
   run). Updated by checking the release's checksum list (0.17 s; `-U` took 2–3 s).
@@ -131,13 +148,19 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   faded the last row once scrolled to the end, unless JS turned it off there).
 - **Numbers say what they count** ("video 2 of 12", "40 % of all", "3 MB of 4 MB"). Rejected:
   "2 / 3", "63 %".
+- **A narrow window (under 560 px) keeps the time left**: a downloading or waiting row shows its
+  state as the icon alone, the numbers drop the speed and put the time left first ("0:04 left ·
+  3 MB of 6 MB"). Cut off at the end, the time left went first, in Russian always. The list's
+  header line puts failures right after what's going on now, before "queued" and "done", so a
+  cut-off line keeps them.
 - **Row and list actions are 32 px outlined icon buttons**, side by side. Rejected: stacked
   buttons (taller than the row's thumbnail), text labels in them (left a gap in English and cut
   off the summary).
 - **Copy file to clipboard** (CF_HDROP) next to Show file: most files go to Telegram, where
   Ctrl+V attaches them. Rejected: a "Send to Telegram" button.
 - **Clear finished shows its confirmation inside the window**, in the list header (or under the
-  hook when the list is gone), with a tonal Undo. Rejected: an "Undo · 7" countdown line (the
+  hook when the list is gone), with a tonal Undo. Its words are short ("Cleared 3. The files
+  stay."): next to the header's buttons a longer line was cut off in a narrow window. Rejected: an "Undo · 7" countdown line (the
   window grew and shrank around it), a snackbar (too bright in light theme, looked stuck in dark).
 - **The fishing line** follows progress with a soft spring and never moves backwards; when 100 %
   arrives in one step, the fish swims the rest of the way (up to 1.3 s). For a playlist the line
@@ -156,7 +179,9 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   third opacity on the decelerating curve (fading from zero caused a blink: an empty card between
   the previews and the list). Clearing the whole list fades it out in 0.15 s, then the window
   shrinks once (an instant clear popped; collapsing first made the window shrink and then grow
-  again).
+  again). A row's note line (an error, skipped videos) opens and closes by its own height
+  (0.3 s), not the row's: the row's fishing line may open at the same moment (Retry), and a fixed
+  row height cut it off. Shown in one frame, a failure made the rows below jump 17 px.
 - **No idle animation.** The window is transparent: every moving pixel makes Windows redraw
   what's behind it, 5–17 % CPU at idle on the owner's PC. Animate only during downloads and in
   response to a click.
@@ -168,8 +193,8 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   bottle with a note afloat before the float, the owner's pick over an old boot on the bottom),
   fainter elsewhere (the owner: "no fanaticism"). The sky covers the whole header but never sits
   under its buttons (gulls there looked like extra icons); a short wave with a fish under a
-  drop-down, a strip of sky over the tray menu. All static, drawn once. Hints don't get it:
-  they're on screen for a second. The wave that ran between the cards, right under the buttons,
+  drop-down, a corner of sky over the tray menu (its water was removed for room). All static,
+  drawn once. Hints don't get it: they're on screen for a second. The wave that ran between the cards, right under the buttons,
   was removed: it read as a stray underline of the controls (the owner: "looks strange").
 
 ## Performance

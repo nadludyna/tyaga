@@ -259,6 +259,12 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 	// The file and its title: the artists first, then the name, what it is at the very end
 	// ("TVETH, Lil Smooky - KOMPRESSOR (Album)"; players show "artist – title").
 	album, kind := albumName(title)
+	// A playlist named like the channel that uploaded it ("Echo Point Nova OST" by "Echo Point
+	// Nova OST") has no artist worth naming: "X - X" in the name, and Telegram and players showed
+	// it twice. A YouTube Music album (kind set) named after its artist keeps it: that one is real.
+	if kind == "" && norm(artist) == norm(album) {
+		artist = ""
+	}
 	full := album
 	if kind != "" {
 		full += " (" + kind + ")"

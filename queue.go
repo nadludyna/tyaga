@@ -39,9 +39,9 @@ func unfinished() []savedJob {
 			continue
 		}
 		title := strings.TrimSpace(trackRe.ReplaceAllString(j.Title, ""))
-		if j.List {
+		if j.List && j.listName != "" {
 			title = j.listName // a playlist is its own name, not the video it was on
-		}
+		} // (before it starts, its title is the one the link check found: addJobs)
 		s = append(s, savedJob{URL: j.URL, Options: j.Options, List: j.List, Mix: j.mix, Note: j.Note,
 			Title: title, Channel: j.Channel, Thumb: j.Thumb})
 	}

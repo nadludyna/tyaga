@@ -108,13 +108,13 @@ async function paste(pg, text) {
     s.setJobs([PLAYLIST, JOBS[0]]); await sleep(900); // (YouTube's pause counts down in seconds: not still enough for a pixel compare)
     await shot(s.pg, `${tag}-09-playlist`);
     s.setJobs([JOBS[0], JOBS[1], JOBS[2]]); await sleep(900);
-    await s.pg.evaluate(() => notice(LANG === 'ru' ? 'Убрано из списка: 3. Файлы на месте.' : 'Cleared 3 downloads from the list. The files stay.', function () {}, 'clear', true));
+    await s.pg.evaluate(() => notice(LANG === 'ru' ? 'Убрано: 3. Файлы на месте.' : 'Cleared 3. The files stay.', function () {}, 'clear', true));
     await shot(s.pg, `${tag}-10-note-header`);
     await s.pg.evaluate(() => hideNotice(true));
     await s.pg.click('#lchev'); await sleep(600);
     await shot(s.pg, `${tag}-11-folded`);
     s.setJobs([]); await sleep(1200);
-    await s.pg.evaluate(() => notice(LANG === 'ru' ? 'Убрано из списка: 3. Файлы на месте.' : 'Cleared 3 downloads from the list. The files stay.', function () {}, 'clear', false));
+    await s.pg.evaluate(() => notice(LANG === 'ru' ? 'Убрано: 3. Файлы на месте.' : 'Cleared 3. The files stay.', function () {}, 'clear', false));
     await shot(s.pg, `${tag}-12-note-empty`);
     errors += s.errs.length; s.errs.forEach(e => console.log('PAGE ERROR', tag, e)); await s.ctx.close();
     // 2b. Under the mouse: every kind of button, hovered (the styles' :hover rules), in the wide look.
@@ -138,7 +138,7 @@ async function paste(pg, text) {
     if (look.w === 653) {
       // The menu's window (menuWidth, menuHeight in window_windows.go). It asks for what's going on
       // every 0.7 s while open: the answer is the state being shown, not an empty one.
-      const ctx = await browser.newContext({ viewport: { width: 296, height: 290 }, colorScheme: look.theme, reducedMotion: 'reduce' });
+      const ctx = await browser.newContext({ viewport: { width: 296, height: 254 }, colorScheme: look.theme, reducedMotion: 'reduce' });
       await ctx.addInitScript(([l, t]) => { try { localStorage.setItem('tyaga-lang', l); localStorage.setItem('tyaga-theme', t); } catch (e) {} }, [look.lang, look.theme]);
       let tray = {};
       await ctx.route('**/api/tray', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(tray) }));
