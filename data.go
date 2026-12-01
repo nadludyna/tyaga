@@ -12,6 +12,8 @@ package main
 //	login\            ТЯГА's own sign-in window, only for Chrome/Edge users (Windows)
 //	tyaga.log         what happened in the last run, for when something goes wrong
 //	youtube-signin.txt  which browser the YouTube sign-in is read from
+//	cookies-runs\     each yt-dlp run's own copy of the YouTube sign-in, gone when it ends:
+//	                  two runs sharing one file read it half-written (cookieRun in login.go)
 //	queue.json        what was still downloading or waiting when ТЯГА closed: it's back in
 //	                  the list next time, to resume (queue.go); gone once nothing is left
 //	settings.json     what has to outlive the window: the downloads folder picked on the

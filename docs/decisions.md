@@ -54,7 +54,8 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   downloads or a playlist, also "40 % of all · download 2 of 5" and a second line. "All" means the
   current batch: everything added since the queue was last empty. Finished items count as 100 %,
   so total progress never goes backwards. No speed: it didn't fit. A ✕ cancels the current
-  download. Rejected (the owner): the video's thumbnail, a "download the copied link" action.
+  download. With two running, the menu shows the first of them (as the window lists them), and
+  its ✕ cancels that one. Rejected (the owner): the video's thumbnail, a "download the copied link" action.
 - **The fish and the ✕ share one line** through the middle of that block; the menu is 296 px wide
   so the longest lines fit; a corner of sky (the sun) top right, no water.
 - **The status icon is ТЯГА's hook on a line from above the card**: empty while nothing
@@ -144,6 +145,11 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   wins, at least twice as many as any other: covers of a hit come within 2 s too ("Blinding
   Lights" by a string quartet), the original is on the album, the deluxe and the single. If the
   channel itself has the song, it stays. The file is renamed "Artist - Song".
+- **Fragments come 4 at a time** (`--concurrent-fragments 4`): a long video YouTube serves in
+  fragments (HLS/DASH) downloads several times faster. The progress is unaffected: yt-dlp counts
+  finished fragments in one shared counter, so it only grows. Plain one-file formats (most
+  videos) are unaffected. Rejected: aria2c (another tool to download and update; YTDLnis
+  bundles it), more than 4 (YouTube's limits). Taken from YTDLnis.
 - **Lyrics from LRCLIB** (`lyrics.go`, free, no key): the plain ones in the song's tags (in an
   MP3 a real lyrics frame, USLT, written by ТЯГА: ffmpeg's "lyrics" is a user-defined field no
   player shows), the timed ones in a `.lrc` next to it. Only for the same artist and title
@@ -171,6 +177,15 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 
 ## Download list
 
+- **Two downloads at a time** (`maxRunning`): YouTube holds each video back for a few seconds
+  before sending it (as long as the ad it would have shown), and one at a time, a list of links
+  spent those seconds idle; with two, one's wait hides behind the other's download. The list
+  header then says "2 downloading", without a number: each row's number is where its own fish
+  is, and one number over both would match neither. The tray menu and the taskbar show the
+  first of the two. Each yt-dlp run gets its own copy of the sign-in (`cookieRun`): yt-dlp
+  writes the cookies back into the file as it ends, and a second run starting then read it
+  half-written; the run's copy replaces the file in one rename. Rejected: more than two
+  (YouTube's "too many requests"). Replaced: one download at a time. Taken from YTDLnis.
 - **Ordered by when added**: finished on top, then the active download, then the queue; the list
   scrolls to the active one. Rejected: newest first (a long queue reads upside down, the active
   download scrolls out of view).

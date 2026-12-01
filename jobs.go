@@ -178,6 +178,7 @@ type Job struct {
 	avgV     float64         // the speed, averaged over the last several seconds (bytes/s)
 	avgAt    time.Time       // when avgV was last updated
 	temps    []string        // files written on the way to the finished one (noteTemp), for a cancel to clean up
+	cookies  string          // its own copy of the sign-in while it runs (cookieRun in login.go)
 	goNo     int             // which go it was queued in (joinGo): the tray's overall line
 }
 
@@ -196,12 +197,17 @@ type splitInfo struct {
 }
 
 var (
-	mu      sync.Mutex // guards everything below
-	jobs    = []*Job{}
-	nextID  = 1
-	running *exec.Cmd // the current yt-dlp process; only one download runs at a time
-	current *Job
+	mu     sync.Mutex // guards everything below
+	jobs   = []*Job{}
+	nextID = 1
+	procs  = map[*Job]*exec.Cmd{} // the downloads running now, and their yt-dlp
 )
+
+// maxRunning: two downloads at a time. YouTube makes each video wait a few seconds before it
+// sends anything (the length of the ad it would have shown, see "waiting"); one at a time, a
+// list of links spent those seconds doing nothing. Two hide one's wait behind the other's
+// download. More risks YouTube's "too many requests". (Taken from YTDLnis.)
+const maxRunning = 2
 
 // Covers: the author's thumbnail, the picture they chose for the video (not a random frame).
 // MP3, M4A and MP4 can't hold WebP, so it's converted to JPEG. For music, album art between
@@ -305,6 +311,9 @@ func buildArgs(j *Job) []string {
 		// Output that's easy to parse: no colors, every update on a new line.
 		"--no-colors", "--newline", "--progress", "--progress-delta", "0.5", "--encoding", "utf-8",
 		"--socket-timeout", "25", "--retries", "3",
+		// A long video comes in fragments (HLS/DASH): 4 at a time instead of one by one. The
+		// progress still counts finished fragments in order (yt-dlp's shared counter).
+		"--concurrent-fragments", "4",
 		"--embed-metadata", "--embed-chapters",
 		// Skip live streams: they never end.
 		"--match-filter", "!is_live",
@@ -427,6 +436,8 @@ func buildArgs(j *Job) []string {
 	// Signed in (login.go): from the browser, read afresh every time, or from the cookies file.
 	if b := browserSource(); b != "" {
 		args = append(args, "--cookies-from-browser", b)
+	} else if j.cookies != "" {
+		args = append(args, "--cookies", j.cookies) // its own copy (cookieRun in login.go)
 	} else if fileExists(cookiesFile) {
 		args = append(args, "--cookies", cookiesFile)
 	}
@@ -859,28 +870,35 @@ func addJobs(links []string, o Options) {
 	pump()
 }
 
-// pump starts the next download from the queue if nothing is downloading right now
-// and all the needed programs are in place.
+// pump starts the next downloads from the queue, up to maxRunning at a time, once all the
+// needed programs are in place.
 func pump() {
 	mu.Lock()
 	defer mu.Unlock()
-	if running != nil || !tools.ready() {
+	if !tools.ready() {
 		return
 	}
-	var j *Job
-	for _, x := range jobs {
-		if x.Status == "queued" {
-			j = x
-			break
+	for _, j := range jobs {
+		if len(procs) >= maxRunning {
+			return
+		}
+		if j.Status == "queued" && procs[j] == nil {
+			start(j)
 		}
 	}
-	if j == nil {
-		return
-	}
+}
+
+// start runs yt-dlp for a queued download. Call with mu held.
+func start(j *Job) {
 
 	j.dir = dirFor(j.Mode == "audio", j.Lang)
 	os.MkdirAll(j.dir, 0o755)
 	j.Status = "running"
+	var cookiesBack func()
+	j.cookies = ""
+	if browserSource() == "" {
+		j.cookies, cookiesBack = cookieRun()
+	}
 	cmd := exec.Command(tools.ytdlp, append(cacheArgs(), buildArgs(j)...)...)
 	cmd.Env = toolEnv()
 	hideWindow(cmd)
@@ -888,10 +906,13 @@ func pump() {
 	stderr, _ := cmd.StderrPipe()
 	if err := cmd.Start(); err != nil {
 		j.Status, j.Error = "error", err.Error()
+		if cookiesBack != nil {
+			cookiesBack()
+		}
 		go pump()
 		return
 	}
-	running, current = cmd, j
+	procs[j] = cmd
 
 	// Read both normal output and error output, line by line.
 	var wg sync.WaitGroup
@@ -912,6 +933,9 @@ func pump() {
 	go func() {
 		wg.Wait()
 		err := cmd.Wait()
+		if cookiesBack != nil {
+			cookiesBack()
+		}
 
 		mu.Lock()
 		splits := j.splits
@@ -1111,7 +1135,7 @@ func pump() {
 		if j.Status == "cancelled" && !quitting {
 			drop = leftovers(j)
 		}
-		running, current = nil, nil
+		delete(procs, j)
 		mu.Unlock()
 		for _, p := range drop {
 			os.Remove(p)
@@ -1170,8 +1194,8 @@ func cancelJob(id int) {
 	for _, j := range jobs {
 		if j.ID == id && (j.Status == "queued" || j.Status == "running") {
 			j.Status = "cancelled"
-			if current == j && running != nil {
-				killTree(running) // yt-dlp together with the ffmpeg it started
+			if cmd := procs[j]; cmd != nil {
+				killTree(cmd) // yt-dlp together with the ffmpeg it started
 			}
 		}
 	}
@@ -1182,10 +1206,10 @@ func cancelJob(id int) {
 func retryJob(id int) {
 	mu.Lock()
 	for _, j := range jobs {
-		// current == j: a cancelled download whose yt-dlp is still being stopped.
+		// procs[j]: a cancelled download whose yt-dlp is still being stopped.
 		// Done with skipped videos counts too: Retry fetches only what's missing.
 		again := j.Status == "error" || j.Status == "cancelled" || (j.Status == "done" && j.Error != "")
-		if j.ID == id && again && current != j {
+		if j.ID == id && again && procs[j] == nil {
 			joinGo(j)
 			j.Status, j.Error, j.ErrorRaw, j.Now = "queued", "", "", ""
 			j.Progress, j.Speed, j.ETA, j.Size, j.Wait = 0, "", "", "", 0
