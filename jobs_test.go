@@ -592,6 +592,11 @@ func TestAudioNames(t *testing.T) {
 		{map[string]any{"title": "Adele - Hello (Official Video)", "uploader": "AdeleVEVO"}, "Adele - Hello", "Adele"},
 		{map[string]any{"title": "Hello", "uploader": "Adele"}, "Adele - Hello", "Adele"},
 		{map[string]any{"title": "Song"}, "Song", ""},
+		// A soundtrack uploaded track by track: the numbering is not part of the name.
+		{map[string]any{"title": "Echo Point Nova OST - Track 1 - Amethyst", "uploader": "VideoGameGut5"}, "Echo Point Nova OST - Amethyst", "Echo Point Nova OST"},
+		{map[string]any{"title": "Echo Point Nova OST - Track 59 - 1", "uploader": "VideoGameGut5"}, "Echo Point Nova OST - 1", "Echo Point Nova OST"},
+		{map[string]any{"title": "Hollow Knight OST - 01. Enter Hallownest", "uploader": "Someone"}, "Hollow Knight OST - Enter Hallownest", "Hollow Knight OST"},
+		{map[string]any{"title": "Blur - Song 2", "uploader": "Blur"}, "Blur - Song 2", "Blur"},
 	}
 	for _, c := range cases {
 		info := map[string]any{"id": "abc123def45", "extractor": "youtube", "extractor_key": "Youtube", "_type": "video",

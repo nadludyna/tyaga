@@ -143,6 +143,9 @@ window resizing. Run `go run .` on Windows, or `stand/run-window.sh` with
   appears on many releases and Apple often lists a compilation first: when YouTube Music names
   the album, only that album counts; otherwise use the album where the song first appeared.
   YouTube Music has no public API: don't build on its internal one.
+- A fan's upload of an album or soundtrack is matched to the real album in MusicBrainz, then
+  Apple (`album.go`). MusicBrainz allows one request a second and answers 503 when asked faster
+  (`mb()` waits and retries); its covers come from the release group, not the release.
 - The YouTube sign-in is re-read from the user's browser on every download. ТЯГА's own sign-in
   window exists only for Chrome and Edge, whose cookies can't be read on Windows.
 - `exeName("yt-dlp")` returns plain `yt-dlp` on Linux, the same as the unpacked yt-dlp's folder

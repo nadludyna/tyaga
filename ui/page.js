@@ -1477,10 +1477,14 @@ function render() {
   renderAcct();
   $('pick').hidden = !state.canPick;
   var nf = (state.jobs || []).reduce(function (a, j) { return a + (j.status === 'done' ? j.files.length : 0); }, 0);
-  $('copyall').hidden = nf < 2; // two finished files or more
-  // "Clear finished" only once something has finished (done, failed or cancelled): before that
-  // there is nothing for it to clear.
-  $('clear').hidden = !(state.jobs || []).some(function (j) { return j.status !== 'queued' && j.status !== 'running'; });
+  // The list was all cleared: its header keeps its buttons while it fades (they vanished a frame
+  // ahead of it).
+  if ((state.jobs || []).length || $('jobsCard').hidden) {
+    $('copyall').hidden = nf < 2; // two finished files or more
+    // "Clear finished" only once something has finished (done, failed or cancelled): before that
+    // there is nothing for it to clear.
+    $('clear').hidden = !(state.jobs || []).some(function (j) { return j.status !== 'queued' && j.status !== 'running'; });
+  }
   // Just the folder's own name on the button (the narrower window: the full path is in its hint).
   // Just the name: next to Download, with the folder icon and a frame, the button says it's the
   // folder (the "Folder:" in front was for the header, where its name alone looked like a link).
@@ -1504,8 +1508,12 @@ function render() {
   document.title = run ? Math.floor(run.progress) + '% · ТЯГА' : 'ТЯГА';
   ping(jobs);
 
-  if (!jobs.length) { // the list card folds away (setGone); its rows fold up meanwhile
-    Object.keys(rows).forEach(function (id) { bye(rows[id].row); });
+  if (!jobs.length) {
+    // The list card goes (setGone): its rows fade with its header, in place, and are taken out
+    // once it's gone. (Folding up as it faded, they pulled the card's bottom up in two frames,
+    // with its water.)
+    var old = Object.keys(rows).map(function (id) { return rows[id].row; });
+    setTimeout(function () { old.forEach(function (row) { row.remove(); }); }, still() ? 0 : 200);
     rows = {};
     syncFold(jobs);
     return;
@@ -1698,14 +1706,28 @@ function setGone(on, animate) {
   if (on) {
     var away = function () {
       if (!fold.gone) return;
+      var was = card.getBoundingClientRect().bottom;
       card.hidden = true;
       document.body.classList.add('solo'); // the area under the options comes back (empty state)
       renderPv();
+      // The water stays where it was: the empty area starts as tall as the list was and settles
+      // to its own height, then the window shrinks.
+      var area = $('area'), d = was - document.querySelector('.card.form').getBoundingClientRect().bottom;
+      if (animate && Math.abs(d) > 1) {
+        area.style.minHeight = area.offsetHeight + d + 'px';
+        void area.offsetHeight;
+        area.classList.add('settle');
+        area.style.minHeight = '';
+        clearTimeout(area.settleT);
+        area.settleT = setTimeout(function () { area.classList.remove('settle'); windowFit(); }, 320);
+      }
       windowFit();
     };
-    // The list fades out (0.15 s), then hands over to the empty state in one frame and the window
-    // shrinks once: the reverse of how it came. (It vanished in one frame; folding it first and
-    // then growing the empty state made the window shrink and grow again.)
+    // The list's words fade out (0.15 s), then hand over to the empty state in one frame and the
+    // window shrinks once: the reverse of how it came. The card and its water stay: when the whole
+    // card faded, the empty state's water came back a frame later and the bottom of the window
+    // blinked (the owner). (It vanished in one frame; folding it first and then growing the empty
+    // state made the window shrink and grow again.)
     if (!animate) return away();
     card.classList.add('going');
     setTimeout(function () { card.classList.remove('going'); away(); }, 150);
@@ -1788,7 +1810,7 @@ function windowFit() {
   // below the cards, so that's invisible) but shrinks only once it's all settled (each part
   // fits it again at its end): resizing the window every frame is what made it stutter.
   // (Also not while the list card is coming in: the room made ahead is given back after.)
-  if (n < innerHeight - 1 && ($('list').querySelector('.job.grow,.job.bye,.job.lining,.job.notemove') || Date.now() - comeAt < 600)) {
+  if (n < innerHeight - 1 && ($('list').querySelector('.job.grow,.job.bye,.job.lining,.job.notemove') || $('area').classList.contains('settle') || Date.now() - comeAt < 600)) {
     if (Date.now() - comeAt < 600) setTimeout(fitLater, 650);
     return;
   }

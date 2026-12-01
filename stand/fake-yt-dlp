@@ -19,6 +19,11 @@ def own(link): return 'Song ' + vid_of(link).split('NEW', 1)[1] if 'NEW' in vid_
 SONGS = [('Pilotredsky', 'Rotten Apple Juice', 'Ab3dEf5Gh7J'), ('Daft Punk', 'Digital Love', 'Kl9mNo1Pq3R'),
          ('Lazy Lizard', 'Nice Little Penguin (Official Video)', 'St5uVw7Xy9Z')]
 def song(link): return next((x for x in SONGS if x[2] == vid_of(link)), None)
+# OST: a soundtrack a fan uploaded track by track ("Echo Point Nova OST - Track 1 - Amethyst" on
+# the channel VideoGameGut5), as yt-dlp leaves it after ТЯГА's tag rules: the album where the
+# artist goes. Its real album is in MusicBrainz (album.go; Floating Door).
+OST = [('Echo Point Nova OST', 'Amethyst', 'Ep1Amethyst'), ('Echo Point Nova OST', 'Apogee', 'Ep2Apogee00'),
+       ('Echo Point Nova OST', 'ultra violence', 'Ep3Ultra000')]
 # -J: what the link is, no download (inspect.go). Words in the link pick what it is like:
 # CHAP an album with 10 chapters (Music), SPON a video with ads (SponsorBlock, see inspect.go),
 # HD720 only up to 720p, FAIL fails; a playlist link (list=) gives 3 entries with --flat-playlist.
@@ -44,6 +49,9 @@ if '-J' in a:
     time.sleep(1.0)
     if 'FAIL' in link:
         print('ERROR: [youtube] FAILabcdefg: Video unavailable', file=sys.stderr); sys.exit(1)
+    if '--flat-playlist' in a and 'list=' in link and 'OST' in link:
+        print(json.dumps({'id': 'PLost', 'title': 'Echo Point Nova OST', 'playlist_count': len(OST),
+                          'entries': [{'id': v, 'title': f'Echo Point Nova OST - Track {i} - {t}'} for i, (_, t, v) in enumerate(OST, 1)]})); sys.exit(0)
     if '--flat-playlist' in a and 'list=' in link:
         print(json.dumps({'id': 'PLxyz', 'title': 'My Wife Is Drink Paint - a very long playlist name that goes on and on',
                           'playlist_count': 3, 'entries': [{'id': 'Ab3dEf5Gh7J', 'title': 'Rotten Apple Juice'}, {'id': 'Kl9mNo1Pq3R', 'title': 'Digital Love'}, {'id': 'St5uVw7Xy9Z', 'title': 'Nice Little Penguin'}]})); sys.exit(0)
@@ -67,9 +75,10 @@ fmt = a[a.index('--audio-format') + 1] if '--audio-format' in a else 'mp4'
 playlist = '--yes-playlist' in a
 def say(s, err=False):
     print(s, file=sys.stderr if err else sys.stdout, flush=True)
-items = SONGS if playlist else [('Pilotredsky', own(a[-1]), vid_of(a[-1]))] if own(a[-1]) else [song(a[-1]) or SONGS[0]]
+ost = playlist and any('OST' in x for x in a)
+items = OST if ost else SONGS if playlist else [('Pilotredsky', own(a[-1]), vid_of(a[-1]))] if own(a[-1]) else [song(a[-1]) or SONGS[0]]
 n = len(items)
-listname = 'My Wife Is Drink Paint - a very long playlist name that goes on and on'
+listname = 'Echo Point Nova OST' if ost else 'My Wife Is Drink Paint - a very long playlist name that goes on and on'
 folder = os.path.join(out, listname) if playlist else out
 os.makedirs(folder, exist_ok=True)
 if playlist:
@@ -94,19 +103,19 @@ for i, (artist, title, vid) in enumerate(items, 1):
     for step in ['Downloading webpage', 'Downloading tv client config', 'Downloading player 4fcd6e4a', 'Downloading tv player API JSON', 'Downloading m3u8 information']:
         say(f'[youtube] {vid}: {step}'); time.sleep(0.25)
     say(f'[info] {vid}: Downloading 1 format(s): ' + ('251' if audio else '299+140'))
-    base = os.path.join(folder, (f'{i:02d} - ' if playlist else '') + f'{artist} - {title}')
+    base = os.path.join(folder, f'{i:03d} - {title}' if ost else (f'{i:02d} - ' if playlist else '') + f'{artist} - {title}')
     say(f'[info] Downloading video thumbnail 44 ...')
     say(f'[info] Writing video thumbnail 44 to: {base}.webp')
     say(f'POS|{i if playlist else "NA"}|{n if playlist else "NA"}')
     say(f'ITEM|{i if playlist else "NA"}|{n if playlist else "NA"}|{title}')
     say(f'THUMB|Youtube|{vid}|https://i.ytimg.com/vi_webp/{vid}/maxresdefault.webp')
-    say(f'CHAN|{artist} - Topic')
+    say(f'CHAN|{"VideoGameGut5" if ost else artist + " - Topic"}')
     final = f'{base}.{fmt if audio else "mp4"}'
     if os.path.exists(final):  # downloaded before: --no-overwrites skips it, like the real one
         say(f'[download] {final} has already been downloaded'); time.sleep(0.3)
         say(f'FILE|{final}')
         if audio:
-            say('SONG|' + json.dumps({'filepath': final, 'artist': artist, 'title': title, 'album': None}))
+            say('SONG|' + json.dumps({'filepath': final, 'artist': artist, 'title': title, 'album': None, 'uploader': 'VideoGameGut5' if ost else f'{artist} - Topic', 'playlist_title': listname if playlist else None, 'duration': 301 if title == 'Digital Love' else 200}))
         continue
     say('[download] Sleeping 5.00 seconds as required by the site...'); time.sleep(5)
     scale = 0.06 if any('TINY' in x for x in a) else 5 if any('LONG' in x for x in a) else 1
@@ -170,7 +179,7 @@ for i, (artist, title, vid) in enumerate(items, 1):
     say(f'[Metadata] Adding metadata to "{final}"'); time.sleep(0.4)
     say(f'FILE|{final}')
     if audio:
-        say('SONG|' + json.dumps({'filepath': final, 'artist': artist, 'title': title, 'album': None}))
+        say('SONG|' + json.dumps({'filepath': final, 'artist': artist, 'title': title, 'album': None, 'uploader': 'VideoGameGut5' if ost else f'{artist} - Topic', 'playlist_title': listname if playlist else None, 'duration': 301 if title == 'Digital Love' else 200}))
     if '--print' in a and any(x.startswith('after_move:TRACK') for x in a):
         say('TRACK|' + json.dumps({'filepath': final, 'title': title, 'artist': artist, 'uploader': artist, 'playlist_title': listname, 'playlist_index': i}))
 if playlist: say(f'[download] Finished downloading playlist: {listname}')
