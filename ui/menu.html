@@ -185,14 +185,31 @@ function poll(r) {
   tray('busy').then(function (s) { if (r !== round) return; showNow(s); setTimeout(function () { poll(r); }, 700); });
 }
 // Every time the menu shows: what's going on now, and the plain menu (not the question).
+// It fades in once it knows what's going on now: shown at once, its first frames said what was
+// going on when it was last open ("downloading…", then "Nothing is downloading"), because ТЯГА's
+// answer comes a moment later (longer while it's busy finishing files). Without an answer
+// within 250 ms it shows what it has.
 function fresh() {
   try { var t = localStorage.getItem('tyaga-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
   langNow();
-  poll(++round);
+  // A new opening (it was faded out, or it's the first): from now on a "hide" is ignored for a
+  // moment (away), as Windows takes the focus to the taskbar and back right after the click.
+  if (document.documentElement.classList.contains('off') || !shownAt) shownAt = Date.now();
+  var r = ++round, shown = false;
+  var show = function () { if (!shown && r === round) { shown = true; reveal(); } };
+  tray('busy').then(function (s) {
+    if (r !== round) return;
+    showNow(s); show();
+    setTimeout(function () { poll(r); }, 700);
+  });
+  setTimeout(show, 250);
+}
+var revealedAt = 0;
+function reveal() {
   // The fade-in once per opening: Windows gives the focus to the taskbar and back right after
   // the click (and "visible" comes with "focus"), and starting it over each time made it blink.
-  if (Date.now() - shownAt < 600 && !document.documentElement.classList.contains('off')) return;
-  shownAt = Date.now();
+  if (Date.now() - revealedAt < 600 && !document.documentElement.classList.contains('off')) return;
+  revealedAt = Date.now();
   document.body.classList.remove('asking');
   document.documentElement.classList.remove('off');
   var m = $('menu'); m.style.animation = 'none'; m.classList.remove('cast'); void m.offsetWidth; m.style.animation = ''; m.classList.add('cast');
