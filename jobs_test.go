@@ -57,6 +57,9 @@ func TestBuildArgs(t *testing.T) {
 	if !slices.Contains(args, "--no-playlist") || slices.Contains(args, "--sponsorblock-remove") {
 		t.Errorf("single video without sponsors: %v", args)
 	}
+	if got := value(args, "--concurrent-fragments"); got != "4" {
+		t.Errorf("a video in fragments comes 4 at a time: --concurrent-fragments %q", got)
+	}
 	if args[len(args)-2] != "--" || args[len(args)-1] != video.URL {
 		t.Errorf("the link must come last, after --: %v", args[len(args)-2:])
 	}

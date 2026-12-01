@@ -299,6 +299,9 @@ func buildArgs(j *Job) []string {
 		// Output that's easy to parse: no colors, every update on a new line.
 		"--no-colors", "--newline", "--progress", "--progress-delta", "0.5", "--encoding", "utf-8",
 		"--socket-timeout", "25", "--retries", "3",
+		// A long video comes in fragments (HLS/DASH): 4 at a time instead of one by one. The
+		// progress still counts finished fragments in order (yt-dlp's shared counter).
+		"--concurrent-fragments", "4",
 		"--embed-metadata", "--embed-chapters",
 		// Skip live streams: they never end.
 		"--match-filter", "!is_live",

@@ -124,6 +124,11 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   Nova OST"), it's dropped from the file name and the tags; Telegram showed it twice. A real
   artist from YouTube Music stays even then ("Black Sabbath" by Black Sabbath, a self-titled
   album).
+- **Fragments come 4 at a time** (`--concurrent-fragments 4`): a long video YouTube serves in
+  fragments (HLS/DASH) downloads several times faster. The progress is unaffected: yt-dlp counts
+  finished fragments in one shared counter, so it only grows. Plain one-file formats (most
+  videos) are unaffected. Rejected: aria2c (another tool to download and update; YTDLnis
+  bundles it), more than 4 (YouTube's limits). Taken from YTDLnis.
 - **The YouTube sign-in is re-read from the user's browser** before every download; ТЯГА's own
   sign-in window only for Chrome and Edge, whose cookies Windows locks; a manual
   `youtube-cookies.txt` works too. Rejected: a one-time cookie export (it expires).
