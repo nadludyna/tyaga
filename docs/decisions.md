@@ -150,6 +150,13 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   finished fragments in one shared counter, so it only grows. Plain one-file formats (most
   videos) are unaffected. Rejected: aria2c (another tool to download and update; YTDLnis
   bundles it), more than 4 (YouTube's limits). Taken from YTDLnis.
+- **Lyrics from LRCLIB** (`lyrics.go`, free, no key): the plain ones in the song's tags (in an
+  MP3 a real lyrics frame, USLT, written by ТЯГА: ffmpeg's "lyrics" is a user-defined field no
+  player shows), the timed ones in a `.lrc` next to it. Only for the same artist and title
+  within 3 s of the video's length, and the `.lrc` only when the file is within 2 s of the
+  timed recording (SponsorBlock may have cut the intro). Not for "one file" or a cut piece.
+  Rejected: timed lyrics in the tag (players without scrolling lyrics show the times), a switch
+  for it (no settings; a player without lyrics support just ignores them). Taken from YTDLnis.
 - **The YouTube sign-in is re-read from the user's browser** before every download; ТЯГА's own
   sign-in window only for Chrome and Edge, whose cookies Windows locks; a manual
   `youtube-cookies.txt` works too. Rejected: a one-time cookie export (it expires).
