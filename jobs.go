@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -411,7 +412,7 @@ func buildArgs(j *Job) []string {
 		args = append(args, "--embed-thumbnail", "--convert-thumbnails", "jpg")
 		args = append(args, audioTags...)
 		// Artist / song / album after the clean-up: to look up the real album cover (cover.go).
-		args = append(args, "--print", "after_move:SONG|%(.{filepath,artist,title,album,uploader,playlist_title})j")
+		args = append(args, "--print", "after_move:SONG|%(.{filepath,artist,title,album,uploader,playlist_title,duration})j")
 		if isList { // track number = position in the playlist
 			args = append(args, "--parse-metadata", "%(playlist_index)s:%(track_number)s")
 		}
@@ -935,6 +936,7 @@ func pump() {
 			}
 		}
 		_, _, cut := j.cut()
+		merge := j.List && j.Merge
 		mu.Unlock()
 		seen := map[string]bool{}
 		covers = slices.DeleteFunc(covers, func(p string) bool { dup := seen[p]; seen[p] = true; return dup })
@@ -979,6 +981,40 @@ func pump() {
 			if fixCover(s.Filepath, art) {
 				mu.Lock()
 				j.addLog("[cover] The real album cover for " + s.Title)
+				mu.Unlock()
+			}
+		}
+		// Lyrics (lyrics.go), a few songs at a time: a playlist's 90 songs one by one took half a
+		// minute. Not for "one file" (one file, many songs) or a cut piece (the times are off).
+		if !merge && !cut {
+			var wg sync.WaitGroup
+			var put atomic.Int32
+			slots := make(chan struct{}, 4)
+			for _, s := range now {
+				if s.Title == "" {
+					continue
+				}
+				wg.Add(1)
+				slots <- struct{}{}
+				go func(s song) {
+					defer func() { <-slots; wg.Done() }()
+					l := findLyrics(s.Artist, s.Title, s.Album, s.Duration)
+					if l == nil {
+						return
+					}
+					sec := s.Duration
+					if info, err := probe(ffprobePath(), s.Filepath); err == nil {
+						sec = info.duration
+					}
+					if putLyrics(s.Filepath, l, sec) {
+						put.Add(1)
+					}
+				}(s)
+			}
+			wg.Wait()
+			if n := put.Load(); n > 0 {
+				mu.Lock()
+				j.addLog(fmt.Sprintf("[lyrics] Lyrics for %d of %d", n, len(now)))
 				mu.Unlock()
 			}
 		}

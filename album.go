@@ -377,7 +377,7 @@ func retag(path string, meta map[string]string) bool {
 	tmp := filepath.Join(filepath.Dir(path), "~"+filepath.Base(path)) // same extension: ffmpeg picks the format by it
 	// Audio and cover only: an M4A can carry a chapter data stream ffmpeg can't copy (tagChapters).
 	args := []string{"-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:a", "-map", "0:v?", "-c", "copy"}
-	for _, k := range []string{"artist", "album_artist", "album", "title"} {
+	for _, k := range []string{"artist", "album_artist", "album", "title", "lyrics"} {
 		if v, ok := meta[k]; ok {
 			args = append(args, "-metadata", k+"="+v)
 		}
