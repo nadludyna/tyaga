@@ -650,11 +650,21 @@ func onLine(j *Job, line string) {
 		if speed > 0 {
 			j.Speed = speedText(j.avgV)
 		}
-		if eta > 0 && j.Of <= 1 { // in a playlist it's only this video's time left: misleading
-			if speed > 0 && j.avgV > 0 {
-				eta = eta * speed / j.avgV // what's left, at the average speed
-			}
-			j.ETA = clock(eta)
+		// Time left: what's left at the average speed, rounded up. With the exact size known, from
+		// the bytes left: yt-dlp's own is whole seconds rounded down at this moment's speed, and
+		// scaled to the average it said 0:00 with 3 MB to go. In a playlist it's only this
+		// video's time left: misleading, so none.
+		left := 0.0
+		switch {
+		case total > 0 && done < total && j.avgV > 0:
+			left = (total - done) / j.avgV
+		case eta > 0 && speed > 0 && j.avgV > 0:
+			left = eta * speed / j.avgV
+		case eta > 0:
+			left = eta
+		}
+		if left > 0 && j.Of <= 1 {
+			j.ETA = clock(math.Ceil(left))
 		}
 	case strings.HasPrefix(line, "FILE|"):
 		path := line[5:]

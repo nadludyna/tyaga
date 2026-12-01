@@ -171,6 +171,31 @@ const S = {
     await m.close();
     await pg.$$eval('.job .x:not(.off)', xs => xs.forEach(x => x.click()));
   },
+  // The tray menu opened again later: its first visible frame says what's going on now, not
+  // what was going on when it was last open (it showed "downloading" for a moment, then nothing).
+  trayagain: async () => {
+    await paste(L('ta', 'TINY')); await go();
+    const m = await pg.context().newPage();
+    await m.setViewportSize({ width: 296, height: 300 });
+    await m.goto(new URL(url).origin + '/menu?t=' + new URL(url).searchParams.get('t'));
+    await sleep(3000);
+    const was = await m.evaluate(() => nt.textContent);
+    await m.evaluate(() => away('hide')); // closed while it downloads
+    await idle(); await sleep(500);
+    // ТЯГА's answer comes a few frames after the menu shows (on Windows, more while it finishes
+    // files); the stand answers at once, so it's held back here (the menu waits up to 250 ms).
+    await m.route('**/api/tray', async r => { await sleep(150); r.continue(); });
+    const first = await m.evaluate(() => new Promise(done => {
+      window.dispatchEvent(new Event('focus')); // opened again
+      (function look() {
+        if (+getComputedStyle(document.querySelector('.menu')).opacity > 0.05) return done(nt.textContent);
+        requestAnimationFrame(look);
+      })();
+    }));
+    expect(/Song/.test(was), 'it was downloading when closed: ' + was);
+    expect(!/Song/.test(first), 'opened again, its first frame says what is going on now: ' + first);
+    await m.close();
+  },
   // Ten links: kept in the order they were pasted, the running one always in sight.
   many: async () => {
     await paste(Array.from({ length: 10 }, (_, i) => L(String(i).padStart(2, '0'), 'TINY')).join('\n'), 5000);
@@ -317,7 +342,15 @@ const S = {
           const st = waveState[row.dataset.id], t = waveTarget[row.dataset.id], lane = row.querySelector('.lane'), cv = row.querySelector('canvas.wave');
           if (!st || !t || !lane) return;
           const n = /(\d+)%/.exec((row.querySelector('.ovr') || {}).textContent || '');
-          (window.__line[row.dataset.id] = window.__line[row.dataset.id] || []).push({ t: performance.now(), v: st.vel, s: st.shown, pos: t.pos || 0, trk: st.trk || 0, of: t.of || 0, list: !!t.list, c: !!st.catchAt, status: t.status, shut: lane.classList.contains('shut'), gone: !!st.gone, w: cv ? cv.clientWidth : 0, n: n ? +n[1] : null, h: (document.querySelector('#lsum .lpct') || {}).textContent });
+          // Every 8th frame: is the accent colour on the line (the fish, and the line behind it)?
+          const all = window.__line[row.dataset.id] || [];
+          let orange = null;
+          if (cv && cv.width && all.length % 8 === 0) {
+            const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+            orange = 0;
+            for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] > 200 && d[i + 1] > 60 && d[i + 1] < 150 && d[i + 2] < 90) orange++;
+          }
+          (window.__line[row.dataset.id] = all).push({ t: performance.now(), orange, mode: st.mode, v: st.vel, s: st.shown, pos: t.pos || 0, trk: st.trk || 0, of: t.of || 0, list: !!t.list, c: !!st.catchAt, status: t.status, shut: lane.classList.contains('shut'), gone: !!st.gone, w: cv ? cv.clientWidth : 0, n: n ? +n[1] : null, h: (document.querySelector('#lsum .lpct') || {}).textContent });
         });
         requestAnimationFrame(tick);
       })();
@@ -337,6 +370,10 @@ const S = {
       }
       expect(!apart, `row ${id}: the number is where the fish is (${apart} frames apart, up to ${far.toFixed(0)} %)`);
       expect(!head, `row ${id}: the list's header says the same number (${head} frames apart)`);
+      // Orange, not black: the fish is drawn in the accent colour, the line behind it too (a local
+      // variable named like the colour hid it, and the fish came out black on the dark card).
+      const seen = fr.filter(f => f.orange !== null && f.mode === 'move' && f.status === 'running' && f.s > 10 && !f.c);
+      expect(!seen.length || seen.every(f => f.orange > 30), `row ${id}: the fish and its line are orange (${seen.filter(f => f.orange <= 30).length} of ${seen.length} looks without)`);
       let back = 0, lurch = 0, worst = 0;
       for (let i = 2; i < fr.length; i++) {
         const a = fr[i - 2], b = fr[i - 1], c = fr[i];

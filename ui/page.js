@@ -1922,9 +1922,9 @@ var waveTarget = {}, waveState = {};
   colours();
   themeHooks.push(function () { colours(); anim.kick(); });
   var TRACK = 'rgba(127,127,127,.32)', EYE = '#161616', GLINT = 'rgba(255,255,255,.6)';
-  // A long low swell the fish glides over (3 px high every 30 px, it hopped from bump to bump,
-  // tilting up to 19°: the owner).
-  var AMP = 2, LEN = 60, S = 7, MID = 26; /* (26: the leap, the '?', the splashes fit in the canvas over the line and stay clear of the row above: the owner) */ // px: wave height (half), wavelength, fish size, the line in the canvas
+  // A swell the fish glides over, tilting up to about 10°: 3 px every 30 px, it hopped from bump
+  // to bump (19°); 2 px every 60 px read as almost flat (the owner).
+  var AMP = 2.5, LEN = 50, S = 7, MID = 26; /* (26: the leap, the '?', the splashes fit in the canvas over the line and stay clear of the row above: the owner) */ // px: wave height (half), wavelength, fish size, the line in the canvas
   // Colours mixed by a number (0 = orange, 1 = grey), so a change of colour can fade.
   function rgb(c) {
     var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c);
@@ -2047,13 +2047,13 @@ var waveTarget = {}, waveState = {};
       st.vel = dt > 0 ? (st.shown - was) / dt : 0;
     } else for (var left = dt; left > 1e-4; left -= 1 / 60) {
       var d = Math.min(1 / 60, left), sp = spring(target - st.shown);
-      var acc = sp[0] * (target - st.shown) - sp[1] * st.vel;
+      var push = sp[0] * (target - st.shown) - sp[1] * st.vel; // (not "acc": that's the accent colour)
       // Speeding up, no harder than ACCEL: a track that came in one step after YouTube's wait
       // (0 → 98 %) set off the stiffest spring, and the fish went from still to 10 px a frame in
       // one frame (the stand's line scenario). Braking stays free: held back, it would overshoot
       // the target, and the fish never goes back.
-      if (acc > 0 && st.vel >= 0) acc = Math.min(acc, ACCEL);
-      st.vel += acc * d;
+      if (push > 0 && st.vel >= 0) push = Math.min(push, ACCEL);
+      st.vel += push * d;
       st.shown = Math.max(st.shown, Math.min(100, st.shown + st.vel * d)); // never back
     }
     if (!finishing) st.finAt = null;
