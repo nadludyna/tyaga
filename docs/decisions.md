@@ -103,6 +103,11 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   album where the song first appeared. Rejected: the first catalogue match (often a
   compilation's cover), searching YouTube Music for every video (no public API, slow, can match
   a cover version).
+- **No "X - X" names.** When the artist is only guessed (from the channel or the title) and
+  repeats the song's or the playlist's name ("Echo Point Nova OST" on the channel "Echo Point
+  Nova OST"), it's dropped from the file name and the tags; Telegram showed it twice. A real
+  artist from YouTube Music stays even then ("Black Sabbath" by Black Sabbath, a self-titled
+  album).
 - **The YouTube sign-in is re-read from the user's browser** before every download; ТЯГА's own
   sign-in window only for Chrome and Edge, whose cookies Windows locks; a manual
   `youtube-cookies.txt` works too. Rejected: a one-time cookie export (it expires).
