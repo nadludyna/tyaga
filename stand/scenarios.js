@@ -199,6 +199,17 @@ const S = {
     expect(!e.cut, 'the error is shown whole: ' + e.t);
     expect(!!(await pg.$('.job.error .acts .ibtn')), 'Retry is on the row');
   },
+  // A button whose call to ТЯГА fails says so (AGENTS.md: the page shows every failure): it
+  // used to do nothing at all, the download went on as if ✕ hadn't been pressed.
+  apifail: async () => {
+    await paste(L('af', 'LONG')); await go(); await sleep(1500);
+    await pg.route('**/api/cancel', r => r.fulfill({ status: 500, body: 'no' }));
+    await pg.click('.job .x:not(.off)'); await sleep(800);
+    expect(/Не получилось|didn't work/.test(await msg()), 'a failed ✕ is said: ' + await msg());
+    await pg.unroute('**/api/cancel');
+    await pg.click('.job .x:not(.off)'); await sleep(800);
+    expect(await msg() === '' && /cancelled/.test((await rows())[0].cls), 'the next ✕ works and the message goes: ' + (await rows())[0].cls);
+  },
   // The error line under a failed row slides open, and closes again on Retry, so the rows below
   // glide instead of jumping (it used to appear in one frame, 17 px at once). Its height is
   // recorded every frame: a jump is a first changed frame that already has 90 % of the way (any

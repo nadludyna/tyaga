@@ -42,6 +42,7 @@ var RU = {
   'YouTube is limiting requests: try again later.': 'YouTube ограничивает запросы: попробуй позже.',
   'YouTube refused (403): Retry usually helps.': 'YouTube отказал (403): нажми «Повторить».',
   'ТЯГА is not responding. Start the program again.': 'ТЯГА не отвечает. Запусти программу заново.',
+  "That didn't work. Try again.": 'Не получилось. Попробуй ещё раз.',
   'Nothing on the hook yet': 'На крючке пока пусто', 'Add at least one link.': 'Добавь хотя бы одну ссылку.',
   'Light theme': 'Светлая тема', 'Dark theme': 'Тёмная тема', 'Minimize': 'Свернуть',
   "Couldn't copy the file": 'Не удалось скопировать файл',
@@ -129,7 +130,7 @@ try { var t0 = localStorage.getItem('tyaga-theme'); if (t0 === 'light' || t0 ===
 // The page is always ТЯГА's own window (a plain browser tab is no longer a mode of its own):
 // its buttons minimise and close it.
 ['Min', 'Close'].forEach(function (b) {
-  document.getElementById('w' + b).onclick = function () { api('/api/window', { text: b.toLowerCase() }); };
+  document.getElementById('w' + b).onclick = function () { act('/api/window', { text: b.toLowerCase() }); };
 });
 var LABEL = { queued: 'queued', running: 'downloading', done: 'done', error: 'failed', cancelled: 'cancelled' };
 var state = {}, OFFLINE = 'ТЯГА is not responding. Start the program again.';
@@ -152,6 +153,20 @@ function api(path, body) {
   }).then(function (r) {
     if (!r.ok) throw new Error(r.status);
     return r.json();
+  });
+}
+// A button's call to ТЯГА: a failure is said under the links box, never swallowed (AGENTS.md).
+// ТЯГА gone: the "not responding" line; ТЯГА answered with an error: "That didn't work". The
+// caller gets {} then, so a .then() after it still runs (and refreshes the list). The next call
+// that works takes "That didn't work" away: it's no longer true.
+var FAILED = "That didn't work. Try again.";
+function act(path, body) {
+  return api(path, body).then(function (r) {
+    if ($('msg').textContent === T(FAILED)) $('msg').textContent = '';
+    return r;
+  }, function (e) {
+    $('msg').textContent = T(/^\d+$/.test(e && e.message) ? FAILED : OFFLINE);
+    return {};
   });
 }
 
@@ -779,7 +794,7 @@ function options(link) {
 function add() {
   var links = linksIn($('links').value);
   if (!links.length) { // not a link: the server says what's wrong with it
-    if ($('links').value.trim()) api('/api/add', { text: $('links').value.trim() }).then(function (r) { addMsg(T(r.error) || ''); });
+    if ($('links').value.trim()) act('/api/add', { text: $('links').value.trim() }).then(function (r) { addMsg(T(r.error) || ''); });
     return;
   }
   // A link that's already waiting or downloading (in the same mode) isn't added twice: said
@@ -993,24 +1008,24 @@ $('links').addEventListener('paste', function (e) {
 });
 $('links').addEventListener('input', countLinks);
 $('links').onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); askNotify(); add(); } };
-$('open').onclick = function () { closeFly(); api('/api/open', { text: mode(), lang: LANG }); }; // audio: Music, video: Videos (or the picked folder's Аудио / Видео)
+$('open').onclick = function () { closeFly(); act('/api/open', { text: mode(), lang: LANG }); }; // audio: Music, video: Videos (or the picked folder's Аудио / Видео)
 // Back to Windows' own Music and Videos after a folder was picked.
-$('std').onclick = function () { closeFly(); api('/api/std', {}).then(function () { notice(T('Back to Music and Videos.'), null, 'folder'); refresh(); }); };
+$('std').onclick = function () { closeFly(); act('/api/std', {}).then(function () { notice(T('Back to Music and Videos.'), null, 'folder'); refresh(); }); };
 // Another downloads folder: Windows' folder dialog (ТЯГА's window only), remembered.
 $('pick').onclick = function () {
   closeFly();
-  api('/api/folder', {}).then(function (r) { if (r.out) notice(T('Downloads now go to ' + r.out + '.'), null, 'folder'); refresh(); });
+  act('/api/folder', {}).then(function (r) { if (r.out) notice(T('Downloads now go to ' + r.out + '.'), null, 'folder'); refresh(); });
 };
 // Clear finished takes the rows off at once, and says so with an Undo for a few seconds.
 $('clear').onclick = function () {
   // Will the list still be there after? (only if something is still downloading or waiting)
   var stays = (state.jobs || []).some(function (j) { return j.status === 'running' || j.status === 'queued'; });
-  api('/api/clear', {}).then(function (r) {
+  act('/api/clear', {}).then(function (r) {
     refresh();
     // Short: with a download still running it shares the list's header with its buttons, and the
     // longer "Cleared 7 downloads from the list. The files stay." was cut off in a narrow window.
     if (r && r.n) notice(LANG === 'ru' ? 'Убрано: ' + r.n + '. Файлы на месте.' : 'Cleared ' + r.n + '. The files stay.', function () {
-      api('/api/unclear', {}).then(refresh);
+      act('/api/unclear', {}).then(refresh);
     }, 'clear', stays);
   });
 };
@@ -1022,7 +1037,7 @@ function flashCopied(b, ok, okTip, failTip, idleTip) {
 }
 // Every finished file onto the clipboard at once (Ctrl+V in a chat attaches them all).
 $('copyall').onclick = function () {
-  api('/api/copyall', {}).then(function (x) {
+  act('/api/copyall', {}).then(function (x) {
     flashCopied($('copyall'), x.ok, LANG === 'ru' ? 'Скопировано: ' + x.n : 'Copied ' + x.n + ' files', "Couldn't copy", 'Copy all files');
   });
 };
@@ -1166,7 +1181,7 @@ function makeRow(j) {
   r.x.innerHTML = ICON.cancel;
   r.x.dataset.tip = 'Cancel';
   r.x.setAttribute('aria-label', T('Cancel'));
-  r.x.onclick = function () { api('/api/cancel', { id: j.id }).then(refresh); };
+  r.x.onclick = function () { act('/api/cancel', { id: j.id }).then(refresh); };
   r.top.append(r.name, r.x);
   r.kind = el('div', 'kind');                // Pilotredsky · Audio · MP3, or what went wrong
   r.nums = el('span', 'nums');               // while downloading: 3 MB of 5 MB · 1.2 MB/s · 0:02 left
@@ -1187,7 +1202,7 @@ function makeRow(j) {
   r.row.addEventListener('dblclick', function (e) {
     var j = r.j;
     if (!j || j.status !== 'done' || !j.files.length || e.target.closest('button')) return;
-    api('/api/play', { id: j.id, n: j.files.length - 1 });
+    act('/api/play', { id: j.id, n: j.files.length - 1 });
   });
   if (rowWatch) rowWatch.observe(r.row);
   return r;
@@ -1321,7 +1336,7 @@ function updateRow(r, j) {
       // Retry and Copy error are icons (the owner: their words said nothing the icons don't); the
       // words are in their hints. One line with the error, like Show file and its copy icon.
       r.acts.append(ibtn(needIn ? '' : 'acc', ICON.retry, 'Retry',
-        function () { api('/api/retry', { id: j.id }).then(refresh); }));
+        function () { act('/api/retry', { id: j.id }).then(refresh); }));
       // The full technical error, to send to someone (the page shows the plain-words version).
       if (j.status === 'error') {
         var copy = ibtn('', ICON.copy, 'Copy error', function () {
@@ -1336,16 +1351,16 @@ function updateRow(r, j) {
     // A playlist with skipped videos: try just those again.
     if (j.status === 'done' && j.error) {
       r.acts.append(ibtn('', ICON.retry, 'Retry',
-        function () { api('/api/retry', { id: j.id }).then(refresh); }));
+        function () { act('/api/retry', { id: j.id }).then(refresh); }));
     }
     if (j.status === 'done' && j.files.length) {
       // An icon like the row's other actions (a word in a button as wide as its Russian left a
       // hole in English), the folder's own colour, as on the folder button above.
       r.acts.append(ibtn('fold', ICON.folder, 'Show file',
-        function () { api('/api/reveal', { id: j.id, n: j.files.length - 1 }); }));
+        function () { act('/api/reveal', { id: j.id, n: j.files.length - 1 }); }));
       // The file itself onto the clipboard: Ctrl+V in a chat attaches it.
       var cp = ibtn('', ICON.copy, 'Copy file', function () {
-        api('/api/copyfile', { id: j.id, n: j.files.length - 1 }).then(function (x) { flashCopied(cp, x.ok, 'Copied', "Couldn't copy the file", 'Copy file'); });
+        act('/api/copyfile', { id: j.id, n: j.files.length - 1 }).then(function (x) { flashCopied(cp, x.ok, 'Copied', "Couldn't copy the file", 'Copy file'); });
       });
       r.acts.append(cp);
     }
@@ -1418,7 +1433,7 @@ function renderAcct() {
     lastLoginMsg = L.msg;
   }
 }
-function signIn() { api('/api/login', {}).then(refresh); }
+function signIn() { act('/api/login', {}).then(refresh); }
 $('acct').onclick = function () {
   var L = state.login || {};
   if (!L.can) return;
@@ -1426,7 +1441,7 @@ $('acct').onclick = function () {
   // never opens YouTube a second time.
   if (L.open) { signIn(); tipNow($('acct')); return; }
   if (!L.in) { $('msg').textContent = ''; signIn(); return; }
-  if (Date.now() < acctArm) { acctArm = 0; api('/api/logout', {}).then(refresh); return; }
+  if (Date.now() < acctArm) { acctArm = 0; act('/api/logout', {}).then(refresh); return; }
   acctArm = Date.now() + 3000;
   renderAcct();
   tipNow($('acct'));
