@@ -1214,7 +1214,7 @@ function updateRow(r, j) {
     'Already there': 'sDone', Done: 'sDone', Failed: 'sFailed', Cancelled: 'sCancelled', 'Not finished': 'sWaiting' }[key] || 'sQueued';
   var st = j.status + (waiting ? ' waiting' : '');
   if (r.st0 !== st + key) {
-    r.row.className = 'job ' + j.status + (r.row.classList.contains('grow') ? ' grow' : '') + (r.row.classList.contains('lining') ? ' lining' : '');
+    r.row.className = 'job ' + j.status + (r.row.classList.contains('grow') ? ' grow' : '') + (r.row.classList.contains('lining') ? ' lining' : '') + (r.row.classList.contains('notemove') ? ' notemove' : '');
     r.st.className = 'st ' + st + (r.status && r.status !== 'done' && j.status === 'done' ? ' pop' : '');
     r.st.innerHTML = ICON[icon];
     r.st.append(T(key));
@@ -1275,9 +1275,7 @@ function updateRow(r, j) {
 
   // A note: videos of a playlist that were skipped, a Mix that was cut short.
   var msg = j.status === 'done' || j.status === 'error' ? j.error : j.note;
-  setText(r.msg, T(msg) || '');
-  r.msg.className = 'sub' + (j.status === 'error' ? ' err' : '');
-  r.msg.hidden = !msg;
+  noteLine(r, T(msg) || '', j.status === 'error');
 
   // Buttons, at the right of the second line: rebuilt only when the state changes.
   var L = state.login || {}, needIn = j.status === 'error' && L.can && !L.in && /^YouTube asks you to sign in/.test(j.error || '');
@@ -1551,6 +1549,43 @@ function foldSummary(jobs) {
 // Nothing in the list: no list card at all, the window is just the first card. The first link
 // that goes in brings the card in, open; clearing the list takes it away again (not while the
 // ).
+// The line under a row (an error, a note) opens and closes by its own height, so the row and the
+// rows below follow it smoothly: shown in one frame, a failure made everything under it jump
+// 16 px (and Retry jump back). The row's own height stays free, because its fishing line may open
+// or fold at the same moment (Retry). The body's 3 px gap goes with it (a negative margin).
+// While it moves, the row is "notemove": the window may grow ahead but shrinks only after
+// (windowFit), and openHeight counts it at the height it's going to (dataset.h).
+function noteLine(r, text, err) {
+  var m = r.msg, show = !!text, was = m.dataset.to ? m.dataset.to === 'shown' : !m.hidden;
+  if (show) { setText(m, text); m.className = 'sub' + (err ? ' err' : ''); }
+  if (show === was) { if (!r.msgT) m.hidden = !show; return; }
+  m.dataset.to = show ? 'shown' : 'hidden';
+  // The first look at a row, a row being added (it opens as a whole), or "reduce motion": at once.
+  if (still() || !r.j || !r.row.isConnected || r.row.classList.contains('grow')) {
+    clearTimeout(r.msgT); r.msgT = 0;
+    m.hidden = !show; m.style.cssText = '';
+    if (!show) setText(m, '');
+    return;
+  }
+  var h0 = m.hidden ? 0 : m.offsetHeight;
+  m.hidden = false; m.style.cssText = '';
+  var h1 = show ? m.offsetHeight : 0;
+  m.dataset.h = h1;
+  m.style.cssText = 'overflow:hidden;height:' + h0 + 'px;margin-top:' + (h0 ? 0 : -3) + 'px;opacity:' + (h0 ? 1 : 0);
+  void m.offsetHeight;
+  m.style.transition = 'height .3s cubic-bezier(.2,.8,.2,1),margin-top .3s cubic-bezier(.2,.8,.2,1),opacity .2s ease';
+  m.style.height = h1 + 'px'; m.style.marginTop = (h1 ? 0 : -3) + 'px'; m.style.opacity = h1 ? 1 : 0;
+  r.row.classList.add('notemove');
+  fitLater();
+  clearTimeout(r.msgT);
+  r.msgT = setTimeout(function () {
+    r.msgT = 0;
+    r.row.classList.remove('notemove');
+    m.style.cssText = '';
+    if (m.dataset.to === 'hidden') { m.hidden = true; setText(m, ''); }
+    fitLater();
+  }, 320);
+}
 // A row leaves: it folds up and fades, then it's gone. With "reduce motion": at once.
 function bye(row) {
   if (still() || !row.offsetHeight) return row.remove();
@@ -1661,6 +1696,11 @@ function openHeight() { // the open list card's natural height, measured without
     e.style.height = e.style.paddingTop = e.style.paddingBottom = '';
   });
   var n = card.offsetTop + card.offsetHeight - list.clientHeight + list.scrollHeight + mainPad();
+  // A row's note line that's opening or closing: where it's going minus where it is (setting its
+  // height back for a moment, as for the rows above, would stop its transition dead: noteLine).
+  list.querySelectorAll('.job.notemove>.body>.sub').forEach(function (e) {
+    n += (e.dataset.to === 'shown' ? +e.dataset.h : -3) - e.offsetHeight - parseFloat(e.style.marginTop || 0);
+  });
   list.querySelectorAll('.job.lining .lane').forEach(function (l) { n += (l.classList.contains('shut') ? 0 : 46) - l.offsetHeight; });
   moving.forEach(function (m) { m[0].style.height = m[1]; m[0].style.paddingTop = m[2]; m[0].style.paddingBottom = m[3]; m[0].hidden = m[4]; });
   card.hidden = was[0]; card.className = was[1]; card.style.height = was[2];
@@ -1685,7 +1725,7 @@ function windowFit() {
   // below the cards, so that's invisible) but shrinks only once it's all settled (each part
   // fits it again at its end): resizing the window every frame is what made it stutter.
   // (Also not while the list card is coming in: the room made ahead is given back after.)
-  if (n < innerHeight - 1 && ($('list').querySelector('.job.grow,.job.bye,.job.lining') || Date.now() - comeAt < 600)) {
+  if (n < innerHeight - 1 && ($('list').querySelector('.job.grow,.job.bye,.job.lining,.job.notemove') || Date.now() - comeAt < 600)) {
     if (Date.now() - comeAt < 600) setTimeout(fitLater, 650);
     return;
   }

@@ -179,6 +179,26 @@ const S = {
     expect(!e.cut, 'the error is shown whole: ' + e.t);
     expect(!!(await pg.$('.job.error .acts .ibtn')), 'Retry is on the row');
   },
+  // The error line under a failed row slides open, and closes again on Retry, so the rows below
+  // glide instead of jumping (it used to appear in one frame, 17 px at once). Its height is
+  // recorded every frame: a jump is a first changed frame that already has 90 % of the way (any
+  // transition, even at a low frame rate, starts with a smaller step).
+  failslide: async () => {
+    const rec = () => pg.evaluate(() => { window.__h = []; cancelAnimationFrame(window.__hr);
+      (function f() { const js = document.querySelectorAll('.job .body>.sub'), m = js[js.length - 1]; if (m) window.__h.push(m.hidden ? 0 : m.offsetHeight); window.__hr = requestAnimationFrame(f); })(); });
+    const step = () => pg.evaluate(() => {
+      // (to the farthest point: a FAIL link fails again a second after Retry, and its line comes back)
+      cancelAnimationFrame(window.__hr); const h = window.__h, a = h[0], z = h.reduce((x, v) => Math.abs(v - a) > Math.abs(x - a) ? v : x, a), i = h.findIndex(v => v !== a);
+      return { total: z - a, first: i < 0 ? 0 : h[i] - a, frames: h.length };
+    });
+    await paste(`https://youtu.be/FAIL${R}slide`); await rec(); await go(); await idle();
+    let s = await step();
+    expect(s.total > 10 && Math.abs(s.first) < 0.9 * Math.abs(s.total), `the error line opens gradually when it fails (first frame ${s.first} of ${s.total} px)`);
+    await rec(); await pg.click('.job.error .acts .ibtn'); await sleep(1500);
+    s = await step();
+    expect(s.total < -10 && Math.abs(s.first) < 0.9 * Math.abs(s.total), `and closes gradually on Retry (first frame ${s.first} of ${s.total} px)`);
+    await idle();
+  },
   // A playlist with a private video: the rest downloads, the skip is said.
   skip: async () => {
     await paste('https://www.youtube.com/playlist?list=PLSKIPtest', 4000); await go(); await idle(200000);
