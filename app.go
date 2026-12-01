@@ -142,8 +142,8 @@ func quit() {
 			j.Status = "cancelled"
 		}
 	}
-	if running != nil {
-		killTree(running)
+	for _, cmd := range procs {
+		killTree(cmd)
 	}
 	mu.Unlock()
 	last := ""
@@ -207,6 +207,9 @@ func trayStatus() trayInfo {
 		switch j.Status {
 		case "running":
 			t.Busy++
+			if t.Title != "" {
+				break // two at once: the menu's line is the first of them, as in the window's list
+			}
 			t.Title, t.Progress, t.Item = j.Title, j.Progress, j.Progress
 			if t.Title == "" {
 				t.Title = j.URL
@@ -228,7 +231,9 @@ func trayStatus() trayInfo {
 		t.Of++
 		switch j.Status {
 		case "running":
-			t.N = t.Of
+			if t.N == 0 {
+				t.N = t.Of // the first one running, the one the menu shows
+			}
 			sum += j.Progress
 		case "queued":
 		default: // over: done, failed or cancelled, nothing more to wait for
@@ -248,8 +253,15 @@ func trayCommon(what string) (any, bool) {
 	case "busy":
 		return trayStatus(), true
 	case "cancel":
+		// The one the menu shows (trayStatus: the first running).
 		mu.Lock()
-		j := current
+		var j *Job
+		for _, x := range jobs {
+			if x.Status == "running" {
+				j = x
+				break
+			}
+		}
 		mu.Unlock()
 		if j != nil {
 			cancelJob(j.ID)

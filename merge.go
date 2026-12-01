@@ -331,7 +331,7 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 			mu.Unlock()
 			return err
 		}
-		running = cmd // so the × button can stop the gluing too
+		procs[j] = cmd // so the × button can stop the gluing too
 		j.Title, j.Speed, j.ETA = label, "", ""
 		j.Progress = math.Min(99.9, done/total*100)
 		mu.Unlock()

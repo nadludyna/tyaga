@@ -18,11 +18,13 @@ package main
 // A youtube-cookies.txt put next to the program by hand works too, as before.
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -201,6 +203,7 @@ func takeCookies() string {
 		logf("Sign-in: %v", err)
 		return "Couldn't save the sign-in next to the program."
 	}
+	cookieGen.Add(1)
 	logf("Signed in to YouTube.")
 	return ""
 }
@@ -252,6 +255,7 @@ func logout() {
 	login.Unlock()
 	os.Remove(signinFile())
 	os.Remove(cookiesFile)
+	cookieGen.Add(1)
 	if canLogin && !open {
 		os.RemoveAll(loginDir())
 	}
@@ -270,4 +274,41 @@ func loginState() map[string]any {
 		via = browserName(b)
 	}
 	return map[string]any{"can": canLogin, "open": login.open, "step": login.step, "in": signedIn(), "via": via, "msg": login.msg}
+}
+
+// Each yt-dlp run gets its own copy of the cookies file. yt-dlp writes the cookies back when it
+// ends (YouTube renews some of them), straight into the file: another yt-dlp starting at that
+// moment (a second download, a link's preview) read it half-written and went without the
+// sign-in. What a run wrote back then replaces the file in one step (a rename), unless the
+// person signed in or out meanwhile (cookieGen): YouTube's renewed cookies keep the sign-in alive.
+var (
+	cookieGen  atomic.Int64 // signed in or out: a run's old copy must not come back over it
+	cookieRuns atomic.Int64
+	cookieMu   sync.Mutex
+	cookieDir  sync.Once
+)
+
+// cookieRun: the copy of the cookies file for one yt-dlp run, and what to call when it has
+// ended. "" when there's no cookies file.
+func cookieRun() (string, func()) {
+	data, err := os.ReadFile(cookiesFile)
+	if err != nil || !hasSignIn(data) {
+		return "", func() {}
+	}
+	dir := filepath.Join(dataDir, "cookies-runs")
+	cookieDir.Do(func() { os.RemoveAll(dir) }) // copies left by a run that was killed with ТЯГА
+	os.MkdirAll(dir, 0o700)
+	p := filepath.Join(dir, fmt.Sprintf("%d.txt", cookieRuns.Add(1)))
+	if os.WriteFile(p, data, 0o600) != nil {
+		return "", func() {}
+	}
+	gen := cookieGen.Load()
+	return p, func() {
+		cookieMu.Lock()
+		defer cookieMu.Unlock()
+		if b, _ := os.ReadFile(p); hasSignIn(b) && cookieGen.Load() == gen && fileExists(cookiesFile) && os.Rename(p, cookiesFile) == nil {
+			return
+		}
+		os.Remove(p)
+	}
 }

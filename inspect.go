@@ -174,8 +174,9 @@ func lookup(link string, flat bool) Facts {
 	}
 	if b := browserSource(); b != "" {
 		args = append(args, "--cookies-from-browser", b)
-	} else if fileExists(cookiesFile) {
-		args = append(args, "--cookies", cookiesFile)
+	} else if c, done := cookieRun(); c != "" {
+		args = append(args, "--cookies", c)
+		defer done()
 	}
 	cmd := exec.CommandContext(ctx, tools.ytdlp, append(append(cacheArgs(), args...), "--", link)...)
 	cmd.Env = toolEnv()
