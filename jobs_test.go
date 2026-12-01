@@ -269,6 +269,18 @@ func TestLog(t *testing.T) {
 		logLine(`[Merger] Merging formats into "/x/Video.mp4"`) != "Joining the picture and the sound" {
 		t.Error("friendly lines changed")
 	}
+	// Real yt-dlp lines that used to reach the row as raw English: the step under a title is only
+	// ever one of ТЯГА's plain phrases (translated on the page), or nothing.
+	for line, want := range map[string]string{
+		"[youtube] dQw4w9WgXcQ: Downloading MPD manifest":                                             "Asking YouTube for the formats",
+		`[ExtractAudio] Not converting audio /home/me/Song.m4a; file is already in target format m4a`: "",
+		"[download] Got error: HTTP Error 403: Forbidden. Retrying fragment 12 (1/10)...":             "",
+		"[youtube] dQw4w9WgXcQ: Some line yt-dlp adds next year":                                      "",
+	} {
+		if got := logLine(line); got != want {
+			t.Errorf("logLine(%q) = %q, want %q", line, got, want)
+		}
+	}
 }
 
 func TestWaiting(t *testing.T) {
