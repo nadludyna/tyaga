@@ -138,6 +138,11 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   is only its uploader, gets the soundtrack's name as the artist (the owner chose that over
   the uploader or nobody). "Track N -" and "NN." at the start of a title are dropped. Rejected:
   judging covers or names with a neural network, trusting the uploader as the artist.
+- **Fragments come 4 at a time** (`--concurrent-fragments 4`): a long video YouTube serves in
+  fragments (HLS/DASH) downloads several times faster. The progress is unaffected: yt-dlp counts
+  finished fragments in one shared counter, so it only grows. Plain one-file formats (most
+  videos) are unaffected. Rejected: aria2c (another tool to download and update; YTDLnis
+  bundles it), more than 4 (YouTube's limits). Taken from YTDLnis.
 - **Lyrics from LRCLIB** (`lyrics.go`, free, no key): the plain ones in the song's tags (in an
   MP3 a real lyrics frame, USLT, written by ТЯГА: ffmpeg's "lyrics" is a user-defined field no
   player shows), the timed ones in a `.lrc` next to it. Only for the same artist and title
