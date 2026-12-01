@@ -225,3 +225,68 @@ func TestLiveAlbum(t *testing.T) {
 		t.Errorf("no way to its cover")
 	}
 }
+
+// TestSongArtist: a song uploaded by someone's channel, known by its name and length. The
+// catalogue has the original by The Weeknd on three releases and two covers close in length.
+func TestSongArtist(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("term") {
+		case "Blinding Lights":
+			fmt.Fprint(w, `{"results":[
+				{"artistName":"The Weeknd","trackName":"Blinding Lights","trackTimeMillis":200046},
+				{"artistName":"Lullapop","trackName":"Blinding Lights","trackTimeMillis":198944},
+				{"artistName":"The Weeknd","trackName":"Blinding Lights","trackTimeMillis":200046},
+				{"artistName":"Vitamin String Quartet","trackName":"Blinding Lights","trackTimeMillis":201787},
+				{"artistName":"The Weeknd","trackName":"Blinding Lights (Remix)","trackTimeMillis":200000},
+				{"artistName":"The Weeknd","trackName":"Blinding Lights","trackTimeMillis":200046}]}`)
+		case "Same Name":
+			fmt.Fprint(w, `{"results":[{"artistName":"One","trackName":"Same Name","trackTimeMillis":180000},{"artistName":"Two","trackName":"Same Name","trackTimeMillis":180500}]}`)
+		default:
+			fmt.Fprint(w, `{"results":[]}`)
+		}
+	}))
+	defer srv.Close()
+	saved := itunesURL
+	itunesURL = srv.URL + "/search"
+	songArtistCache = sync.Map{}
+	defer func() { itunesURL = saved; songArtistCache = sync.Map{} }()
+	cases := []struct {
+		title, guess string
+		sec          float64
+		want         string
+	}{
+		{"Blinding Lights", "MusicFan", 200, "The Weeknd"},
+		{"Blinding Lights", "", 201, "The Weeknd"},
+		{"Blinding Lights", "MusicFan", 262, ""},   // the music video, with its intro: another length
+		{"Blinding Lights", "the weeknd", 200, ""}, // the channel is the artist
+		{"Same Name", "MusicFan", 180, ""},         // two artists, one release each: unclear
+		{"Nothing Like It", "MusicFan", 180, ""},
+	}
+	for _, c := range cases {
+		if got := songArtist(c.title, c.sec, c.guess); got != c.want {
+			t.Errorf("songArtist(%q, %v, %q) = %q, want %q", c.title, c.sec, c.guess, got, c.want)
+		}
+	}
+	if !byChannel(song{Artist: "MusicFan", Uploader: "MusicFan - Topic"}) || byChannel(song{Artist: "Adele", Uploader: "MusicFan"}) {
+		t.Errorf("byChannel: the channel's name is a guess, a name from the title is not")
+	}
+}
+
+// TestLiveSongArtist asks Apple's real catalogue who sings songs uploaded by someone else.
+// Off by default (needs the internet): TYAGA_LIVE=1 go test -run Live -v
+func TestLiveSongArtist(t *testing.T) {
+	if os.Getenv("TYAGA_LIVE") == "" {
+		t.Skip("set TYAGA_LIVE=1 to ask the real catalogue")
+	}
+	for _, c := range []struct {
+		title string
+		sec   float64
+		want  string
+	}{{"Blinding Lights", 200, "The Weeknd"}, {"Hallelujah", 414, "Jeff Buckley"}, {"Digital Love", 301, "Daft Punk"}} {
+		got := songArtist(c.title, c.sec, "Some Fan Channel")
+		t.Logf("%s (%v s) → %q", c.title, c.sec, got)
+		if got != c.want {
+			t.Errorf("%s: %q, want %q", c.title, got, c.want)
+		}
+	}
+}

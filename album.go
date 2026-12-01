@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"image"
+	"math"
 	"net/url"
 	"os"
 	"os/exec"
@@ -318,6 +319,76 @@ func albumFor(ss []song) *album {
 	return nil
 }
 
+// byChannel: the song's artist is only a guess from the channel that uploaded it (or nobody):
+// not from "Artist - Song" in the title, not from YouTube Music.
+func byChannel(s song) bool {
+	up := strings.TrimSpace(topicRe.ReplaceAllString(s.Uploader, ""))
+	return s.Artist == "" || strings.EqualFold(s.Artist, up)
+}
+
+var songArtistCache sync.Map // title|seconds → artist ("" none)
+
+// songArtist: who a song known only by its name and length is by, when the channel that
+// uploaded it (guess) is just someone's: the artist Apple's catalogue has exactly that song by,
+// within 1.5 s of its length. Covers of a hit come close in length too ("Blinding Lights" by
+// a string quartet, 2 s longer), so the artist with most releases of it wins, at least twice
+// as many as any other (the original is on the album, the deluxe one, the single). "" when
+// unclear, or when the channel itself has the song (it is the artist).
+func songArtist(title string, sec float64, guess string) string {
+	if norm(title) == "" || sec <= 0 {
+		return ""
+	}
+	key := norm(title) + "|" + strconv.Itoa(int(math.Round(sec))) + "|" + norm(guess)
+	if v, ok := songArtistCache.Load(key); ok {
+		return v.(string)
+	}
+	who := ""
+	defer func() { songArtistCache.Store(key, who) }()
+	q := url.Values{"term": {title}, "media": {"music"}, "entity": {"song"}, "limit": {"50"}}
+	var res struct {
+		Results []struct {
+			ArtistName      string  `json:"artistName"`
+			TrackName       string  `json:"trackName"`
+			TrackTimeMillis float64 `json:"trackTimeMillis"`
+		} `json:"results"`
+	}
+	if body := get(itunesURL + "?" + q.Encode()); body == nil || json.Unmarshal(body, &res) != nil {
+		return ""
+	}
+	count := map[string]int{}
+	names := map[string]string{}
+	for _, r := range res.Results {
+		if norm(r.TrackName) != norm(title) {
+			continue
+		}
+		if guess != "" && same(r.ArtistName, guess) {
+			return "" // the channel has it: it's the artist's own
+		}
+		if math.Abs(r.TrackTimeMillis/1000-sec) <= 1.5 {
+			k := norm(r.ArtistName)
+			count[k]++
+			if names[k] == "" {
+				names[k] = r.ArtistName
+			}
+		}
+	}
+	best, second := "", 0
+	for k, n := range count {
+		if best == "" || n > count[best] {
+			if best != "" {
+				second = max(second, count[best])
+			}
+			best = k
+		} else {
+			second = max(second, n)
+		}
+	}
+	if best != "" && count[best] >= 2*second {
+		who = names[best]
+	}
+	return who
+}
+
 // soundtrackArtist: with no album found, who to name as the artist of a song from a playlist
 // named like a soundtrack ("Echo Point Nova OST") when its artist is only the channel that
 // uploaded it, a fan's: the soundtrack (the owner), not the uploader and not nobody.
@@ -325,7 +396,7 @@ func soundtrackArtist(s song) string {
 	if s.List == "" || s.List == "NA" || !soundtrackRe.MatchString(s.List) {
 		return ""
 	}
-	if up := strings.TrimSpace(topicRe.ReplaceAllString(s.Uploader, "")); s.Artist != "" && !strings.EqualFold(s.Artist, up) {
+	if !byChannel(s) {
 		return "" // the artist came from the title, or from YouTube Music: not a guess from the channel
 	}
 	return s.List

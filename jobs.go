@@ -411,7 +411,7 @@ func buildArgs(j *Job) []string {
 		args = append(args, "--embed-thumbnail", "--convert-thumbnails", "jpg")
 		args = append(args, audioTags...)
 		// Artist / song / album after the clean-up: to look up the real album cover (cover.go).
-		args = append(args, "--print", "after_move:SONG|%(.{filepath,artist,title,album,uploader,playlist_title})j")
+		args = append(args, "--print", "after_move:SONG|%(.{filepath,artist,title,album,uploader,playlist_title,duration})j")
 		if isList { // track number = position in the playlist
 			args = append(args, "--parse-metadata", "%(playlist_index)s:%(track_number)s")
 		}
@@ -969,6 +969,8 @@ func pump() {
 				}
 				s = retitle(s, alb.Artist, title, alb.Title, !cut)
 				art = alb.Cover()
+			case byChannel(s) && s.Album == "" && songArtist(s.Title, s.Duration, s.Artist) != "":
+				s = retitle(s, songArtist(s.Title, s.Duration, s.Artist), s.Title, "", !cut)
 			case soundtrackArtist(s) != "":
 				s = retitle(s, soundtrackArtist(s), s.Title, "", false)
 			}

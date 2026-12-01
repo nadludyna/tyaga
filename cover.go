@@ -193,12 +193,13 @@ func putCover(path, pic string) bool {
 
 // song: what yt-dlp knows about a finished audio file (after the tag clean-up).
 type song struct {
-	Filepath string `json:"filepath"`
-	Artist   string `json:"artist"`
-	Title    string `json:"title"`
-	Album    string `json:"album"`
-	Uploader string `json:"uploader"`       // the channel: often not the artist (album.go)
-	List     string `json:"playlist_title"` // the playlist it came in: often the album's name
+	Filepath string  `json:"filepath"`
+	Artist   string  `json:"artist"`
+	Title    string  `json:"title"`
+	Album    string  `json:"album"`
+	Uploader string  `json:"uploader"`       // the channel: often not the artist (album.go)
+	List     string  `json:"playlist_title"` // the playlist it came in: often the album's name
+	Duration float64 `json:"duration"`       // the video's length: finds the song's real artist (songArtist)
 }
 
 var (
