@@ -188,9 +188,11 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 - **Every state change is animated, briefly** (rule 1a in `ui-principles.md`) and checked frame
   by frame on the stand. An element that replaces another in the same frame fades in from one
   third opacity on the decelerating curve (fading from zero caused a blink: an empty card between
-  the previews and the list). Clearing the whole list fades it out in 0.15 s, then the window
-  shrinks once (an instant clear popped; collapsing first made the window shrink and then grow
-  again). A row's note line (an error, skipped videos) opens and closes by its own height
+  the previews and the list). Clearing the whole list fades its header and rows out in 0.15 s
+  while the card and its water stay; the empty state takes over in one frame, its area settles
+  from the list's height to its own, then the window shrinks once (an instant clear popped;
+  collapsing first made the window shrink and then grow again; fading the whole card made the
+  water at the bottom blink out and back). A row's note line (an error, skipped videos) opens and closes by its own height
   (0.3 s), not the row's: the row's fishing line may open at the same moment (Retry), and a fixed
   row height cut it off. Shown in one frame, a failure made the rows below jump 17 px.
 - **No idle animation.** The window is transparent: every moving pixel makes Windows redraw

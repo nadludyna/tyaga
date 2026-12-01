@@ -240,10 +240,49 @@ const S = {
   clear: async () => {
     await paste(L('k1', 'TINY')); await go(); await idle();
     await paste(L('k2', 'LONG')); await go(); await sleep(2500);
+    // The note takes the summary's place in the same frame, so it comes in from a third, not
+    // from nothing (the header was blank for a frame).
+    await pg.evaluate(() => {
+      window.__nt = [];
+      (function tick() { const n = document.querySelector('#lhead .inote'); if (n) window.__nt.push(+getComputedStyle(n).opacity); if (window.__nt.length < 5) requestAnimationFrame(tick); })();
+    });
     await pg.click('#clear'); await sleep(1200);
+    const nt = await pg.evaluate(() => window.__nt);
+    expect(nt.length && nt[0] >= .3, `the note replaces the header's line without a blank frame (first frame at ${nt[0]})`);
     const r = await rows();
     expect(r.length === 1 && /running/.test(r[0].cls), 'the running download stays');
     await pg.$$eval('.job .x:not(.off)', xs => xs.forEach(x => x.click()));
+  },
+  // Clear finished with nothing left: the list's words fade, the water and the reeds at the
+  // bottom stay put while the empty state takes over (the whole card faded out and the empty
+  // state's own water came back a frame later: the owner saw it blink), and the header's buttons
+  // don't vanish ahead of the fade.
+  clearall: async () => {
+    await paste([L('c1', 'TINY'), L('c2', 'TINY'), L('c3', 'TINY')].join('\n')); await go(); await idle();
+    await pg.evaluate(() => {
+      window.__ca = []; const t0 = performance.now();
+      (function tick(now) {
+        const c = document.getElementById('jobsCard'), solo = document.body.classList.contains('solo');
+        const host = solo ? document.querySelector('.card.form') : c;
+        window.__ca.push({ t: now - t0, water: solo || (!c.hidden && +getComputedStyle(c).opacity > .95), bottom: host.getBoundingClientRect().bottom,
+          btn: !document.getElementById('clear').hidden, words: !c.hidden ? +getComputedStyle(document.getElementById('lbar')).opacity : 0 });
+        if (now - t0 < 1200) requestAnimationFrame(tick);
+      })(t0);
+    });
+    await pg.click('#clear'); await sleep(1600);
+    const f = await pg.evaluate(() => window.__ca);
+    expect(f.every(x => x.water), `the water stays on screen (${f.filter(x => !x.water).length} frames without it)`);
+    let jump = 0; for (let i = 1; i < f.length; i++) jump = Math.max(jump, Math.abs(f[i].bottom - f[i - 1].bottom));
+    // It may move (the empty state isn't as tall as the list was), but glides there: one way,
+    // over several frames, never most of the way at once.
+    let total = Math.abs(f[f.length - 1].bottom - f[0].bottom), back = 0;
+    for (let i = 2; i < f.length; i++) if ((f[i].bottom - f[i - 1].bottom) * (f[i - 1].bottom - f[i - 2].bottom) < -0.01) back++;
+    expect(total <= 6 || jump <= total / 3, `the card's bottom glides, no jump (${jump.toFixed(1)} of ${total.toFixed(0)} px in one frame)`);
+    expect(!back, `the card's bottom moves one way (${back} turns)`);
+    const fading = f.filter(x => x.words > .05 && x.words < .95).length;
+    expect(fading >= 3, `the list's words fade out over a few frames (${fading})`);
+    const gone = f.findIndex(x => !x.btn);
+    expect(gone < 0 || f[gone].words < .5, `the header's buttons go with the fade, not before it (words at ${gone < 0 ? '-' : f[gone].words.toFixed(2)})`);
   },
   // The fishing line, frame by frame: a short clip (100 % comes in one step), a normal song and
   // a playlist. It never goes back (but for a new track's cast), never lurches (a step that
