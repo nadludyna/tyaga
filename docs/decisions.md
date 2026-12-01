@@ -173,7 +173,10 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   from the left; overall playlist progress is shown in text. Converting is shown as the fish
   being reeled in, with an occasional tug. The line and the fish fade out together, then the
   lane collapses. The line runs full width under the row. Fish size is `S = 7` (in `ui/page.js`;
-  about 17 px including the tail), reduced from 8.5 at the owner's request. Rejected: one line for
+  about 17 px including the tail), reduced from 8.5 at the owner's request. The wave is a long
+  low swell (`AMP = 2`, `LEN = 60`): the earlier 3 px every 30 px made the fish hop from bump to
+  bump. The percentage beside the line and in the list's header shows where the fish is, not the
+  latest progress value: the number jumped ahead and the fish caught up a second later. Rejected: one line for
   the whole list (one pixel per track), a jump on each new track (it overlapped the row above),
   somersaults while converting (looked like a spinner), a line under the text only (left a gap).
 
