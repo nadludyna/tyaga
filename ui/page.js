@@ -1317,8 +1317,9 @@ function updateRow(r, j) {
   // the second line it lost the part that says what to do).
   setText(r.kind, kindText(j));
   setText(r.nums, running ? numsText(j) : '');
-  setText(r.ovr, !running || ind || (waiting && j.progress <= 0) ? ''
-    : (list ? itemWord(j) + ' ' + j.pos + ' ' + T('of') + ' ' + j.of + ' · ' : '') + Math.floor(j.progress) + '%');
+  t.ovr = !running || ind || (waiting && j.progress <= 0) ? null
+    : list ? itemWord(j) + ' ' + j.pos + ' ' + T('of') + ' ' + j.of + ' · ' : '';
+  setText(r.ovr, ovrText(t, waveState[j.id]));
 
   // A note: videos of a playlist that were skipped, a Mix that was cut short.
   var msg = j.status === 'done' || j.status === 'error' ? j.error : j.note;
@@ -1584,16 +1585,17 @@ function foldSummary(jobs) {
   if (!jobs.length) return $('lsum').innerHTML; // the card is leaving: keep its line
   var n = { running: 0, queued: 0, done: 0, error: 0, stopped: 0 }, run = null;
   jobs.forEach(function (j) { if (j.stopped) n.stopped++; else if (j.status in n) n[j.status]++; if (j.status === 'running') run = j; });
-  var parts = [];
   var ru = LANG === 'ru';
-  if (run) parts.push(statusText(run) === 'waiting' ? (ru ? 'Ждём YouTube' : 'Waiting for YouTube')
-    : run.of > 1 && run.pos ? (ru ? 'Скачивается ' + itemWord(run) + ' ' + run.pos + ' из ' + run.of + ', всего ' : 'Downloading ' + itemWord(run) + ' ' + run.pos + ' of ' + run.of + ', ') + Math.floor(run.progress) + (ru ? '%' : '% of all')
-    : run.progress >= 100 ? T('Finishing')
-    : T('Downloading') + ' ' + Math.floor(run.progress) + '%');
+  var esc = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+  // The number in a span of its own: the fishing line keeps it where the fish is (fishPct).
+  var pct = run && waveTarget[run.id] ? fishPct(waveTarget[run.id], waveState[run.id]) : run && Math.floor(run.progress);
+  var num = '<span class="lpct">' + pct + '</span>';
+  var html = !run ? [] : [statusText(run) === 'waiting' ? esc(ru ? 'Ждём YouTube' : 'Waiting for YouTube')
+    : run.of > 1 && run.pos ? esc(ru ? 'Скачивается ' + itemWord(run) + ' ' + run.pos + ' из ' + run.of + ', всего ' : 'Downloading ' + itemWord(run) + ' ' + run.pos + ' of ' + run.of + ', ') + num + (ru ? '%' : '% of all')
+    : run.progress >= 100 ? esc(T('Finishing'))
+    : esc(T('Downloading') + ' ') + num + '%'];
   // Failures right after what's going on now: in a narrow window the end of the line is cut off,
   // and "1 failed" is what the line is for, more than "3 done".
-  var esc = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
-  var html = parts.map(esc);
   if (n.error) html.push('<span class="bad">' + (ru ? 'с ошибкой: ' + n.error : n.error + ' failed') + '</span>');
   var rest = [];
   if (n.queued) rest.push(ru ? 'в очереди: ' + n.queued : n.queued + ' queued');
@@ -1893,7 +1895,9 @@ var waveTarget = {}, waveState = {};
   colours();
   themeHooks.push(function () { colours(); anim.kick(); });
   var TRACK = 'rgba(127,127,127,.32)', EYE = '#161616', GLINT = 'rgba(255,255,255,.6)';
-  var AMP = 3, LEN = 30, S = 7, MID = 26; /* (26: the leap, the '?', the splashes fit in the canvas over the line and stay clear of the row above: the owner) */ // px: wave height (half), wavelength, fish size, the line in the canvas
+  // A long low swell the fish glides over (3 px high every 30 px, it hopped from bump to bump,
+  // tilting up to 19°: the owner).
+  var AMP = 2, LEN = 60, S = 7, MID = 26; /* (26: the leap, the '?', the splashes fit in the canvas over the line and stay clear of the row above: the owner) */ // px: wave height (half), wavelength, fish size, the line in the canvas
   // Colours mixed by a number (0 = orange, 1 = grey), so a change of colour can fade.
   function rgb(c) {
     var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c);
@@ -1905,6 +1909,7 @@ var waveTarget = {}, waveState = {};
   }
   // The angle nearest to `from` that looks the same as `to` (no extra turn when blending).
   function near(from, to) { return to + Math.round((from - to) / (2 * Math.PI)) * 2 * Math.PI; }
+  var ACCEL = 2400; // %/s²: about 4 px more a frame, at most, in the wide window
   function spring(gap) { var k = 4 + Math.min(60, Math.max(0, gap - 12) * 1.2); return [k, 2 * Math.sqrt(k)]; }
   function ease(k) { k = Math.max(0, Math.min(1, k)); return 1 - Math.pow(1 - k, 3); }
   function easeIO(k) { k = Math.max(0, Math.min(1, k)); return k < .5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k); }
@@ -2015,7 +2020,13 @@ var waveTarget = {}, waveState = {};
       st.vel = dt > 0 ? (st.shown - was) / dt : 0;
     } else for (var left = dt; left > 1e-4; left -= 1 / 60) {
       var d = Math.min(1 / 60, left), sp = spring(target - st.shown);
-      st.vel += (sp[0] * (target - st.shown) - sp[1] * st.vel) * d;
+      var acc = sp[0] * (target - st.shown) - sp[1] * st.vel;
+      // Speeding up, no harder than ACCEL: a track that came in one step after YouTube's wait
+      // (0 → 98 %) set off the stiffest spring, and the fish went from still to 10 px a frame in
+      // one frame (the stand's line scenario). Braking stays free: held back, it would overshoot
+      // the target, and the fish never goes back.
+      if (acc > 0 && st.vel >= 0) acc = Math.min(acc, ACCEL);
+      st.vel += acc * d;
       st.shown = Math.max(st.shown, Math.min(100, st.shown + st.vel * d)); // never back
     }
     if (!finishing) st.finAt = null;
@@ -2188,6 +2199,11 @@ var waveTarget = {}, waveState = {};
     // YouTube's pause: the seconds left, counted here so they tick every second.
     var rowEl = cv.closest('.job');
     if (mode === 'wait' && rowEl) setText(rowEl.querySelector('.nums'), waitText(t));
+    if (t.status === 'running' && rowEl) {
+      setText(rowEl.querySelector('.ovr'), ovrText(t, st));
+      var lp = document.querySelector('#lsum .lpct');
+      if (lp) setText(lp, '' + fishPct(t, st));
+    }
     return moving;
   }
 
@@ -2206,6 +2222,18 @@ var waveTarget = {}, waveState = {};
   }
   anim.loops.push(function () { if (!raf && !state.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } });
 })();
+// How far it is, as a number beside the fishing line: as far as the fish has got, not as far as
+// the last round said. The round's number came at once and the fish swam there a second later
+// (48 % with the fish still at the start). A playlist's number is the whole list's: the tracks
+// before this one, and this one as far as the fish is (while a caught track swims off, none of
+// the new one yet, so the number never goes back when the next cast starts at 0).
+// The list's header says the same number (it said 96 % over a row at 86 %).
+function fishPct(t, st) {
+  var p = st ? st.shown : t.p;
+  if (t.list) p = st ? ((st.trk || t.pos) - 1 + (st.catchAt ? 0 : p / 100)) / t.of * 100 : (t.pos - 1 + p / 100) / t.of * 100;
+  return Math.floor(Math.max(0, Math.min(100, p || 0)));
+}
+function ovrText(t, st) { return t.ovr == null ? '' : t.ovr + fishPct(t, st) + '%'; }
 // "Waiting for YouTube · 4 s": YouTube's pause, counted down from when it began.
 function waitText(t) {
   var left = Math.max(1, Math.ceil(t.wait - (performance.now() - (t.waitAt || performance.now())) / 1000));
