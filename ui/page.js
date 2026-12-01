@@ -547,9 +547,11 @@ var flyOpen = null;
 // going straight to another drop-down (now = true) hides it at once, as menus do.
 function closeFly(now) {
   if (!flyOpen) return;
-  var fly = flyOpen.fly, card = document.querySelector('.card.form');
-  flyOpen.btn.setAttribute('aria-expanded', 'false');
+  var fly = flyOpen.fly, btn = flyOpen.btn, card = document.querySelector('.card.form');
+  btn.setAttribute('aria-expanded', 'false');
   flyOpen = null;
+  // Picked from it by keyboard: the focus goes back to its button, not to nowhere.
+  if (fly.contains(document.activeElement)) btn.focus();
   var done = function () { fly.classList.remove('out'); fly.hidden = true; if (!flyOpen) card.style.clipPath = ''; };
   clearTimeout(fly.closing);
   if (now || still()) return done();
@@ -567,7 +569,9 @@ function clipFor(fly) {
   if (b <= H) return;
   card.style.clipPath = 'polygon(-40px -40px,' + (c.width + 40) + 'px -40px,' + (c.width + 40) + 'px ' + H + 'px,' + r + 'px ' + H + 'px,' + r + 'px ' + b + 'px,' + l + 'px ' + b + 'px,' + l + 'px ' + H + 'px,-40px ' + H + 'px)';
 }
-function openFly(btn, fly) {
+// The items of a list drop-down (quality, format, the folder menu) that can be stepped through.
+function flyItems(fly) { return [].filter.call(fly.querySelectorAll('button'), function (b) { return !b.hidden && !b.disabled && b.offsetParent; }); }
+function openFly(btn, fly, byKey) {
   closeFly(true);
   // One at a time: another one still rolling up goes at once (as going straight to it does).
   document.querySelectorAll('.opts .fly.out').forEach(function (o) { if (o !== fly) { clearTimeout(o.closing); o.classList.remove('out'); o.hidden = true; } });
@@ -598,16 +602,35 @@ function openFly(btn, fly) {
   flyOpen = { btn: btn, fly: fly };
   var first = fly.querySelector('input,button.on,button:not(:disabled)');
   if (first && fly.id === 'cutFly') first.focus();
+  // Opened by keyboard: the focus on what's picked (or the first item), so the arrows work.
+  else if (byKey) { var items = flyItems(fly); (fly.querySelector('button.on:not([hidden])') || items[0] || btn).focus(); }
 }
 [['qualB', 'qualFly'], ['fmtB', 'fmtFly'], ['cutB', 'cutFly'], ['dest', 'destMenu']].forEach(function (p) {
   $(p[0]).onclick = function (e) {
     e.stopPropagation();
     if (this.getAttribute('aria-disabled') === 'true') return;
-    if (flyOpen && flyOpen.btn === $(p[0])) closeFly(); else openFly($(p[0]), $(p[1]));
+    if (flyOpen && flyOpen.btn === $(p[0])) closeFly(); else openFly($(p[0]), $(p[1]), e.detail === 0); // detail 0: Enter or Space
   };
 });
 addEventListener('click', function (e) { if (flyOpen && !flyOpen.fly.contains(e.target)) closeFly(); });
-addEventListener('keydown', function (e) { if (e.key === 'Escape' && flyOpen) { var b = flyOpen.btn; closeFly(); b.focus(); } });
+addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && flyOpen) { var b = flyOpen.btn; closeFly(); b.focus(); return; }
+  // In a list drop-down, as in a Windows menu: the arrows step through it, Home and End jump to
+  // its ends (the fragment's has fields and a slider of its own, the arrows are theirs).
+  if (!flyOpen || flyOpen.fly.id === 'cutFly' || !/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key)) return;
+  var items = flyItems(flyOpen.fly), i = items.indexOf(document.activeElement);
+  if (!items.length) return;
+  e.preventDefault();
+  i = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1
+    : i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+  items[i].focus();
+});
+// The focus leaves an open drop-down by keyboard (Tab past it): it closes, as a click elsewhere
+// does. Only keyboard focus (:focus-visible): a press on another drop-down's button focuses it
+// before its click, and closing here would roll the first one up instead of switching at once.
+addEventListener('focusin', function (e) {
+  if (flyOpen && !flyOpen.fly.contains(e.target) && e.target !== flyOpen.btn && e.target.matches(':focus-visible')) closeFly();
+});
 addEventListener('resize', function () { closeFly(true); optLabels(); });
 $('editB').onclick = function () { if (this.getAttribute('aria-disabled') === 'true') return; $('edit').checked = !$('edit').checked; $('edit').dispatchEvent(new Event('change')); };
 $('cutOff').onclick = function () { TIMES.forEach(function (id) { $(id).value = ''; }); optLabels(); closeFly(); };
