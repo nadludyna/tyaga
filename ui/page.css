@@ -270,7 +270,12 @@ html.app #jobsCard.come{animation:none}
    a frame or three between the previews and the list, between the hook and the previews (either way): a blink. */
 html.app #jobsCard.come>*{animation:comein .25s cubic-bezier(.2,.8,.2,1) both}
 @keyframes comein{from{opacity:.35}to{opacity:1}}
-html.app #jobsCard.going{opacity:0;transition:opacity .15s cubic-bezier(.4,0,1,1)}
+/* An animation, not a transition: the card's coming-in animation, held at its end (.come>*),
+   outranks a plain opacity, and the words stayed at full opacity until they vanished in one frame. */
+html.app #jobsCard.going>*,html.app #jobsCard.going #list{animation:going .15s cubic-bezier(.4,0,1,1) forwards}
+@keyframes going{to{opacity:0}}
+/* The empty area taking over from the cleared list: from the list's height to its own (setGone). */
+.area.settle{transition:min-height .3s cubic-bezier(.3,0,.2,1)}
 /* A row that leaves the list (Clear finished) folds up and fades, the rows below slide up. */
 .job.bye{overflow:hidden;opacity:0;transition:height .26s cubic-bezier(.4,0,.2,1),padding .26s cubic-bezier(.4,0,.2,1),margin .26s cubic-bezier(.4,0,.2,1),opacity .18s ease;height:0!important;padding-top:0!important;padding-bottom:0!important;margin-top:0!important;margin-bottom:0!important;border-width:0!important}
 html.app #list{min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;margin-left:-7px;margin-right:-17px;margin-top:10px}
