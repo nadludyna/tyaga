@@ -193,10 +193,13 @@ func putCover(path, pic string) bool {
 
 // song: what yt-dlp knows about a finished audio file (after the tag clean-up).
 type song struct {
-	Filepath string `json:"filepath"`
-	Artist   string `json:"artist"`
-	Title    string `json:"title"`
-	Album    string `json:"album"`
+	Filepath string  `json:"filepath"`
+	Artist   string  `json:"artist"`
+	Title    string  `json:"title"`
+	Album    string  `json:"album"`
+	Uploader string  `json:"uploader"`       // the channel: often not the artist (album.go)
+	List     string  `json:"playlist_title"` // the playlist it came in: often the album's name
+	Duration float64 `json:"duration"`       // the video's length: finds the song's real artist (songArtist)
 }
 
 var (
@@ -399,24 +402,30 @@ func firstAlbum(rs []release) []release {
 
 // get downloads a small thing from the internet; nil on any problem.
 func get(u string) []byte {
+	b, _ := getCode(u)
+	return b
+}
+
+// getCode is get that also says the HTTP status (0: no answer at all).
+func getCode(u string) ([]byte, int) {
 	req, err := http.NewRequest("GET", u, nil)
 	if err != nil {
-		return nil
+		return nil, 0
 	}
 	req.Header.Set("User-Agent", "TYAGA (github.com/nadludyna/tyaga)")
 	resp, err := web.Do(req)
 	if err != nil {
-		return nil
+		return nil, 0
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil
+		return nil, resp.StatusCode
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
-		return nil
+		return nil, resp.StatusCode
 	}
-	return b
+	return b, resp.StatusCode
 }
 
 // realCover puts the album's real cover into an audio file. False if there's none.

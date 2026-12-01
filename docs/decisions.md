@@ -124,6 +124,26 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   Nova OST"), it's dropped from the file name and the tags; Telegram showed it twice. A real
   artist from YouTube Music stays even then ("Black Sabbath" by Black Sabbath, a self-titled
   album).
+- **A playlist's real album is looked up by its name** (`album.go`): fans upload soundtracks track
+  by track with the album where the artist goes ("Echo Point Nova OST - Track 1 - Amethyst" by
+  VideoGameGut5), so the artist was the album or the uploader and no cover was found. After the
+  download, the playlist's name (or the album name in front of the titles, when it says OST or
+  soundtrack) is looked up in MusicBrainz, then Apple's catalogue. The album counts only when
+  more than half of the downloaded tracks are on it (at least two; a single track must be): a
+  playlist that only shares an album's name has other songs. Then the artist, the album, the
+  song names as the album spells them and its cover go into the tags and the file names.
+  MusicBrainz because Apple's catalogue lacks most game and independent soundtracks (it has no
+  Echo Point Nova); its covers come from the release group (of that album's two releases only
+  one has a picture). Nothing found: a song of a playlist named like a soundtrack, whose artist
+  is only its uploader, gets the soundtrack's name as the artist (the owner chose that over
+  the uploader or nobody). "Track N -" and "NN." at the start of a title are dropped. Rejected:
+  judging covers or names with a neural network, trusting the uploader as the artist.
+- **A song by someone's channel gets its real artist** (`songArtist` in `album.go`): when the
+  artist is only the uploading channel and no album was found, Apple's catalogue is asked for
+  exactly that title within 1.5 s of the video's length. The artist with most releases of it
+  wins, at least twice as many as any other: covers of a hit come within 2 s too ("Blinding
+  Lights" by a string quartet), the original is on the album, the deluxe and the single. If the
+  channel itself has the song, it stays. The file is renamed "Artist - Song".
 - **The YouTube sign-in is re-read from the user's browser** before every download; ТЯГА's own
   sign-in window only for Chrome and Edge, whose cookies Windows locks; a manual
   `youtube-cookies.txt` works too. Rejected: a one-time cookie export (it expires).
