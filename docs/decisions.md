@@ -86,7 +86,9 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   only for a video inside a playlist, "for editing" not in audio mode, fragment not with several
   links), so nothing shifts.
 - **The quality list shows only heights the video actually has**; with no link or several links,
-  all heights.
+  all heights. A picked quality the video doesn't reach shows as Best (that's what it gets: the
+  best up to the pick) but stays picked and saved for the next video. It used to be reset to Best
+  and saved, so after one 720p video the next one came in 4K.
 - **Fragment selection is a slider plus the chapters**, not typed timestamps; a link's `?t=` sets
   the start, shown as a chip that turns it off. Rejected: frame previews (storyboards), too heavy
   and slow.
@@ -126,7 +128,8 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   Rejected (tried 2026-11-29): deleting finished files too; one misclick on ✕ near the end of a
   long playlist would have thrown everything away.
 - **Unfinished downloads are restored after a restart** (`queue.json`), paused; Retry resumes
-  them. Finished rows are not restored: the list starts empty.
+  them. Finished rows are not restored: the list starts empty. Pasting the same link again (same
+  mode) resumes its "Not finished" row instead of adding a second row for the same video.
 - **ТЯГА uses the unpacked yt-dlp build** in `tyaga-data\bin`, even if another yt-dlp is
   installed: it starts in 0.8 s instead of 2–2.5 s (the single-file exe unpacks itself on every
   run). Updated by checking the release's checksum list (0.17 s; `-U` took 2–3 s).

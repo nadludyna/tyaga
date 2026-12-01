@@ -71,6 +71,30 @@ const S = {
     expect(/Уже в списке|Already in the list/.test(await msg()), '"already in the list" is said: ' + (await msg()));
     await pg.$$eval('.job .x:not(.off)', xs => xs.forEach(x => x.click()));
   },
+  // Download clicked twice fast (a double-click, Enter twice): the second click comes before
+  // the list knows about the first. Still one row (it used to be two or three).
+  double: async () => {
+    await paste(L('dc', 'LONG')); await pg.dblclick('.opts .go'); await sleep(2500);
+    const n = (await rows()).length;
+    expect(n === 1, 'a double-click on Download queues it once (' + n + ')');
+    await pg.$$eval('.job .x:not(.off)', xs => xs.forEach(x => x.click()));
+  },
+  // A quality picked by hand stays picked: a video that doesn't go that high shows Best, and the
+  // next video is back at what was picked (it used to be saved as Best for good).
+  keep: async () => {
+    const pick = async (dd, v) => { await pg.click(dd); await pg.click(`.fly:not([hidden]):not(.out) button[data-v="${v}"]`); await sleep(150); };
+    const empty = async () => { await pg.fill('#links', ''); await pg.dispatchEvent('#links', 'input'); await sleep(300); };
+    const was = await pg.evaluate(() => mode());
+    await pg.click('#mode button[data-v="video"]'); await empty();
+    await pick('#qualB', '1080');
+    await paste(L('kq', 'HD720'));
+    expect(/Лучшее|Best/.test(await pg.$eval('#qualT', e => e.textContent)), 'a 720p video shows Best: ' + await pg.$eval('#qualT', e => e.textContent));
+    await empty(); await paste(L('kr'));
+    const q = await pg.evaluate(() => [quality(), JSON.parse(localStorage.getItem('tyaga')).quality]);
+    expect(q[0] === '1080' && q[1] === '1080', 'the next video is at 1080p again, and so is the saved setting: ' + q.join(', '));
+    await pick('#qualB', '0'); await empty();
+    await pg.click(`#mode button[data-v="${was}"]`);
+  },
   // The preview says how big the file will be, and the number follows the switches: the quality,
   // for editing, audio or video, the format, a fragment. A whole playlist isn't looked at deep
   // enough to know: no number rather than a wrong one.

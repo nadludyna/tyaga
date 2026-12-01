@@ -334,7 +334,7 @@ function pvFacts(f, o) {
 function pvSize(f, o) {
   var s = f.sizes, d = f.duration;
   if (!s || !d || o.whole) return 0;
-  var audio = mode() === 'audio', b = s[audio ? (format() === 'mp3' ? 'mp3' : 'm4a') : ($('edit').checked ? 'e' : 'v') + quality()];
+  var audio = mode() === 'audio', b = s[audio ? (format() === 'mp3' ? 'mp3' : 'm4a') : ($('edit').checked ? 'e' : 'v') + qualityShown()];
   if (!b) return 0;
   if (cutOn() && linksIn($('links').value).length === 1) { var e = trimEnds(d); return b * (e[1] - e[0]) / d; }
   if (o.sponsors) b *= Math.max(0, d - (f.adsSec || 0) - (audio && f.offtopic || 0)) / d;
@@ -492,20 +492,27 @@ function syncBoxes() {
     var ls = linkStart(links[0]);
     if (ls > 0 && !fromLink[links[0]]) { fromLink[links[0]] = true; if (!cutOn()) $('cutFrom').value = clockOf(ls); }
   }
-  var top = topHeight();
+  var top = topHeight(), shown = qualityShown();
   document.querySelectorAll('#quality button').forEach(function (b) {
     var h = +b.dataset.v;
     // Only what this video has (the owner: greyed-out ones were noise); with no link, several or
     // a playlist nothing is known, so all of them.
     b.hidden = !!(top && h && h > top);
-    if (b.hidden && b.classList.contains('on')) quality('0');
+    b.classList.toggle('on', b.dataset.v === shown);
   });
   optLabels();
   renderPv();
 }
+// The quality as this video gets it: one picked higher than the video goes shows as Best (that's
+// what it downloads: the best up to the pick), but stays picked and saved for the next video.
+// Saving Best here lost the pick for good, and the next video came in 4K.
+function qualityShown() {
+  var q = quality(), top = topHeight();
+  return top && +q > top ? '0' : q;
+}
 // What each drop-down shows: what's picked now.
 function optLabels() {
-  var q = quality(), top = topHeight();
+  var q = qualityShown(), top = topHeight();
   setText($('qualT'), q === '0' ? T('Best') : q + 'p'); // narrow: the short word
   setText($('qBest'), T('Best') + (top ? ' (' + top + 'p)' : ''));
   setText($('fmtT'), format() === 'mp3' ? 'MP3' : T('Original'));
@@ -751,19 +758,34 @@ function add() {
   }
   // A link that's already waiting or downloading (in the same mode) isn't added twice: said
   // instead. Downloaded before is fine: maybe in another format (and "Already there" says so).
-  var on = {}, dup = [];
-  (state.jobs || []).forEach(function (j) { if (j.status === 'queued' || j.status === 'running') on[linkKey(j.url, j.list) + '|' + j.mode] = j; });
+  // One left unfinished when ТЯГА closed ("Not finished") is resumed instead of added again.
+  var on = {}, dup = [], resume = [], sent = 0;
+  (state.jobs || []).forEach(function (j) {
+    var k = linkKey(j.url, j.list) + '|' + j.mode;
+    if (j.status === 'queued' || j.status === 'running') on[k] = j;
+    else if (j.status === 'cancelled' && j.stopped && !on[k]) on[k] = { resume: j };
+  });
   links = links.filter(function (l) {
     var k = linkKey(l, plan(l).whole) + '|' + mode();
+    // Still on its way from a click a moment ago (a double-click, Enter twice): the list
+    // doesn't know it yet, and it came in two or three times.
+    if (adding[k]) { sent++; return false; }
+    if (on[k] && on[k].resume) { resume.push(on[k].resume); on[k] = true; return false; }
     if (on[k]) { if (on[k] !== true) dup.push(on[k]); return false; }
     on[k] = true;
     return true;
   });
+  if (sent && !links.length && !resume.length && !dup.length) return; // the click before does it
   var dupText = !dup.length ? '' : dup.length > 1 ? T('Already in the list') + ': ' + dup.length
     : T('Already in the list') + ': ' + ((dup[0].title || knownTitle(dup[0].url) || '').replace(/^\[\d+\/\d+\] /, '') || dup[0].url.replace(/^https?:\/\/(www\.)?/, ''));
-  if (!links.length) { clearForm(); addMsg(dupText); return; }
   var go = Promise.resolve({});
+  resume.forEach(function (j) { go = go.then(function (r) { return r.error ? r : api('/api/retry', { id: j.id }); }); });
+  if (!links.length) { clearForm(); addMsg(dupText); if (resume.length) go.then(refresh, function () { $('msg').textContent = T(OFFLINE); }); return; }
+  var keys = links.map(function (l) { return linkKey(l, plan(l).whole) + '|' + mode(); });
+  keys.forEach(function (k) { adding[k] = true; });
   links.forEach(function (l) { go = go.then(function (r) { return r.error ? r : api('/api/add', options(l)); }); });
+  // Until the list has them: the refresh after adding, or a failure.
+  var done = function () { keys.forEach(function (k) { delete adding[k]; }); };
   go.then(function (r) {
     addMsg(T(r.error) || dupText);
     if (!r.error) { // a fragment is a one-off: the next link is whole again
@@ -772,9 +794,10 @@ function add() {
       if (fold.gone) { handOver = clearForm; setTimeout(function () { if (handOver === clearForm) { handOver = null; clearForm(); } }, 3000); }
       else clearForm();
     }
-    refresh();
-  }, function () { $('msg').textContent = T(OFFLINE); });
+    return refresh();
+  }).then(done, function () { done(); $('msg').textContent = T(OFFLINE); });
 }
+var adding = {}; // links sent to /api/add that the list doesn't have yet (add)
 // What Download said (not a link, already in the list) is about the links that were in the
 // box: it goes as soon as the box changes, so it never stays saying something no longer true.
 var addSaid = false;
