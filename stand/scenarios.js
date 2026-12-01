@@ -240,7 +240,15 @@ const S = {
   clear: async () => {
     await paste(L('k1', 'TINY')); await go(); await idle();
     await paste(L('k2', 'LONG')); await go(); await sleep(2500);
+    // The note takes the summary's place in the same frame, so it comes in from a third, not
+    // from nothing (the header was blank for a frame).
+    await pg.evaluate(() => {
+      window.__nt = [];
+      (function tick() { const n = document.querySelector('#lhead .inote'); if (n) window.__nt.push(+getComputedStyle(n).opacity); if (window.__nt.length < 5) requestAnimationFrame(tick); })();
+    });
     await pg.click('#clear'); await sleep(1200);
+    const nt = await pg.evaluate(() => window.__nt);
+    expect(nt.length && nt[0] >= .3, `the note replaces the header's line without a blank frame (first frame at ${nt[0]})`);
     const r = await rows();
     expect(r.length === 1 && /running/.test(r[0].cls), 'the running download stays');
     await pg.$$eval('.job .x:not(.off)', xs => xs.forEach(x => x.click()));
