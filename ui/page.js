@@ -1895,7 +1895,9 @@ var waveTarget = {}, waveState = {};
   colours();
   themeHooks.push(function () { colours(); anim.kick(); });
   var TRACK = 'rgba(127,127,127,.32)', EYE = '#161616', GLINT = 'rgba(255,255,255,.6)';
-  var AMP = 3, LEN = 30, S = 7, MID = 26; /* (26: the leap, the '?', the splashes fit in the canvas over the line and stay clear of the row above: the owner) */ // px: wave height (half), wavelength, fish size, the line in the canvas
+  // A long low swell the fish glides over (3 px high every 30 px, it hopped from bump to bump,
+  // tilting up to 19°: the owner).
+  var AMP = 2, LEN = 60, S = 7, MID = 26; /* (26: the leap, the '?', the splashes fit in the canvas over the line and stay clear of the row above: the owner) */ // px: wave height (half), wavelength, fish size, the line in the canvas
   // Colours mixed by a number (0 = orange, 1 = grey), so a change of colour can fade.
   function rgb(c) {
     var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c);
