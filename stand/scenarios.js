@@ -257,7 +257,7 @@ const S = {
           const st = waveState[row.dataset.id], t = waveTarget[row.dataset.id], lane = row.querySelector('.lane'), cv = row.querySelector('canvas.wave');
           if (!st || !t || !lane) return;
           const n = /(\d+)%/.exec((row.querySelector('.ovr') || {}).textContent || '');
-          (window.__line[row.dataset.id] = window.__line[row.dataset.id] || []).push({ s: st.shown, pos: t.pos || 0, trk: st.trk || 0, of: t.of || 0, list: !!t.list, c: !!st.catchAt, status: t.status, shut: lane.classList.contains('shut'), gone: !!st.gone, w: cv ? cv.clientWidth : 0, n: n ? +n[1] : null });
+          (window.__line[row.dataset.id] = window.__line[row.dataset.id] || []).push({ s: st.shown, pos: t.pos || 0, trk: st.trk || 0, of: t.of || 0, list: !!t.list, c: !!st.catchAt, status: t.status, shut: lane.classList.contains('shut'), gone: !!st.gone, w: cv ? cv.clientWidth : 0, n: n ? +n[1] : null, h: (document.querySelector('#lsum .lpct') || {}).textContent });
         });
         requestAnimationFrame(tick);
       })();
@@ -268,13 +268,15 @@ const S = {
     for (const [id, fr] of Object.entries(lines)) {
       // The number beside it says where the fish is, not where the next round put it: the number
       // came at once and the fish caught up a second later (48 % with the fish at the start).
-      let apart = 0, far = 0;
+      let apart = 0, far = 0, head = 0;
       for (const f of fr) {
         if (f.n == null || f.c || f.status !== 'running') continue;
+        if (f.h != null && +f.h !== f.n) head++;
         const fish = f.list ? ((f.trk - 1) + f.s / 100) / f.of * 100 : f.s, d = Math.abs(f.n - fish);
         if (d > 1.5) { apart++; far = Math.max(far, d); }
       }
       expect(!apart, `row ${id}: the number is where the fish is (${apart} frames apart, up to ${far.toFixed(0)} %)`);
+      expect(!head, `row ${id}: the list's header says the same number (${head} frames apart)`);
       let back = 0, lurch = 0, worst = 0;
       for (let i = 2; i < fr.length; i++) {
         const a = fr[i - 2], b = fr[i - 1], c = fr[i];
