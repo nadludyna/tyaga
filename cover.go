@@ -199,7 +199,7 @@ type song struct {
 	Album    string  `json:"album"`
 	Uploader string  `json:"uploader"`       // the channel: often not the artist (album.go)
 	List     string  `json:"playlist_title"` // the playlist it came in: often the album's name
-	Duration float64 `json:"duration"`       // the video's length: finds the song's real artist (songArtist)
+	Duration float64 `json:"duration"`       // the video's length: finds the song's real artist (songArtist) and the lyrics of the right recording
 }
 
 var (
