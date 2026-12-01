@@ -331,6 +331,10 @@ html.app .pv{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable
 .pvc .chip:not(.on)::before{opacity:.75;transform:none;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 6.5v11M6.5 12h11' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 6.5v11M6.5 12h11' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
 .chip.on:hover{border-color:transparent;background:color-mix(in srgb,var(--acc) 28%,transparent)}
 .pvseg button{height:28px;padding:0 12px;font-size:12.5px}
+/* A narrow window: "Only this video | Whole playlist · 3" across the whole line, each on one line
+   (side by side they were 4 px too wide, and each wrapped inside its button, the 3 alone below).
+   A downloading or waiting row's state is its icon alone, so the numbers fit (updateRow). */
+@media (max-width:560px){.pvseg{display:flex;flex:1 1 100%}.pvseg button{flex:1 1 0;min-width:0;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st.live .stw{display:none}}
 /* The list's header: what's going on, the actions for the whole list, the fold arrow. */
 .lbar{display:flex;align-items:center;gap:4px;justify-content:flex-end;margin:0 0 4px}
 html.app .lbar{margin:-4px 0 0}
