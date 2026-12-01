@@ -574,10 +574,13 @@ function openFly(btn, fly) {
   var lit = fly.querySelector('.chap.on');
   if (lit) lit.parentNode.scrollTop = lit.offsetTop - lit.parentNode.offsetTop - 6;
   var r = fly.getBoundingClientRect(), b = btn.getBoundingClientRect();
-  if (r.right > innerWidth - 8) {
+  // Its right edge: the card's (the window may be wider than the card, and a drop-down sticking
+  // out of the card's side looked broken in a narrow window).
+  var edge = Math.min(innerWidth, document.querySelector('.card.form').getBoundingClientRect().right) - 8;
+  if (r.right > edge) {
     fly.classList.add('end');
     // A narrow window: neither under its left edge nor its right one fits. Pull it in from the right.
-    if (fly.getBoundingClientRect().left < 8) { fly.classList.remove('end'); fly.style.left = (innerWidth - 8 - r.width - r.left) + 'px'; }
+    if (fly.getBoundingClientRect().left < 8) { fly.classList.remove('end'); fly.style.left = (edge - r.width - r.left) + 'px'; }
   }
   // Where ТЯГА's window really ends: under its last card (a browser's page may go on further).
   var cards = [].filter.call(document.querySelectorAll('main>.card'), function (c) { return !c.hidden && c.offsetParent; });
@@ -958,8 +961,9 @@ $('clear').onclick = function () {
   var stays = (state.jobs || []).some(function (j) { return j.status === 'running' || j.status === 'queued'; });
   api('/api/clear', {}).then(function (r) {
     refresh();
-    if (r && r.n) notice(LANG === 'ru' ? 'Убрано из списка: ' + r.n + '. Файлы на месте.'
-      : 'Cleared ' + r.n + (r.n === 1 ? ' download' : ' downloads') + ' from the list. The files stay.', function () {
+    // Short: with a download still running it shares the list's header with its buttons, and the
+    // longer "Cleared 7 downloads from the list. The files stay." was cut off in a narrow window.
+    if (r && r.n) notice(LANG === 'ru' ? 'Убрано: ' + r.n + '. Файлы на месте.' : 'Cleared ' + r.n + '. The files stay.', function () {
       api('/api/unclear', {}).then(refresh);
     }, 'clear', stays);
   });
@@ -1194,7 +1198,12 @@ function updateRow(r, j) {
     r.row.className = 'job ' + j.status + (r.row.classList.contains('grow') ? ' grow' : '') + (r.row.classList.contains('lining') ? ' lining' : '');
     r.st.className = 'st ' + st + (r.status && r.status !== 'done' && j.status === 'done' ? ' pop' : '');
     r.st.innerHTML = ICON[icon];
-    r.st.append(T(key));
+    // The word in a span of its own: in a narrow window a downloading or waiting row shows only
+    // the icon (the numbers, "YouTube asks to wait · 5 s" and the fishing line say it), so the
+    // time left and the seconds of the pause fit.
+    r.st.append(el('span', 'stw', T(key)));
+    r.st.classList.toggle('live', key === 'Downloading' || key === 'Waiting');
+    r.st.setAttribute('aria-label', T(key));
     r.st0 = st + key;
   }
   // "[2/12] Song" → "Song". No title yet (queued, or it failed before yt-dlp got one): the
@@ -1319,7 +1328,11 @@ function numsText(j) {
   if (j.wait > 0) return waitText(waveTarget[j.id] || { wait: j.wait });
   if (!j.speed && /^(Converting|Joining|Adding the cover|Cutting out)/.test(step)) return T(step);
   if (j.progress >= 100) return ''; // the state says it: Finishing
-  if (j.speed) return Tnums([j.size, j.speed, j.eta && j.eta + ' left'].filter(Boolean).join(' · '));
+  // A narrow window: no speed, and the time left first (cut off at the end, the speed took the
+  // time left with it, and a playlist's "track 2 of 3 · 50 %" still left too little room for it:
+  // the time left is what the row is for, the size can go).
+  var left = j.eta && j.eta + ' left';
+  if (j.speed) return Tnums((innerWidth > 560 ? [j.size, j.speed, left] : [left, j.size]).filter(Boolean).join(' · '));
   if (j.progress > 0) return T(step || 'Downloading'); // between the picture and the sound: which one is next
   // Before the first byte: one calm "Getting ready", not every step yt-dlp takes; only a step
   // that takes a while (YouTube's check can) is named.
@@ -1518,11 +1531,16 @@ function foldSummary(jobs) {
     : run.of > 1 && run.pos ? (ru ? 'Скачивается ' + itemWord(run) + ' ' + run.pos + ' из ' + run.of + ', всего ' : 'Downloading ' + itemWord(run) + ' ' + run.pos + ' of ' + run.of + ', ') + Math.floor(run.progress) + (ru ? '%' : '% of all')
     : run.progress >= 100 ? T('Finishing')
     : T('Downloading') + ' ' + Math.floor(run.progress) + '%');
-  if (n.queued) parts.push(ru ? 'в очереди: ' + n.queued : n.queued + ' queued');
-  if (n.stopped) parts.push(ru ? 'не докачано: ' + n.stopped : n.stopped + ' not finished');
-  if (n.done) parts.push(ru ? 'готово: ' + n.done : n.done + ' done');
-  var html = parts.map(function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }).join(' · ');
-  if (n.error) html += (html ? ' · ' : '') + '<span class="bad">' + (ru ? 'с ошибкой: ' + n.error : n.error + ' failed') + '</span>';
+  // Failures right after what's going on now: in a narrow window the end of the line is cut off,
+  // and "1 failed" is what the line is for, more than "3 done".
+  var esc = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+  var html = parts.map(esc);
+  if (n.error) html.push('<span class="bad">' + (ru ? 'с ошибкой: ' + n.error : n.error + ' failed') + '</span>');
+  var rest = [];
+  if (n.queued) rest.push(ru ? 'в очереди: ' + n.queued : n.queued + ' queued');
+  if (n.stopped) rest.push(ru ? 'не докачано: ' + n.stopped : n.stopped + ' not finished');
+  if (n.done) rest.push(ru ? 'готово: ' + n.done : n.done + ' done');
+  html = html.concat(rest.map(esc)).join(' · ');
   return html || (ru ? 'загрузок: ' + jobs.length : jobs.length + (jobs.length === 1 ? ' download' : ' downloads'));
 }
 // Nothing in the list: no list card at all, the window is just the first card. The first link

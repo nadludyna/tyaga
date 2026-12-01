@@ -131,13 +131,19 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   faded the last row once scrolled to the end, unless JS turned it off there).
 - **Numbers say what they count** ("video 2 of 12", "40 % of all", "3 MB of 4 MB"). Rejected:
   "2 / 3", "63 %".
+- **A narrow window (under 560 px) keeps the time left**: a downloading or waiting row shows its
+  state as the icon alone, the numbers drop the speed and put the time left first ("0:04 left ·
+  3 MB of 6 MB"). Cut off at the end, the time left went first, in Russian always. The list's
+  header line puts failures right after what's going on now, before "queued" and "done", so a
+  cut-off line keeps them.
 - **Row and list actions are 32 px outlined icon buttons**, side by side. Rejected: stacked
   buttons (taller than the row's thumbnail), text labels in them (left a gap in English and cut
   off the summary).
 - **Copy file to clipboard** (CF_HDROP) next to Show file: most files go to Telegram, where
   Ctrl+V attaches them. Rejected: a "Send to Telegram" button.
 - **Clear finished shows its confirmation inside the window**, in the list header (or under the
-  hook when the list is gone), with a tonal Undo. Rejected: an "Undo · 7" countdown line (the
+  hook when the list is gone), with a tonal Undo. Its words are short ("Cleared 3. The files
+  stay."): next to the header's buttons a longer line was cut off in a narrow window. Rejected: an "Undo · 7" countdown line (the
   window grew and shrank around it), a snackbar (too bright in light theme, looked stuck in dark).
 - **The fishing line** follows progress with a soft spring and never moves backwards; when 100 %
   arrives in one step, the fish swims the rest of the way (up to 1.3 s). For a playlist the line
