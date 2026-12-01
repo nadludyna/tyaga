@@ -138,6 +138,12 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   is only its uploader, gets the soundtrack's name as the artist (the owner chose that over
   the uploader or nobody). "Track N -" and "NN." at the start of a title are dropped. Rejected:
   judging covers or names with a neural network, trusting the uploader as the artist.
+- **A song by someone's channel gets its real artist** (`songArtist` in `album.go`): when the
+  artist is only the uploading channel and no album was found, Apple's catalogue is asked for
+  exactly that title within 1.5 s of the video's length. The artist with most releases of it
+  wins, at least twice as many as any other: covers of a hit come within 2 s too ("Blinding
+  Lights" by a string quartet), the original is on the album, the deluxe and the single. If the
+  channel itself has the song, it stays. The file is renamed "Artist - Song".
 - **Fragments come 4 at a time** (`--concurrent-fragments 4`): a long video YouTube serves in
   fragments (HLS/DASH) downloads several times faster. The progress is unaffected: yt-dlp counts
   finished fragments in one shared counter, so it only grows. Plain one-file formats (most

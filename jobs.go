@@ -974,6 +974,8 @@ func pump() {
 				}
 				s = retitle(s, alb.Artist, title, alb.Title, !cut)
 				art = alb.Cover()
+			case byChannel(s) && s.Album == "" && songArtist(s.Title, s.Duration, s.Artist) != "":
+				s = retitle(s, songArtist(s.Title, s.Duration, s.Artist), s.Title, "", !cut)
 			case soundtrackArtist(s) != "":
 				s = retitle(s, soundtrackArtist(s), s.Title, "", false)
 			}
