@@ -167,7 +167,10 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   hook when the list is gone), with a tonal Undo. Its words are short ("Cleared 3. The files
   stay."): next to the header's buttons a longer line was cut off in a narrow window. Rejected: an "Undo · 7" countdown line (the
   window grew and shrank around it), a snackbar (too bright in light theme, looked stuck in dark).
-- **The fishing line** follows progress with a soft spring and never moves backwards; when 100 %
+- **The fishing line** follows progress with a soft spring and never moves backwards; it speeds
+  up no harder than 2400 %/s² (`ACCEL`), so a track that comes in one step after YouTube's wait
+  (0 → 98 %) doesn't jerk the fish from standing still (braking stays free: held back, it would
+  overshoot, and it never goes back); when 100 %
   arrives in one step, the fish swims the rest of the way (up to 1.3 s). For a playlist the line
   shows the current track: on each new track the fish swims off the right edge and comes back
   from the left; overall playlist progress is shown in text. Converting is shown as the fish
