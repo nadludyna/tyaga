@@ -112,7 +112,7 @@ func TestOnLine(t *testing.T) {
 	if j.Title != "[3/12] A | title with bars" {
 		t.Errorf("title: %q", j.Title)
 	}
-	onLine(j, "PROG|512|1024|NA|1048576|65|NA|NA")
+	onLine(j, "PROG|68157440|136314880|NA|1048576|65|NA|NA") // 65 MB of 130 at 1 MB/s
 	if j.Progress != 50 || j.Speed != "1.0 MB/s" || j.ETA != "1:05" {
 		t.Errorf("progress: %v %q %q", j.Progress, j.Speed, j.ETA)
 	}
@@ -493,9 +493,9 @@ func TestFolderName(t *testing.T) {
 
 func TestSmoothSpeed(t *testing.T) {
 	j := &Job{Options: Options{Mode: "audio"}, Status: "running"}
-	onLine(j, "PROG|100|1000|NA|3000000|10|NA|NA")
-	j.avgAt = j.avgAt.Add(-time.Second) // a second later, a dip to 100 KB/s
-	onLine(j, "PROG|200|1000|NA|100000|300|NA|NA")
+	onLine(j, "PROG|1000000|31000000|NA|3000000|10|NA|NA")
+	j.avgAt = j.avgAt.Add(-time.Second) // a second later, a dip to 100 KB/s: 28 MB left
+	onLine(j, "PROG|3000000|31000000|NA|100000|280|NA|NA")
 	if j.avgV < 2000000 {
 		t.Errorf("one slow second pulled the average down to %.0f", j.avgV)
 	}
@@ -617,5 +617,22 @@ func TestAudioNames(t *testing.T) {
 		if len(got) != 2 || got[0] != c.artist || got[1] != c.file {
 			t.Errorf("%v: artist %q, file %q; want %q, %q", c.info, got[0], got[len(got)-1], c.artist, c.file)
 		}
+	}
+}
+
+// TestTimeLeft: yt-dlp's time left is whole seconds, rounded down, at this moment's speed. With
+// 3 MB to go at 2.5 MB/s it says 1 s; scaled to the average speed (3.4 MB/s) that was 0.74 s,
+// and the row said "0:00 left" (seen on the stand). With the exact size known, it's what's left
+// at the average speed, rounded up: never 0:00 while something is left.
+func TestTimeLeft(t *testing.T) {
+	j := &Job{Options: Options{Mode: "audio"}, Status: "running"}
+	onLine(j, "PROG|12000000|19000000|NA|3500000|2|NA|NA")
+	j.avgAt = j.avgAt.Add(-time.Second)
+	onLine(j, "PROG|16000000|19000000|NA|2500000|1|NA|NA")
+	if j.ETA == "0:00" || j.ETA == "" {
+		t.Fatalf("time left %q with 3 MB to go", j.ETA)
+	}
+	if want := clock(math.Ceil(3000000 / j.avgV)); j.ETA != want {
+		t.Errorf("time left %q, want %q (3 MB at the average %.0f B/s)", j.ETA, want, j.avgV)
 	}
 }
