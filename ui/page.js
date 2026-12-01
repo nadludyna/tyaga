@@ -1317,8 +1317,9 @@ function updateRow(r, j) {
   // the second line it lost the part that says what to do).
   setText(r.kind, kindText(j));
   setText(r.nums, running ? numsText(j) : '');
-  setText(r.ovr, !running || ind || (waiting && j.progress <= 0) ? ''
-    : (list ? itemWord(j) + ' ' + j.pos + ' ' + T('of') + ' ' + j.of + ' · ' : '') + Math.floor(j.progress) + '%');
+  t.ovr = !running || ind || (waiting && j.progress <= 0) ? null
+    : list ? itemWord(j) + ' ' + j.pos + ' ' + T('of') + ' ' + j.of + ' · ' : '';
+  setText(r.ovr, ovrText(t, waveState[j.id]));
 
   // A note: videos of a playlist that were skipped, a Mix that was cut short.
   var msg = j.status === 'done' || j.status === 'error' ? j.error : j.note;
@@ -2188,6 +2189,7 @@ var waveTarget = {}, waveState = {};
     // YouTube's pause: the seconds left, counted here so they tick every second.
     var rowEl = cv.closest('.job');
     if (mode === 'wait' && rowEl) setText(rowEl.querySelector('.nums'), waitText(t));
+    if (t.status === 'running' && rowEl) setText(rowEl.querySelector('.ovr'), ovrText(t, st));
     return moving;
   }
 
@@ -2206,6 +2208,17 @@ var waveTarget = {}, waveState = {};
   }
   anim.loops.push(function () { if (!raf && !state.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } });
 })();
+// How far it is, as a number beside the fishing line: as far as the fish has got, not as far as
+// the last round said. The round's number came at once and the fish swam there a second later
+// (48 % with the fish still at the start). A playlist's number is the whole list's: the tracks
+// before this one, and this one as far as the fish is (while a caught track swims off, none of
+// the new one yet, so the number never goes back when the next cast starts at 0).
+function ovrText(t, st) {
+  if (t.ovr == null) return '';
+  var p = st ? st.shown : t.p;
+  if (t.list) p = st ? ((st.trk || t.pos) - 1 + (st.catchAt ? 0 : p / 100)) / t.of * 100 : (t.pos - 1 + p / 100) / t.of * 100;
+  return t.ovr + Math.floor(Math.max(0, Math.min(100, p))) + '%';
+}
 // "Waiting for YouTube · 4 s": YouTube's pause, counted down from when it began.
 function waitText(t) {
   var left = Math.max(1, Math.ceil(t.wait - (performance.now() - (t.waitAt || performance.now())) / 1000));
