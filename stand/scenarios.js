@@ -257,7 +257,7 @@ const S = {
           const st = waveState[row.dataset.id], t = waveTarget[row.dataset.id], lane = row.querySelector('.lane'), cv = row.querySelector('canvas.wave');
           if (!st || !t || !lane) return;
           const n = /(\d+)%/.exec((row.querySelector('.ovr') || {}).textContent || '');
-          (window.__line[row.dataset.id] = window.__line[row.dataset.id] || []).push({ s: st.shown, pos: t.pos || 0, trk: st.trk || 0, of: t.of || 0, list: !!t.list, c: !!st.catchAt, status: t.status, shut: lane.classList.contains('shut'), gone: !!st.gone, w: cv ? cv.clientWidth : 0, n: n ? +n[1] : null, h: (document.querySelector('#lsum .lpct') || {}).textContent });
+          (window.__line[row.dataset.id] = window.__line[row.dataset.id] || []).push({ t: performance.now(), v: st.vel, s: st.shown, pos: t.pos || 0, trk: st.trk || 0, of: t.of || 0, list: !!t.list, c: !!st.catchAt, status: t.status, shut: lane.classList.contains('shut'), gone: !!st.gone, w: cv ? cv.clientWidth : 0, n: n ? +n[1] : null, h: (document.querySelector('#lsum .lpct') || {}).textContent });
         });
         requestAnimationFrame(tick);
       })();
@@ -283,8 +283,13 @@ const S = {
         if (c.pos !== b.pos || b.c || c.c || c.status !== b.status) continue;
         if (c.s < b.s - 0.05) back++;
         if (b.pos !== a.pos || a.c || b.status !== a.status) continue;
-        const d1 = (b.s - a.s) * c.w / 100, d2 = (c.s - b.s) * c.w / 100;
-        if (Math.abs(d2 - d1) > 6) { lurch++; worst = Math.max(worst, Math.abs(d2 - d1)); }
+        // A lurch is the fish's own speed jumping, in px a frame (60 a second), between
+        // regular frames. Measured by its distance a frame instead, the browser's hiccups showed
+        // as lurches: a frame painted 64 ms late, or this sampler running before the fish's
+        // drawing in one frame and after it in the next (one step counted twice, then none).
+        if ([b.t - a.t, c.t - b.t].some(dt => dt < 10 || dt > 25)) continue;
+        const dv = Math.abs(c.v - b.v) / 60 * c.w / 100;
+        if (dv > 6) { lurch++; worst = Math.max(worst, dv); }
       }
       const fold = fr.findIndex((f, i) => i > 0 && f.shut && !fr[i - 1].shut);
       const before = fold > 0 ? fr[fold - 1] : null;
