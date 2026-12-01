@@ -220,6 +220,10 @@ var audioTags = []string{
 	"--parse-metadata", `title:(?P<artist>.+?) [-–—] (?P<title>.+)`,
 	// Channel name tails: "Someone - Topic", "SomeoneVEVO".
 	"--replace-in-metadata", "artist", `(?i)\s*(- topic|vevo)$`, "",
+	// A soundtrack uploaded track by track numbers its tracks in the title ("Echo Point Nova OST
+	// - Track 1 - Amethyst", "Hollow Knight OST - 01. Enter Hallownest"): the number is the
+	// track's place, not its name (the file was "Echo Point Nova OST - Track 1 - Amethyst").
+	"--replace-in-metadata", "title", `(?i)^(?:(?:track|трек)\s*\d{1,3}\s*[-–—.:)]|\d{1,3}\s*[.)]|\d{1,3}\s+[-–—])\s*(?=\S)`, "",
 	// Junk in brackets: (Official Video), [Lyrics], (Official Audio), (HD)…
 	"--replace-in-metadata", "title",
 	`(?i)\s*[(\[][^)\]]*\b(official|lyrics?|audio|video|visuali[sz]er|mv|hd|hq|4k)\b[^)\]]*[)\]]`, "",
