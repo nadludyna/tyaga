@@ -97,7 +97,9 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 
 ## Downloading
 
-- **Audio first**: M4A (the original stream) or MP3.
+- **Audio first**: MP3 or M4A (the original stream). MP3 is the default (the owner, 2026-11-30:
+  it plays anywhere); the original was the default before. A format already picked and saved in
+  the page stays as it is.
 - **"For editing" = H.264 + AAC**, which opens in any editor, up to 1080p (as far as YouTube
   offers H.264). If 1440p or 4K is selected, that quality comes in VP9 (more editors support it
   than AV1), and the hint says so. "Best" stays H.264. Rejected: re-encoding 4K to H.264 (minutes
