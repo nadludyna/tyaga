@@ -240,10 +240,49 @@ const S = {
   clear: async () => {
     await paste(L('k1', 'TINY')); await go(); await idle();
     await paste(L('k2', 'LONG')); await go(); await sleep(2500);
+    // The note takes the summary's place in the same frame, so it comes in from a third, not
+    // from nothing (the header was blank for a frame).
+    await pg.evaluate(() => {
+      window.__nt = [];
+      (function tick() { const n = document.querySelector('#lhead .inote'); if (n) window.__nt.push(+getComputedStyle(n).opacity); if (window.__nt.length < 5) requestAnimationFrame(tick); })();
+    });
     await pg.click('#clear'); await sleep(1200);
+    const nt = await pg.evaluate(() => window.__nt);
+    expect(nt.length && nt[0] >= .3, `the note replaces the header's line without a blank frame (first frame at ${nt[0]})`);
     const r = await rows();
     expect(r.length === 1 && /running/.test(r[0].cls), 'the running download stays');
     await pg.$$eval('.job .x:not(.off)', xs => xs.forEach(x => x.click()));
+  },
+  // Clear finished with nothing left: the list's words fade, the water and the reeds at the
+  // bottom stay put while the empty state takes over (the whole card faded out and the empty
+  // state's own water came back a frame later: the owner saw it blink), and the header's buttons
+  // don't vanish ahead of the fade.
+  clearall: async () => {
+    await paste([L('c1', 'TINY'), L('c2', 'TINY'), L('c3', 'TINY')].join('\n')); await go(); await idle();
+    await pg.evaluate(() => {
+      window.__ca = []; const t0 = performance.now();
+      (function tick(now) {
+        const c = document.getElementById('jobsCard'), solo = document.body.classList.contains('solo');
+        const host = solo ? document.querySelector('.card.form') : c;
+        window.__ca.push({ t: now - t0, water: solo || (!c.hidden && +getComputedStyle(c).opacity > .95), bottom: host.getBoundingClientRect().bottom,
+          btn: !document.getElementById('clear').hidden, words: !c.hidden ? +getComputedStyle(document.getElementById('lbar')).opacity : 0 });
+        if (now - t0 < 1200) requestAnimationFrame(tick);
+      })(t0);
+    });
+    await pg.click('#clear'); await sleep(1600);
+    const f = await pg.evaluate(() => window.__ca);
+    expect(f.every(x => x.water), `the water stays on screen (${f.filter(x => !x.water).length} frames without it)`);
+    let jump = 0; for (let i = 1; i < f.length; i++) jump = Math.max(jump, Math.abs(f[i].bottom - f[i - 1].bottom));
+    // It may move (the empty state isn't as tall as the list was), but glides there: one way,
+    // over several frames, never most of the way at once.
+    let total = Math.abs(f[f.length - 1].bottom - f[0].bottom), back = 0;
+    for (let i = 2; i < f.length; i++) if ((f[i].bottom - f[i - 1].bottom) * (f[i - 1].bottom - f[i - 2].bottom) < -0.01) back++;
+    expect(total <= 6 || jump <= total / 3, `the card's bottom glides, no jump (${jump.toFixed(1)} of ${total.toFixed(0)} px in one frame)`);
+    expect(!back, `the card's bottom moves one way (${back} turns)`);
+    const fading = f.filter(x => x.words > .05 && x.words < .95).length;
+    expect(fading >= 3, `the list's words fade out over a few frames (${fading})`);
+    const gone = f.findIndex(x => !x.btn);
+    expect(gone < 0 || f[gone].words < .5, `the header's buttons go with the fade, not before it (words at ${gone < 0 ? '-' : f[gone].words.toFixed(2)})`);
   },
   // The fishing line, frame by frame: a short clip (100 % comes in one step), a normal song and
   // a playlist. It never goes back (but for a new track's cast), never lurches (a step that
@@ -256,7 +295,8 @@ const S = {
         document.querySelectorAll('.job').forEach(row => {
           const st = waveState[row.dataset.id], t = waveTarget[row.dataset.id], lane = row.querySelector('.lane'), cv = row.querySelector('canvas.wave');
           if (!st || !t || !lane) return;
-          (window.__line[row.dataset.id] = window.__line[row.dataset.id] || []).push({ s: st.shown, pos: t.pos || 0, c: !!st.catchAt, status: t.status, shut: lane.classList.contains('shut'), gone: !!st.gone, w: cv ? cv.clientWidth : 0 });
+          const n = /(\d+)%/.exec((row.querySelector('.ovr') || {}).textContent || '');
+          (window.__line[row.dataset.id] = window.__line[row.dataset.id] || []).push({ t: performance.now(), v: st.vel, s: st.shown, pos: t.pos || 0, trk: st.trk || 0, of: t.of || 0, list: !!t.list, c: !!st.catchAt, status: t.status, shut: lane.classList.contains('shut'), gone: !!st.gone, w: cv ? cv.clientWidth : 0, n: n ? +n[1] : null, h: (document.querySelector('#lsum .lpct') || {}).textContent });
         });
         requestAnimationFrame(tick);
       })();
@@ -265,19 +305,35 @@ const S = {
     await go(); await idle(200000); await sleep(1500);
     const lines = await pg.evaluate(() => window.__line);
     for (const [id, fr] of Object.entries(lines)) {
+      // The number beside it says where the fish is, not where the next round put it: the number
+      // came at once and the fish caught up a second later (48 % with the fish at the start).
+      let apart = 0, far = 0, head = 0;
+      for (const f of fr) {
+        if (f.n == null || f.c || f.status !== 'running') continue;
+        if (f.h != null && +f.h !== f.n) head++;
+        const fish = f.list ? ((f.trk - 1) + f.s / 100) / f.of * 100 : f.s, d = Math.abs(f.n - fish);
+        if (d > 1.5) { apart++; far = Math.max(far, d); }
+      }
+      expect(!apart, `row ${id}: the number is where the fish is (${apart} frames apart, up to ${far.toFixed(0)} %)`);
+      expect(!head, `row ${id}: the list's header says the same number (${head} frames apart)`);
       let back = 0, lurch = 0, worst = 0;
       for (let i = 2; i < fr.length; i++) {
         const a = fr[i - 2], b = fr[i - 1], c = fr[i];
         if (c.pos !== b.pos || b.c || c.c || c.status !== b.status) continue;
         if (c.s < b.s - 0.05) back++;
         if (b.pos !== a.pos || a.c || b.status !== a.status) continue;
-        const d1 = (b.s - a.s) * c.w / 100, d2 = (c.s - b.s) * c.w / 100;
-        if (Math.abs(d2 - d1) > 6) { lurch++; worst = Math.max(worst, Math.abs(d2 - d1)); }
+        // A lurch is the fish's own speed jumping, in px a frame (60 a second), between
+        // regular frames. Measured by its distance a frame instead, the browser's hiccups showed
+        // as lurches: a frame painted 64 ms late, or this sampler running before the fish's
+        // drawing in one frame and after it in the next (one step counted twice, then none).
+        if ([b.t - a.t, c.t - b.t].some(dt => dt < 10 || dt > 25)) continue;
+        const dv = Math.abs(c.v - b.v) / 60 * c.w / 100;
+        if (dv > 6) { lurch++; worst = Math.max(worst, dv); }
       }
       const fold = fr.findIndex((f, i) => i > 0 && f.shut && !fr[i - 1].shut);
       const before = fold > 0 ? fr[fold - 1] : null;
       expect(!back, `row ${id}: the line never goes back (${back})`);
-      expect(lurch <= 2, `row ${id}: no lurches (${lurch}, worst ${worst.toFixed(1)} px a frame)`);
+      expect(!lurch, `row ${id}: no lurches (${lurch}, worst ${worst.toFixed(1)} px a frame)`);
       if (before && before.status === 'done') expect(before.s >= 99.5 && before.gone, `row ${id}: folds once the fish got to the end and swam off (${before.s.toFixed(1)} %, gone ${before.gone})`);
     }
   },
