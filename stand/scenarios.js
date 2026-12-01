@@ -91,6 +91,30 @@ const S = {
     expect(!(await open()), 'Tab out of it closes it');
     await pg.evaluate(w => { mode(w[0]); format(w[1]); }, was);
   },
+  // Download clicked twice fast (a double-click, Enter twice): the second click comes before
+  // the list knows about the first. Still one row (it used to be two or three).
+  double: async () => {
+    await paste(L('dc', 'LONG')); await pg.dblclick('.opts .go'); await sleep(2500);
+    const n = (await rows()).length;
+    expect(n === 1, 'a double-click on Download queues it once (' + n + ')');
+    await pg.$$eval('.job .x:not(.off)', xs => xs.forEach(x => x.click()));
+  },
+  // A quality picked by hand stays picked: a video that doesn't go that high shows Best, and the
+  // next video is back at what was picked (it used to be saved as Best for good).
+  keep: async () => {
+    const pick = async (dd, v) => { await pg.click(dd); await pg.click(`.fly:not([hidden]):not(.out) button[data-v="${v}"]`); await sleep(150); };
+    const empty = async () => { await pg.fill('#links', ''); await pg.dispatchEvent('#links', 'input'); await sleep(300); };
+    const was = await pg.evaluate(() => mode());
+    await pg.click('#mode button[data-v="video"]'); await empty();
+    await pick('#qualB', '1080');
+    await paste(L('kq', 'HD720'));
+    expect(/Лучшее|Best/.test(await pg.$eval('#qualT', e => e.textContent)), 'a 720p video shows Best: ' + await pg.$eval('#qualT', e => e.textContent));
+    await empty(); await paste(L('kr'));
+    const q = await pg.evaluate(() => [quality(), JSON.parse(localStorage.getItem('tyaga')).quality]);
+    expect(q[0] === '1080' && q[1] === '1080', 'the next video is at 1080p again, and so is the saved setting: ' + q.join(', '));
+    await pick('#qualB', '0'); await empty();
+    await pg.click(`#mode button[data-v="${was}"]`);
+  },
   // The preview says how big the file will be, and the number follows the switches: the quality,
   // for editing, audio or video, the format, a fragment. A whole playlist isn't looked at deep
   // enough to know: no number rather than a wrong one.
@@ -108,14 +132,14 @@ const S = {
     expect(await mb() > q720, 'for editing at 4K: still 4K, not H.264 at 1080p (' + await mb() + ')');
     expect(/VP9/.test(await pg.$eval('#editB', b => b.dataset.tip)), 'its hint says it comes in VP9');
     await pg.click('#editB'); await pick('#qualB', '0');
-    await pg.click('#mode button[data-v="audio"]'); await sleep(150);
+    await pg.click('#mode button[data-v="audio"]'); await pick('#fmtB', 'm4a');
     const m4a = await mb();
     await pick('#fmtB', 'mp3'); const mp3 = await mb();
     expect(m4a > 0 && mp3 > m4a, 'audio: MP3 is bigger than the original (' + m4a + ' → ' + mp3 + ')');
     await pg.evaluate(() => { $('cutFrom').value = '1:40'; optLabels(); }); await sleep(150);
     expect(Math.abs(await mb() - mp3 / 2) < 0.15, 'a fragment of half the video is half the size (' + await mb() + ')');
     await pg.evaluate(() => { $('cutFrom').value = ''; optLabels(); });
-    await pick('#fmtB', 'm4a');
+    await pick('#fmtB', 'mp3'); // back to the default
     await pg.fill('#links', ''); await paste('https://www.youtube.com/playlist?list=PLxyz');
     expect(!/≈/.test(await pg.$eval('.pvf', e => e.textContent)), 'a whole playlist: no size');
     await pg.fill('#links', ''); await pg.dispatchEvent('#links', 'input');
@@ -174,6 +198,26 @@ const S = {
     const e = await pg.$eval('.job.error .sub', k => ({ cut: k.scrollHeight > k.clientHeight + 1 || k.scrollWidth > k.clientWidth + 1, t: k.textContent }));
     expect(!e.cut, 'the error is shown whole: ' + e.t);
     expect(!!(await pg.$('.job.error .acts .ibtn')), 'Retry is on the row');
+  },
+  // The error line under a failed row slides open, and closes again on Retry, so the rows below
+  // glide instead of jumping (it used to appear in one frame, 17 px at once). Its height is
+  // recorded every frame: a jump is a first changed frame that already has 90 % of the way (any
+  // transition, even at a low frame rate, starts with a smaller step).
+  failslide: async () => {
+    const rec = () => pg.evaluate(() => { window.__h = []; cancelAnimationFrame(window.__hr);
+      (function f() { const js = document.querySelectorAll('.job .body>.sub'), m = js[js.length - 1]; if (m) window.__h.push(m.hidden ? 0 : m.offsetHeight); window.__hr = requestAnimationFrame(f); })(); });
+    const step = () => pg.evaluate(() => {
+      // (to the farthest point: a FAIL link fails again a second after Retry, and its line comes back)
+      cancelAnimationFrame(window.__hr); const h = window.__h, a = h[0], z = h.reduce((x, v) => Math.abs(v - a) > Math.abs(x - a) ? v : x, a), i = h.findIndex(v => v !== a);
+      return { total: z - a, first: i < 0 ? 0 : h[i] - a, frames: h.length };
+    });
+    await paste(`https://youtu.be/FAIL${R}slide`); await rec(); await go(); await idle();
+    let s = await step();
+    expect(s.total > 10 && Math.abs(s.first) < 0.9 * Math.abs(s.total), `the error line opens gradually when it fails (first frame ${s.first} of ${s.total} px)`);
+    await rec(); await pg.click('.job.error .acts .ibtn'); await sleep(1500);
+    s = await step();
+    expect(s.total < -10 && Math.abs(s.first) < 0.9 * Math.abs(s.total), `and closes gradually on Retry (first frame ${s.first} of ${s.total} px)`);
+    await idle();
   },
   // A playlist with a private video: the rest downloads, the skip is said.
   skip: async () => {

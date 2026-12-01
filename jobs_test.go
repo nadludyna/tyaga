@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -430,6 +432,10 @@ func TestClearAndUndo(t *testing.T) {
 	if n := clearFinished(); n != 2 {
 		t.Errorf("cleared %d, want 2", n)
 	}
+	// A second click on Clear (a double-click) finds nothing new: Undo still brings back the first.
+	if n := clearFinished(); n != 0 {
+		t.Errorf("second clear: %d, want 0", n)
+	}
 	mu.Lock()
 	jobs = append(jobs, &Job{ID: 5, Status: "queued"}) // added in between
 	mu.Unlock()
@@ -545,5 +551,51 @@ func TestTrayStatus(t *testing.T) {
 	mu.Unlock()
 	if s := trayStatus(); s.Item > 3 || s.All < 50 {
 		t.Errorf("next video: this one %.1f, overall %.1f", s.Item, s.All)
+	}
+}
+
+// TestAudioNames runs the real yt-dlp (offline, on a prepared info JSON) with ТЯГА's tag rules
+// and file name for a single song. A channel named like its video used to give
+// "Echo Point Nova OST - Echo Point Nova OST"; a song that really is named after its artist
+// (YouTube Music knows the artist) keeps both. Skipped where yt-dlp isn't installed.
+func TestAudioNames(t *testing.T) {
+	ytdlp, err := exec.LookPath("yt-dlp")
+	if err != nil {
+		t.Skip("yt-dlp is not installed")
+	}
+	j := &Job{URL: "https://youtu.be/abc", Options: Options{Mode: "audio"}}
+	name := strings.TrimSuffix(value(buildArgs(j), "-o"), ".%(ext)s")
+	cases := []struct {
+		info         map[string]any
+		file, artist string
+	}{
+		{map[string]any{"title": "Echo Point Nova OST", "uploader": "Echo Point Nova OST"}, "Echo Point Nova OST", ""},
+		{map[string]any{"title": "Echo Point Nova OST", "uploader": "echo point nova OST - Topic"}, "Echo Point Nova OST", ""},
+		{map[string]any{"title": "Adele - Adele", "uploader": "Someone"}, "Adele", ""},
+		{map[string]any{"title": "Black Sabbath", "track": "Black Sabbath", "artist": "Black Sabbath", "uploader": "Black Sabbath - Topic"},
+			"Black Sabbath - Black Sabbath", "Black Sabbath"},
+		{map[string]any{"title": "Adele - Hello (Official Video)", "uploader": "AdeleVEVO"}, "Adele - Hello", "Adele"},
+		{map[string]any{"title": "Hello", "uploader": "Adele"}, "Adele - Hello", "Adele"},
+		{map[string]any{"title": "Song"}, "Song", ""},
+	}
+	for _, c := range cases {
+		info := map[string]any{"id": "abc123def45", "extractor": "youtube", "extractor_key": "Youtube", "_type": "video",
+			"webpage_url": "https://www.youtube.com/watch?v=abc123def45", "ext": "m4a",
+			"formats": []map[string]any{{"format_id": "140", "url": "https://example.invalid/a.m4a", "ext": "m4a", "acodec": "aac", "vcodec": "none"}}}
+		for k, v := range c.info {
+			info[k] = v
+		}
+		f := filepath.Join(t.TempDir(), "info.json")
+		b, _ := json.Marshal(info)
+		os.WriteFile(f, b, 0o644)
+		args := append([]string{"--ignore-config", "--load-info-json", f, "--skip-download", "--no-warnings"}, audioTags...)
+		out, err := exec.Command(ytdlp, append(args, "--print", "%(artist|)s\n"+name)...).Output()
+		if err != nil {
+			t.Fatalf("%v: %v", c.info, err)
+		}
+		got := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
+		if len(got) != 2 || got[0] != c.artist || got[1] != c.file {
+			t.Errorf("%v: artist %q, file %q; want %q, %q", c.info, got[0], got[len(got)-1], c.artist, c.file)
+		}
 	}
 }

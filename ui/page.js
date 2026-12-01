@@ -334,7 +334,7 @@ function pvFacts(f, o) {
 function pvSize(f, o) {
   var s = f.sizes, d = f.duration;
   if (!s || !d || o.whole) return 0;
-  var audio = mode() === 'audio', b = s[audio ? (format() === 'mp3' ? 'mp3' : 'm4a') : ($('edit').checked ? 'e' : 'v') + quality()];
+  var audio = mode() === 'audio', b = s[audio ? (format() === 'mp3' ? 'mp3' : 'm4a') : ($('edit').checked ? 'e' : 'v') + qualityShown()];
   if (!b) return 0;
   if (cutOn() && linksIn($('links').value).length === 1) { var e = trimEnds(d); return b * (e[1] - e[0]) / d; }
   if (o.sponsors) b *= Math.max(0, d - (f.adsSec || 0) - (audio && f.offtopic || 0)) / d;
@@ -492,20 +492,27 @@ function syncBoxes() {
     var ls = linkStart(links[0]);
     if (ls > 0 && !fromLink[links[0]]) { fromLink[links[0]] = true; if (!cutOn()) $('cutFrom').value = clockOf(ls); }
   }
-  var top = topHeight();
+  var top = topHeight(), shown = qualityShown();
   document.querySelectorAll('#quality button').forEach(function (b) {
     var h = +b.dataset.v;
     // Only what this video has (the owner: greyed-out ones were noise); with no link, several or
     // a playlist nothing is known, so all of them.
     b.hidden = !!(top && h && h > top);
-    if (b.hidden && b.classList.contains('on')) quality('0');
+    b.classList.toggle('on', b.dataset.v === shown);
   });
   optLabels();
   renderPv();
 }
+// The quality as this video gets it: one picked higher than the video goes shows as Best (that's
+// what it downloads: the best up to the pick), but stays picked and saved for the next video.
+// Saving Best here lost the pick for good, and the next video came in 4K.
+function qualityShown() {
+  var q = quality(), top = topHeight();
+  return top && +q > top ? '0' : q;
+}
 // What each drop-down shows: what's picked now.
 function optLabels() {
-  var q = quality(), top = topHeight();
+  var q = qualityShown(), top = topHeight();
   setText($('qualT'), q === '0' ? T('Best') : q + 'p'); // narrow: the short word
   setText($('qBest'), T('Best') + (top ? ' (' + top + 'p)' : ''));
   setText($('fmtT'), format() === 'mp3' ? 'MP3' : T('Original'));
@@ -578,10 +585,13 @@ function openFly(btn, fly, byKey) {
   var lit = fly.querySelector('.chap.on');
   if (lit) lit.parentNode.scrollTop = lit.offsetTop - lit.parentNode.offsetTop - 6;
   var r = fly.getBoundingClientRect(), b = btn.getBoundingClientRect();
-  if (r.right > innerWidth - 8) {
+  // Its right edge: the card's (the window may be wider than the card, and a drop-down sticking
+  // out of the card's side looked broken in a narrow window).
+  var edge = Math.min(innerWidth, document.querySelector('.card.form').getBoundingClientRect().right) - 8;
+  if (r.right > edge) {
     fly.classList.add('end');
     // A narrow window: neither under its left edge nor its right one fits. Pull it in from the right.
-    if (fly.getBoundingClientRect().left < 8) { fly.classList.remove('end'); fly.style.left = (innerWidth - 8 - r.width - r.left) + 'px'; }
+    if (fly.getBoundingClientRect().left < 8) { fly.classList.remove('end'); fly.style.left = (edge - r.width - r.left) + 'px'; }
   }
   // Where ТЯГА's window really ends: under its last card (a browser's page may go on further).
   var cards = [].filter.call(document.querySelectorAll('main>.card'), function (c) { return !c.hidden && c.offsetParent; });
@@ -774,19 +784,34 @@ function add() {
   }
   // A link that's already waiting or downloading (in the same mode) isn't added twice: said
   // instead. Downloaded before is fine: maybe in another format (and "Already there" says so).
-  var on = {}, dup = [];
-  (state.jobs || []).forEach(function (j) { if (j.status === 'queued' || j.status === 'running') on[linkKey(j.url, j.list) + '|' + j.mode] = j; });
+  // One left unfinished when ТЯГА closed ("Not finished") is resumed instead of added again.
+  var on = {}, dup = [], resume = [], sent = 0;
+  (state.jobs || []).forEach(function (j) {
+    var k = linkKey(j.url, j.list) + '|' + j.mode;
+    if (j.status === 'queued' || j.status === 'running') on[k] = j;
+    else if (j.status === 'cancelled' && j.stopped && !on[k]) on[k] = { resume: j };
+  });
   links = links.filter(function (l) {
     var k = linkKey(l, plan(l).whole) + '|' + mode();
+    // Still on its way from a click a moment ago (a double-click, Enter twice): the list
+    // doesn't know it yet, and it came in two or three times.
+    if (adding[k]) { sent++; return false; }
+    if (on[k] && on[k].resume) { resume.push(on[k].resume); on[k] = true; return false; }
     if (on[k]) { if (on[k] !== true) dup.push(on[k]); return false; }
     on[k] = true;
     return true;
   });
+  if (sent && !links.length && !resume.length && !dup.length) return; // the click before does it
   var dupText = !dup.length ? '' : dup.length > 1 ? T('Already in the list') + ': ' + dup.length
     : T('Already in the list') + ': ' + ((dup[0].title || knownTitle(dup[0].url) || '').replace(/^\[\d+\/\d+\] /, '') || dup[0].url.replace(/^https?:\/\/(www\.)?/, ''));
-  if (!links.length) { clearForm(); addMsg(dupText); return; }
   var go = Promise.resolve({});
+  resume.forEach(function (j) { go = go.then(function (r) { return r.error ? r : api('/api/retry', { id: j.id }); }); });
+  if (!links.length) { clearForm(); addMsg(dupText); if (resume.length) go.then(refresh, function () { $('msg').textContent = T(OFFLINE); }); return; }
+  var keys = links.map(function (l) { return linkKey(l, plan(l).whole) + '|' + mode(); });
+  keys.forEach(function (k) { adding[k] = true; });
   links.forEach(function (l) { go = go.then(function (r) { return r.error ? r : api('/api/add', options(l)); }); });
+  // Until the list has them: the refresh after adding, or a failure.
+  var done = function () { keys.forEach(function (k) { delete adding[k]; }); };
   go.then(function (r) {
     addMsg(T(r.error) || dupText);
     if (!r.error) { // a fragment is a one-off: the next link is whole again
@@ -795,9 +820,10 @@ function add() {
       if (fold.gone) { handOver = clearForm; setTimeout(function () { if (handOver === clearForm) { handOver = null; clearForm(); } }, 3000); }
       else clearForm();
     }
-    refresh();
-  }, function () { $('msg').textContent = T(OFFLINE); });
+    return refresh();
+  }).then(done, function () { done(); $('msg').textContent = T(OFFLINE); });
 }
+var adding = {}; // links sent to /api/add that the list doesn't have yet (add)
 // What Download said (not a link, already in the list) is about the links that were in the
 // box: it goes as soon as the box changes, so it never stays saying something no longer true.
 var addSaid = false;
@@ -981,8 +1007,9 @@ $('clear').onclick = function () {
   var stays = (state.jobs || []).some(function (j) { return j.status === 'running' || j.status === 'queued'; });
   api('/api/clear', {}).then(function (r) {
     refresh();
-    if (r && r.n) notice(LANG === 'ru' ? 'Убрано из списка: ' + r.n + '. Файлы на месте.'
-      : 'Cleared ' + r.n + (r.n === 1 ? ' download' : ' downloads') + ' from the list. The files stay.', function () {
+    // Short: with a download still running it shares the list's header with its buttons, and the
+    // longer "Cleared 7 downloads from the list. The files stay." was cut off in a narrow window.
+    if (r && r.n) notice(LANG === 'ru' ? 'Убрано: ' + r.n + '. Файлы на месте.' : 'Cleared ' + r.n + '. The files stay.', function () {
       api('/api/unclear', {}).then(refresh);
     }, 'clear', stays);
   });
@@ -1214,10 +1241,15 @@ function updateRow(r, j) {
     'Already there': 'sDone', Done: 'sDone', Failed: 'sFailed', Cancelled: 'sCancelled', 'Not finished': 'sWaiting' }[key] || 'sQueued';
   var st = j.status + (waiting ? ' waiting' : '');
   if (r.st0 !== st + key) {
-    r.row.className = 'job ' + j.status + (r.row.classList.contains('grow') ? ' grow' : '') + (r.row.classList.contains('lining') ? ' lining' : '');
+    r.row.className = 'job ' + j.status + (r.row.classList.contains('grow') ? ' grow' : '') + (r.row.classList.contains('lining') ? ' lining' : '') + (r.row.classList.contains('notemove') ? ' notemove' : '');
     r.st.className = 'st ' + st + (r.status && r.status !== 'done' && j.status === 'done' ? ' pop' : '');
     r.st.innerHTML = ICON[icon];
-    r.st.append(T(key));
+    // The word in a span of its own: in a narrow window a downloading or waiting row shows only
+    // the icon (the numbers, "YouTube asks to wait · 5 s" and the fishing line say it), so the
+    // time left and the seconds of the pause fit.
+    r.st.append(el('span', 'stw', T(key)));
+    r.st.classList.toggle('live', key === 'Downloading' || key === 'Waiting');
+    r.st.setAttribute('aria-label', T(key));
     r.st0 = st + key;
   }
   // "[2/12] Song" → "Song". No title yet (queued, or it failed before yt-dlp got one): the
@@ -1275,9 +1307,7 @@ function updateRow(r, j) {
 
   // A note: videos of a playlist that were skipped, a Mix that was cut short.
   var msg = j.status === 'done' || j.status === 'error' ? j.error : j.note;
-  setText(r.msg, T(msg) || '');
-  r.msg.className = 'sub' + (j.status === 'error' ? ' err' : '');
-  r.msg.hidden = !msg;
+  noteLine(r, T(msg) || '', j.status === 'error');
 
   // Buttons, at the right of the second line: rebuilt only when the state changes.
   var L = state.login || {}, needIn = j.status === 'error' && L.can && !L.in && /^YouTube asks you to sign in/.test(j.error || '');
@@ -1342,7 +1372,11 @@ function numsText(j) {
   if (j.wait > 0) return waitText(waveTarget[j.id] || { wait: j.wait });
   if (!j.speed && /^(Converting|Joining|Adding the cover|Cutting out)/.test(step)) return T(step);
   if (j.progress >= 100) return ''; // the state says it: Finishing
-  if (j.speed) return Tnums([j.size, j.speed, j.eta && j.eta + ' left'].filter(Boolean).join(' · '));
+  // A narrow window: no speed, and the time left first (cut off at the end, the speed took the
+  // time left with it, and a playlist's "track 2 of 3 · 50 %" still left too little room for it:
+  // the time left is what the row is for, the size can go).
+  var left = j.eta && j.eta + ' left';
+  if (j.speed) return Tnums((innerWidth > 560 ? [j.size, j.speed, left] : [left, j.size]).filter(Boolean).join(' · '));
   if (j.progress > 0) return T(step || 'Downloading'); // between the picture and the sound: which one is next
   // Before the first byte: one calm "Getting ready", not every step yt-dlp takes; only a step
   // that takes a while (YouTube's check can) is named.
@@ -1541,16 +1575,58 @@ function foldSummary(jobs) {
     : run.of > 1 && run.pos ? (ru ? 'Скачивается ' + itemWord(run) + ' ' + run.pos + ' из ' + run.of + ', всего ' : 'Downloading ' + itemWord(run) + ' ' + run.pos + ' of ' + run.of + ', ') + Math.floor(run.progress) + (ru ? '%' : '% of all')
     : run.progress >= 100 ? T('Finishing')
     : T('Downloading') + ' ' + Math.floor(run.progress) + '%');
-  if (n.queued) parts.push(ru ? 'в очереди: ' + n.queued : n.queued + ' queued');
-  if (n.stopped) parts.push(ru ? 'не докачано: ' + n.stopped : n.stopped + ' not finished');
-  if (n.done) parts.push(ru ? 'готово: ' + n.done : n.done + ' done');
-  var html = parts.map(function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }).join(' · ');
-  if (n.error) html += (html ? ' · ' : '') + '<span class="bad">' + (ru ? 'с ошибкой: ' + n.error : n.error + ' failed') + '</span>';
+  // Failures right after what's going on now: in a narrow window the end of the line is cut off,
+  // and "1 failed" is what the line is for, more than "3 done".
+  var esc = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+  var html = parts.map(esc);
+  if (n.error) html.push('<span class="bad">' + (ru ? 'с ошибкой: ' + n.error : n.error + ' failed') + '</span>');
+  var rest = [];
+  if (n.queued) rest.push(ru ? 'в очереди: ' + n.queued : n.queued + ' queued');
+  if (n.stopped) rest.push(ru ? 'не докачано: ' + n.stopped : n.stopped + ' not finished');
+  if (n.done) rest.push(ru ? 'готово: ' + n.done : n.done + ' done');
+  html = html.concat(rest.map(esc)).join(' · ');
   return html || (ru ? 'загрузок: ' + jobs.length : jobs.length + (jobs.length === 1 ? ' download' : ' downloads'));
 }
 // Nothing in the list: no list card at all, the window is just the first card. The first link
 // that goes in brings the card in, open; clearing the list takes it away again (not while the
 // ).
+// The line under a row (an error, a note) opens and closes by its own height, so the row and the
+// rows below follow it smoothly: shown in one frame, a failure made everything under it jump
+// 16 px (and Retry jump back). The row's own height stays free, because its fishing line may open
+// or fold at the same moment (Retry). The body's 3 px gap goes with it (a negative margin).
+// While it moves, the row is "notemove": the window may grow ahead but shrinks only after
+// (windowFit), and openHeight counts it at the height it's going to (dataset.h).
+function noteLine(r, text, err) {
+  var m = r.msg, show = !!text, was = m.dataset.to ? m.dataset.to === 'shown' : !m.hidden;
+  if (show) { setText(m, text); m.className = 'sub' + (err ? ' err' : ''); }
+  if (show === was) { if (!r.msgT) m.hidden = !show; return; }
+  m.dataset.to = show ? 'shown' : 'hidden';
+  // The first look at a row, a row being added (it opens as a whole), or "reduce motion": at once.
+  if (still() || !r.j || !r.row.isConnected || r.row.classList.contains('grow')) {
+    clearTimeout(r.msgT); r.msgT = 0;
+    m.hidden = !show; m.style.cssText = '';
+    if (!show) setText(m, '');
+    return;
+  }
+  var h0 = m.hidden ? 0 : m.offsetHeight;
+  m.hidden = false; m.style.cssText = '';
+  var h1 = show ? m.offsetHeight : 0;
+  m.dataset.h = h1;
+  m.style.cssText = 'overflow:hidden;height:' + h0 + 'px;margin-top:' + (h0 ? 0 : -3) + 'px;opacity:' + (h0 ? 1 : 0);
+  void m.offsetHeight;
+  m.style.transition = 'height .3s cubic-bezier(.2,.8,.2,1),margin-top .3s cubic-bezier(.2,.8,.2,1),opacity .2s ease';
+  m.style.height = h1 + 'px'; m.style.marginTop = (h1 ? 0 : -3) + 'px'; m.style.opacity = h1 ? 1 : 0;
+  r.row.classList.add('notemove');
+  fitLater();
+  clearTimeout(r.msgT);
+  r.msgT = setTimeout(function () {
+    r.msgT = 0;
+    r.row.classList.remove('notemove');
+    m.style.cssText = '';
+    if (m.dataset.to === 'hidden') { m.hidden = true; setText(m, ''); }
+    fitLater();
+  }, 320);
+}
 // A row leaves: it folds up and fades, then it's gone. With "reduce motion": at once.
 function bye(row) {
   if (still() || !row.offsetHeight) return row.remove();
@@ -1661,6 +1737,11 @@ function openHeight() { // the open list card's natural height, measured without
     e.style.height = e.style.paddingTop = e.style.paddingBottom = '';
   });
   var n = card.offsetTop + card.offsetHeight - list.clientHeight + list.scrollHeight + mainPad();
+  // A row's note line that's opening or closing: where it's going minus where it is (setting its
+  // height back for a moment, as for the rows above, would stop its transition dead: noteLine).
+  list.querySelectorAll('.job.notemove>.body>.sub').forEach(function (e) {
+    n += (e.dataset.to === 'shown' ? +e.dataset.h : -3) - e.offsetHeight - parseFloat(e.style.marginTop || 0);
+  });
   list.querySelectorAll('.job.lining .lane').forEach(function (l) { n += (l.classList.contains('shut') ? 0 : 46) - l.offsetHeight; });
   moving.forEach(function (m) { m[0].style.height = m[1]; m[0].style.paddingTop = m[2]; m[0].style.paddingBottom = m[3]; m[0].hidden = m[4]; });
   card.hidden = was[0]; card.className = was[1]; card.style.height = was[2];
@@ -1685,7 +1766,7 @@ function windowFit() {
   // below the cards, so that's invisible) but shrinks only once it's all settled (each part
   // fits it again at its end): resizing the window every frame is what made it stutter.
   // (Also not while the list card is coming in: the room made ahead is given back after.)
-  if (n < innerHeight - 1 && ($('list').querySelector('.job.grow,.job.bye,.job.lining') || Date.now() - comeAt < 600)) {
+  if (n < innerHeight - 1 && ($('list').querySelector('.job.grow,.job.bye,.job.lining,.job.notemove') || Date.now() - comeAt < 600)) {
     if (Date.now() - comeAt < 600) setTimeout(fitLater, 650);
     return;
   }

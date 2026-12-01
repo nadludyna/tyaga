@@ -210,6 +210,9 @@ var (
 var audioTags = []string{
 	// Title: YouTube Music tracks have an exact "track" field, better than the video title.
 	"--parse-metadata", "%(track,title)s:%(title)s",
+	// Whether YouTube knows the real artist (YouTube Music): then a song named after its artist
+	// ("Black Sabbath" by Black Sabbath) is real and keeps both, see tyaga_by below.
+	"--parse-metadata", "%(artist,creator|)s:(?P<tyaga_known>.+)",
 	// Artist: from YouTube Music data, otherwise the channel name.
 	// The trailing "|": if nothing is found, the artist is empty instead of a literal "NA".
 	"--parse-metadata", "%(artist,creator,uploader|)s:%(artist)s",
@@ -220,6 +223,13 @@ var audioTags = []string{
 	// Junk in brackets: (Official Video), [Lyrics], (Official Audio), (HD)…
 	"--replace-in-metadata", "title",
 	`(?i)\s*[(\[][^)\]]*\b(official|lyrics?|audio|video|visuali[sz]er|mv|hd|hq|4k)\b[^)\]]*[)\]]`, "",
+	// The file name's "Artist - " part (tyaga_by, used by buildArgs). An artist guessed from the
+	// channel or the title that only repeats the song's name ("Echo Point Nova OST" on the channel
+	// "Echo Point Nova OST") is dropped, from the name and the tags: Telegram and players showed
+	// "Echo Point Nova OST – Echo Point Nova OST". yt-dlp can't set a field back to nothing, and
+	// an empty artist would still get " - " in the name, hence the separate field.
+	"--parse-metadata", "%(artist&{} - |)s:(?P<tyaga_by>.+)",
+	"--parse-metadata", `%(tyaga_known|)s|%(artist)s|%(title)s:(?i)^\|(?P<tyaga_same>.+)\|(?P=tyaga_same)$(?P<artist>)(?P<tyaga_by>)`,
 	// Year: the release date if YouTube knows it, otherwise the upload year.
 	"--parse-metadata", `%(release_year,upload_date)s:(?P<meta_date>\d{4})`,
 	// Drop the video description and the YouTube link from the tags.
@@ -324,7 +334,7 @@ func buildArgs(j *Job) []string {
 	}
 	single := "%(title)s"
 	if j.Mode == "audio" {
-		single = "%(artist,uploader&{} - |)s%(title)s" // "Artist - Song"; without an artist just "Song"
+		single = "%(tyaga_by|)s%(title)s" // "Artist - Song"; without an artist just "Song" (audioTags)
 	}
 	// Fragment (single videos only): just that piece, cut exactly at the given times.
 	// The times go into the name, so it doesn't clash with the whole video downloaded before.
@@ -1109,7 +1119,10 @@ func clearFinished() int {
 			gone = append(gone, j)
 		}
 	}
-	jobs, cleared = kept, gone
+	jobs = kept
+	if len(gone) > 0 { // a second click with nothing left to clear keeps the first for Undo
+		cleared = gone
+	}
 	return len(gone)
 }
 
