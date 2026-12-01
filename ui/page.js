@@ -1598,7 +1598,12 @@ function foldSummary(jobs) {
   // The number in a span of its own: the fishing line keeps it where the fish is (fishPct).
   var pct = run && waveTarget[run.id] ? fishPct(waveTarget[run.id], waveState[run.id]) : run && Math.floor(run.progress);
   var num = '<span class="lpct">' + pct + '</span>';
-  var html = !run ? [] : [statusText(run) === 'waiting' ? esc(ru ? 'Ждём YouTube' : 'Waiting for YouTube')
+  // Two at once: how many, no number. Each row's number is where its own fish is; one number
+  // over both would match neither.
+  var runs = jobs.filter(function (j) { return j.status === 'running'; });
+  var waits = runs.every(function (j) { return statusText(j) === 'waiting'; });
+  var html = !run ? [] : runs.length > 1 ? [esc(waits ? (ru ? 'Ждём YouTube' : 'Waiting for YouTube') : ru ? 'Скачивается: ' + runs.length : runs.length + ' downloading')]
+    : [statusText(run) === 'waiting' ? esc(ru ? 'Ждём YouTube' : 'Waiting for YouTube')
     : run.of > 1 && run.pos ? esc(ru ? 'Скачивается ' + itemWord(run) + ' ' + run.pos + ' из ' + run.of + ', всего ' : 'Downloading ' + itemWord(run) + ' ' + run.pos + ' of ' + run.of + ', ') + num + (ru ? '%' : '% of all')
     : run.progress >= 100 ? esc(T('Finishing'))
     : esc(T('Downloading') + ' ') + num + '%'];

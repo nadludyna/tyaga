@@ -145,26 +145,31 @@ const S = {
     await pg.fill('#links', ''); await pg.dispatchEvent('#links', 'input');
     await pg.click(`#mode button[data-v="${was}"]`);
   },
-  // The tray icon's menu (its own little page): live while it's open, the download now with its
-  // numbers, how far all of it is ("1 из 2"), a line that never goes back, and ✕ cancelling the
-  // download now and going on to the next.
+  // The tray icon's menu (its own little page): live while it's open, the download it shows
+  // (the first of the two running) with its numbers, how far all of it is ("1 из 3"), a line
+  // that never goes back, and ✕ cancelling that one: the other goes on, the third starts.
   tray: async () => {
-    await paste(`${L('tr1', 'LONG')}\n${L('tr2', 'TINY')}`); await go();
+    await paste([L('a1', 'LONG'), L('b1', 'LONG'), L('c1', 'TINY')].join('\n')); await go();
     const m = await pg.context().newPage();
     await m.setViewportSize({ width: 296, height: 300 }); // the menu's window (menuWidth)
     await m.goto(new URL(url).origin + '/menu?t=' + new URL(url).searchParams.get('t'));
     await sleep(7000); // YouTube's pause, then the first bytes
     const st = () => m.evaluate(() => ({ title: nt.textContent, nums: ns.textContent, all: na.hidden ? '' : na.textContent, stop: !stop.hidden, w: parseFloat(nb.style.width) || 0 }));
     let s = await st();
-    expect(/из 2/.test(s.all) && s.stop, 'two downloads: "of all · 1 of 2" and ✕ are there: ' + JSON.stringify(s));
+    expect(/из 3/.test(s.all) && s.stop && s.title === `Song ${R}a1`, 'the first of the two running, "1 of 3" and ✕: ' + JSON.stringify(s));
     expect(/МБ|Готовимся|Скачивается|YouTube/.test(s.nums), 'the numbers of the download now: ' + s.nums);
     const ws = []; for (let i = 0; i < 12; i++) { ws.push((await st()).w); await sleep(250); }
     expect(ws.every((w, i) => !i || w >= ws[i - 1]) && ws[ws.length - 1] > ws[0], 'the line only grows, live: ' + ws.map(Math.round).join(' '));
     await m.click('#stop'); await sleep(2500);
+    const r = await rows();
+    const by = n => (r.find(x => x.name === `Song ${R}${n}`) || {}).cls || '';
+    expect(/cancelled/.test(by('a1')), 'the one the menu showed is cancelled in the window too: ' + by('a1'));
+    expect(/running/.test(by('b1')), 'the other one goes on: ' + by('b1'));
+    expect(/running|done/.test(by('c1')), 'the third one took the free place: ' + by('c1'));
     s = await st();
-    expect(/2 из 2/.test(s.all) || !s.stop, 'after ✕ the next one is downloading: ' + JSON.stringify(s));
-    expect((await rows()).some(r => /cancelled/.test(r.cls)), 'the first one is cancelled in the window too');
+    expect(s.title === `Song ${R}b1` && s.stop, 'the menu now shows the one still going: ' + JSON.stringify(s));
     await m.close();
+    await pg.$$eval('.job .x:not(.off)', xs => xs.forEach(x => x.click()));
   },
   // Ten links: kept in the order they were pasted, the running one always in sight.
   many: async () => {
@@ -252,6 +257,22 @@ const S = {
     const r = await rows();
     expect(r.length === 1 && /running/.test(r[0].cls), 'the running download stays');
     await pg.$$eval('.job .x:not(.off)', xs => xs.forEach(x => x.click()));
+  },
+  // Two at a time: three links, two download at once (YouTube's wait before each one hides
+  // behind the other's download), the third waits its turn; the header counts them, no number
+  // (each row's number is its own fish's); all three finish.
+  two: async () => {
+    await paste([L('w1'), L('w2'), L('w3')].join('\n')); await go();
+    let most = 0, head = '';
+    for (let i = 0; i < 40; i++) {
+      const n = await pg.$$eval('.job.running', r => r.length);
+      if (n > most) { most = n; head = await pg.$eval('#lsum', e => e.textContent); }
+      await sleep(250);
+    }
+    expect(most === 2, `two download at once, never more (${most})`);
+    expect(/Скачивается: 2|2 downloading/.test(head), `the header counts them: ${head}`);
+    await idle();
+    expect((await rows()).filter(r => /done/.test(r.cls)).length === 3, 'all three are done');
   },
   // Clear finished with nothing left: the list's words fade, the water and the reeds at the
   // bottom stay put while the empty state takes over (the whole card faded out and the empty
