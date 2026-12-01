@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -410,7 +411,7 @@ func buildArgs(j *Job) []string {
 		args = append(args, "--embed-thumbnail", "--convert-thumbnails", "jpg")
 		args = append(args, audioTags...)
 		// Artist / song / album after the clean-up: to look up the real album cover (cover.go).
-		args = append(args, "--print", "after_move:SONG|%(.{filepath,artist,title,album})j")
+		args = append(args, "--print", "after_move:SONG|%(.{filepath,artist,title,album,uploader,playlist_title})j")
 		if isList { // track number = position in the playlist
 			args = append(args, "--parse-metadata", "%(playlist_index)s:%(track_number)s")
 		}
@@ -933,20 +934,71 @@ func pump() {
 				covers = append(covers, t.Filepath)
 			}
 		}
+		_, _, cut := j.cut()
 		mu.Unlock()
-		done := map[string]bool{}
+		seen := map[string]bool{}
+		covers = slices.DeleteFunc(covers, func(p string) bool { dup := seen[p]; seen[p] = true; return dup })
+		var found []song
 		for _, p := range covers {
-			if done[p] {
-				continue
+			if s, ok := songs[p]; ok && s.Title != "" {
+				found = append(found, s)
 			}
-			done[p] = true
-			s := songs[p]
-			if fixCover(p, albumArt(s.Artist, s.Title, s.Album)) {
+		}
+		// The album they really come from, when it's not the channel's (album.go): its artist,
+		// its names for the songs and its cover.
+		alb := albumFor(found)
+		if alb != nil {
+			mu.Lock()
+			j.addLog("[album] " + alb.Artist + " - " + alb.Title)
+			j.Channel = alb.Artist // the row says whose music it is, not the fan's channel that uploaded it
+			mu.Unlock()
+		}
+		now := map[string]song{} // by the path yt-dlp gave: the song as it is after this
+		for _, p := range covers {
+			s, ok := songs[p]
+			if !ok || s.Title == "" {
+				s = song{Filepath: p}
+			}
+			var art []byte
+			switch {
+			case s.Title == "":
+			case alb != nil:
+				title := s.Title
+				if t, ok := alb.track(s.Title); ok {
+					title = t
+				}
+				s = retitle(s, alb.Artist, title, alb.Title, !cut)
+				art = alb.Cover()
+			case soundtrackArtist(s) != "":
+				s = retitle(s, soundtrackArtist(s), s.Title, "", false)
+			}
+			now[p] = s
+			if art == nil {
+				art = albumArt(s.Artist, s.Title, s.Album)
+			}
+			if fixCover(s.Filepath, art) {
 				mu.Lock()
 				j.addLog("[cover] The real album cover for " + s.Title)
 				mu.Unlock()
 			}
 		}
+		// Renamed and retitled: the page's file names, and the pieces "one file" glues (its
+		// artist and chapter names come from them).
+		mu.Lock()
+		for i, p := range j.paths {
+			if s, ok := now[p]; ok && s.Filepath != p {
+				j.paths[i] = s.Filepath
+				if i < len(j.Files) {
+					j.Files[i] = filepath.Base(s.Filepath)
+				}
+			}
+		}
+		for i, t := range j.tracks {
+			if s, ok := now[t.Filepath]; ok && s.Title != "" {
+				j.tracks[i].Filepath, j.tracks[i].Title, j.tracks[i].Artist = s.Filepath, s.Title, s.Artist
+			}
+		}
+		mu.Unlock()
 
 		// Tag the split tracks while the download still counts as active.
 		for _, s := range splits {
