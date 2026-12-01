@@ -1585,16 +1585,17 @@ function foldSummary(jobs) {
   if (!jobs.length) return $('lsum').innerHTML; // the card is leaving: keep its line
   var n = { running: 0, queued: 0, done: 0, error: 0, stopped: 0 }, run = null;
   jobs.forEach(function (j) { if (j.stopped) n.stopped++; else if (j.status in n) n[j.status]++; if (j.status === 'running') run = j; });
-  var parts = [];
   var ru = LANG === 'ru';
-  if (run) parts.push(statusText(run) === 'waiting' ? (ru ? 'Ждём YouTube' : 'Waiting for YouTube')
-    : run.of > 1 && run.pos ? (ru ? 'Скачивается ' + itemWord(run) + ' ' + run.pos + ' из ' + run.of + ', всего ' : 'Downloading ' + itemWord(run) + ' ' + run.pos + ' of ' + run.of + ', ') + Math.floor(run.progress) + (ru ? '%' : '% of all')
-    : run.progress >= 100 ? T('Finishing')
-    : T('Downloading') + ' ' + Math.floor(run.progress) + '%');
+  var esc = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+  // The number in a span of its own: the fishing line keeps it where the fish is (fishPct).
+  var pct = run && waveTarget[run.id] ? fishPct(waveTarget[run.id], waveState[run.id]) : run && Math.floor(run.progress);
+  var num = '<span class="lpct">' + pct + '</span>';
+  var html = !run ? [] : [statusText(run) === 'waiting' ? esc(ru ? 'Ждём YouTube' : 'Waiting for YouTube')
+    : run.of > 1 && run.pos ? esc(ru ? 'Скачивается ' + itemWord(run) + ' ' + run.pos + ' из ' + run.of + ', всего ' : 'Downloading ' + itemWord(run) + ' ' + run.pos + ' of ' + run.of + ', ') + num + (ru ? '%' : '% of all')
+    : run.progress >= 100 ? esc(T('Finishing'))
+    : esc(T('Downloading') + ' ') + num + '%'];
   // Failures right after what's going on now: in a narrow window the end of the line is cut off,
   // and "1 failed" is what the line is for, more than "3 done".
-  var esc = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
-  var html = parts.map(esc);
   if (n.error) html.push('<span class="bad">' + (ru ? 'с ошибкой: ' + n.error : n.error + ' failed') + '</span>');
   var rest = [];
   if (n.queued) rest.push(ru ? 'в очереди: ' + n.queued : n.queued + ' queued');
@@ -2189,7 +2190,11 @@ var waveTarget = {}, waveState = {};
     // YouTube's pause: the seconds left, counted here so they tick every second.
     var rowEl = cv.closest('.job');
     if (mode === 'wait' && rowEl) setText(rowEl.querySelector('.nums'), waitText(t));
-    if (t.status === 'running' && rowEl) setText(rowEl.querySelector('.ovr'), ovrText(t, st));
+    if (t.status === 'running' && rowEl) {
+      setText(rowEl.querySelector('.ovr'), ovrText(t, st));
+      var lp = document.querySelector('#lsum .lpct');
+      if (lp) setText(lp, '' + fishPct(t, st));
+    }
     return moving;
   }
 
@@ -2213,12 +2218,13 @@ var waveTarget = {}, waveState = {};
 // (48 % with the fish still at the start). A playlist's number is the whole list's: the tracks
 // before this one, and this one as far as the fish is (while a caught track swims off, none of
 // the new one yet, so the number never goes back when the next cast starts at 0).
-function ovrText(t, st) {
-  if (t.ovr == null) return '';
+// The list's header says the same number (it said 96 % over a row at 86 %).
+function fishPct(t, st) {
   var p = st ? st.shown : t.p;
   if (t.list) p = st ? ((st.trk || t.pos) - 1 + (st.catchAt ? 0 : p / 100)) / t.of * 100 : (t.pos - 1 + p / 100) / t.of * 100;
-  return t.ovr + Math.floor(Math.max(0, Math.min(100, p))) + '%';
+  return Math.floor(Math.max(0, Math.min(100, p || 0)));
 }
+function ovrText(t, st) { return t.ovr == null ? '' : t.ovr + fishPct(t, st) + '%'; }
 // "Waiting for YouTube · 4 s": YouTube's pause, counted down from when it began.
 function waitText(t) {
   var left = Math.max(1, Math.ceil(t.wait - (performance.now() - (t.waitAt || performance.now())) / 1000));
