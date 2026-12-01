@@ -138,7 +138,7 @@ async function paste(pg, text) {
     if (look.w === 653) {
       // The menu's window (menuWidth, menuHeight in window_windows.go). It asks for what's going on
       // every 0.7 s while open: the answer is the state being shown, not an empty one.
-      const ctx = await browser.newContext({ viewport: { width: 296, height: 290 }, colorScheme: look.theme, reducedMotion: 'reduce' });
+      const ctx = await browser.newContext({ viewport: { width: 296, height: 254 }, colorScheme: look.theme, reducedMotion: 'reduce' });
       await ctx.addInitScript(([l, t]) => { try { localStorage.setItem('tyaga-lang', l); localStorage.setItem('tyaga-theme', t); } catch (e) {} }, [look.lang, look.theme]);
       let tray = {};
       await ctx.route('**/api/tray', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(tray) }));

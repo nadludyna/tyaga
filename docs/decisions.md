@@ -45,8 +45,10 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 ## Tray menu
 
 - **A custom small window** in the app's style, not the standard grey Windows menu. One colour
-  per action (the owner: colours make them easier to tell apart); actions centred (the owner's
-  call, knowing Windows aligns them left).
+  per action (the owner: colours make them easier to tell apart). Everything lines up on the
+  left, as in a Windows menu: centred actions under a left-aligned status, with water below,
+  looked strange and too big (the owner, 2026-11-30; replaced centred actions). Picked from
+  three variants on the stand: all left (chosen), all centred, plain without any scene.
 - **Live updates while open** (polled every 0.7 s, stopped when closed): the current download
   ("17 MB of 45 MB · 0:05 left", waiting, converting) with its progress line; with several
   downloads or a playlist, also "40 % of all · download 2 of 5" and a second line. "All" means the
@@ -54,7 +56,12 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   so total progress never goes backwards. No speed: it didn't fit. A ✕ cancels the current
   download. Rejected (the owner): the video's thumbnail, a "download the copied link" action.
 - **The fish and the ✕ share one line** through the middle of that block; the menu is 296 px wide
-  so the longest lines fit; a strip of sky on top. The stand serves it too (`trayCommon`).
+  so the longest lines fit; a corner of sky (the sun) top right, no water.
+- **The status icon is ТЯГА's hook on a line from above the card**: empty while nothing
+  downloads, with the icon's fish on it while something does; each opening lowers it a little
+  on its line (a response to the click). The progress under it is a fishing line with a still
+  wave. Picked by the owner from three variants on the stand (the hook; a tonal Material 3
+  Expressive menu with icons in tinted tiles, 34 px taller; both). Replaced a plain fish icon. The stand serves it too (`trayCommon`).
 
 ## Pasting and preview
 
@@ -173,8 +180,8 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   bottle with a note afloat before the float, the owner's pick over an old boot on the bottom),
   fainter elsewhere (the owner: "no fanaticism"). The sky covers the whole header but never sits
   under its buttons (gulls there looked like extra icons); a short wave with a fish under a
-  drop-down, a strip of sky over the tray menu. All static, drawn once. Hints don't get it:
-  they're on screen for a second. The wave that ran between the cards, right under the buttons,
+  drop-down, a corner of sky over the tray menu (its water was removed for room). All static,
+  drawn once. Hints don't get it: they're on screen for a second. The wave that ran between the cards, right under the buttons,
   was removed: it read as a stray underline of the controls (the owner: "looks strange").
 
 ## Performance
