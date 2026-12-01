@@ -317,7 +317,15 @@ const S = {
           const st = waveState[row.dataset.id], t = waveTarget[row.dataset.id], lane = row.querySelector('.lane'), cv = row.querySelector('canvas.wave');
           if (!st || !t || !lane) return;
           const n = /(\d+)%/.exec((row.querySelector('.ovr') || {}).textContent || '');
-          (window.__line[row.dataset.id] = window.__line[row.dataset.id] || []).push({ t: performance.now(), v: st.vel, s: st.shown, pos: t.pos || 0, trk: st.trk || 0, of: t.of || 0, list: !!t.list, c: !!st.catchAt, status: t.status, shut: lane.classList.contains('shut'), gone: !!st.gone, w: cv ? cv.clientWidth : 0, n: n ? +n[1] : null, h: (document.querySelector('#lsum .lpct') || {}).textContent });
+          // Every 8th frame: is the accent colour on the line (the fish, and the line behind it)?
+          const all = window.__line[row.dataset.id] || [];
+          let orange = null;
+          if (cv && cv.width && all.length % 8 === 0) {
+            const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+            orange = 0;
+            for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] > 200 && d[i + 1] > 60 && d[i + 1] < 150 && d[i + 2] < 90) orange++;
+          }
+          (window.__line[row.dataset.id] = all).push({ t: performance.now(), orange, mode: st.mode, v: st.vel, s: st.shown, pos: t.pos || 0, trk: st.trk || 0, of: t.of || 0, list: !!t.list, c: !!st.catchAt, status: t.status, shut: lane.classList.contains('shut'), gone: !!st.gone, w: cv ? cv.clientWidth : 0, n: n ? +n[1] : null, h: (document.querySelector('#lsum .lpct') || {}).textContent });
         });
         requestAnimationFrame(tick);
       })();
@@ -337,6 +345,10 @@ const S = {
       }
       expect(!apart, `row ${id}: the number is where the fish is (${apart} frames apart, up to ${far.toFixed(0)} %)`);
       expect(!head, `row ${id}: the list's header says the same number (${head} frames apart)`);
+      // Orange, not black: the fish is drawn in the accent colour, the line behind it too (a local
+      // variable named like the colour hid it, and the fish came out black on the dark card).
+      const seen = fr.filter(f => f.orange !== null && f.mode === 'move' && f.status === 'running' && f.s > 10 && !f.c);
+      expect(!seen.length || seen.every(f => f.orange > 30), `row ${id}: the fish and its line are orange (${seen.filter(f => f.orange <= 30).length} of ${seen.length} looks without)`);
       let back = 0, lurch = 0, worst = 0;
       for (let i = 2; i < fr.length; i++) {
         const a = fr[i - 2], b = fr[i - 1], c = fr[i];
