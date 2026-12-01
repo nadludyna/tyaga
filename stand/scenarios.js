@@ -294,7 +294,7 @@ const S = {
       const fold = fr.findIndex((f, i) => i > 0 && f.shut && !fr[i - 1].shut);
       const before = fold > 0 ? fr[fold - 1] : null;
       expect(!back, `row ${id}: the line never goes back (${back})`);
-      expect(lurch <= 2, `row ${id}: no lurches (${lurch}, worst ${worst.toFixed(1)} px a frame)`);
+      expect(!lurch, `row ${id}: no lurches (${lurch}, worst ${worst.toFixed(1)} px a frame)`);
       if (before && before.status === 'done') expect(before.s >= 99.5 && before.gone, `row ${id}: folds once the fish got to the end and swam off (${before.s.toFixed(1)} %, gone ${before.gone})`);
     }
   },

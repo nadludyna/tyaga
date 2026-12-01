@@ -1909,6 +1909,7 @@ var waveTarget = {}, waveState = {};
   }
   // The angle nearest to `from` that looks the same as `to` (no extra turn when blending).
   function near(from, to) { return to + Math.round((from - to) / (2 * Math.PI)) * 2 * Math.PI; }
+  var ACCEL = 2400; // %/s²: about 4 px more a frame, at most, in the wide window
   function spring(gap) { var k = 4 + Math.min(60, Math.max(0, gap - 12) * 1.2); return [k, 2 * Math.sqrt(k)]; }
   function ease(k) { k = Math.max(0, Math.min(1, k)); return 1 - Math.pow(1 - k, 3); }
   function easeIO(k) { k = Math.max(0, Math.min(1, k)); return k < .5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k); }
@@ -2019,7 +2020,13 @@ var waveTarget = {}, waveState = {};
       st.vel = dt > 0 ? (st.shown - was) / dt : 0;
     } else for (var left = dt; left > 1e-4; left -= 1 / 60) {
       var d = Math.min(1 / 60, left), sp = spring(target - st.shown);
-      st.vel += (sp[0] * (target - st.shown) - sp[1] * st.vel) * d;
+      var acc = sp[0] * (target - st.shown) - sp[1] * st.vel;
+      // Speeding up, no harder than ACCEL: a track that came in one step after YouTube's wait
+      // (0 → 98 %) set off the stiffest spring, and the fish went from still to 10 px a frame in
+      // one frame (the stand's line scenario). Braking stays free: held back, it would overshoot
+      // the target, and the fish never goes back.
+      if (acc > 0 && st.vel >= 0) acc = Math.min(acc, ACCEL);
+      st.vel += acc * d;
       st.shown = Math.max(st.shown, Math.min(100, st.shown + st.vel * d)); // never back
     }
     if (!finishing) st.finAt = null;
