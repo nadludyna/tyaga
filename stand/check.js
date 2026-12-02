@@ -163,20 +163,26 @@
     document.querySelectorAll('span,div,b').forEach(function (e) {
       if (!seen(e) || !e.textContent.trim() || e.children.length) return;
       var cs = getComputedStyle(e);
-      // the box that clips it: its own, or a parent's (the list header's text was cut by the
-      // button around it)
-      var b = null;
-      for (var p = e; p && p !== document.body; p = p.parentElement) {
-        var ps = p === e ? cs : getComputedStyle(p);
-        if (ps.overflowY === 'visible' && ps.overflowX === 'visible') continue;
-        if (p !== e && /auto|scroll/.test(ps.overflowY)) continue; // a scrolled list cuts rows on purpose
-        var pr = p.getBoundingClientRect();
-        if (!b || pr.bottom < b.bottom) b = { bottom: pr.bottom };
-      }
-      if (!b) return;
       var r = document.createRange(); r.selectNodeContents(e);
       var t = r.getBoundingClientRect();
       if (!t.height) return;
+      // the box that clips it: its own, or a parent's (the list header's text was cut by the
+      // button around it)
+      var b = null, gone = false;
+      for (var p = e; p && p !== document.body; p = p.parentElement) {
+        var ps = p === e ? cs : getComputedStyle(p);
+        if (ps.overflowY === 'visible' && ps.overflowX === 'visible') continue;
+        if (p !== e && /auto|scroll/.test(ps.overflowY)) {
+          // A scrolled list cuts rows on purpose. A label it has scrolled out of sight (even in
+          // part) isn't shown at all, so the boxes around the list don't cut it either (a long
+          // list's rows below its edge were reported as cut by the card).
+          if (t.bottom > p.getBoundingClientRect().top + p.clientTop + p.clientHeight) { gone = true; break; }
+          continue;
+        }
+        var pr = p.getBoundingClientRect();
+        if (!b || pr.bottom < b.bottom) b = { bottom: pr.bottom };
+      }
+      if (!b || gone) return;
       cv.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
       var m = cv.measureText('уgр'), base = t.top + (t.height - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent;
       if (base + m.actualBoundingBoxDescent > b.bottom + TEXT) bad.push('letters cut at the bottom: ' + name(e));
