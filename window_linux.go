@@ -66,7 +66,7 @@ var win struct {
 	addr    string    // Hyprland's name for the window, once it's found
 	height  int       // the height the page asked for last
 	pinned  bool      // the page's pin: on every workspace (Hyprland)
-	settled bool      // the page has sized the window since it opened (its first size centres it)
+	asked   bool      // the page has said how tall it is since the window opened (then it floats)
 	tab     bool      // no Chromium-family browser: the page is in a browser tab
 	closing bool      // ТЯГА is quitting: the window closing is not "to the tray"
 	opened  int       // how many times it was opened (a closed window that comes back stops a quit)
@@ -143,7 +143,7 @@ func openWindow() {
 		openURL(pageAddress)
 		return
 	}
-	win.cmd, win.addr, win.settled = cmd, "", false
+	win.cmd, win.addr, win.asked = cmd, "", false
 	win.opened++
 	win.Unlock()
 	logf("Window: %s", filepath.Base(browser))
@@ -216,6 +216,7 @@ func browserArgs(dir string) []string {
 		"--disable-sync", "--disable-background-networking", "--disable-component-update",
 		"--disable-features=Translate,MediaRouter,OptimizationHints",
 		"--password-store=basic",
+		"--disable-extensions", // a distribution's flags file can load some (Omarchy's loads three)
 		"--ozone-platform-hint=auto",
 		"--class=tyaga", // X11's name for the window (Wayland's comes from the address)
 	}
@@ -464,15 +465,17 @@ func hyprDo(acts ...hyprAct) bool {
 }
 
 type hyprClient struct {
-	Address  string `json:"address"`
-	Mapped   bool   `json:"mapped"`
-	At       [2]int `json:"at"`
-	Size     [2]int `json:"size"`
-	Floating bool   `json:"floating"`
-	Pinned   bool   `json:"pinned"`
-	Monitor  int    `json:"monitor"`
-	Pid      int    `json:"pid"`
-	Class    string `json:"class"`
+	Address  string   `json:"address"`
+	Mapped   bool     `json:"mapped"`
+	At       [2]int   `json:"at"`
+	Size     [2]int   `json:"size"`
+	Floating bool     `json:"floating"`
+	Pinned   bool     `json:"pinned"`
+	Monitor  int      `json:"monitor"`
+	Pid      int      `json:"pid"`
+	Class    string   `json:"class"`
+	First    string   `json:"initialClass"`
+	Tags     []string `json:"tags"`
 }
 
 type hyprMonitor struct {
@@ -586,24 +589,63 @@ func floatCentred(c hyprClient, w, h int, pin bool) (int, bool) {
 }
 
 // placeWindow floats ТЯГА's window at the page's width and height, centred.
+//
+// It floats once the page has said how tall it is (as on Windows, where the window shows only
+// then; 3 s at most), so it's centred at its real height, with its final name. Then it's watched
+// for a moment: a desktop's rule can put it back in the tiles (Omarchy tiles Chromium's windows,
+// and a browser's app window can be named like the browser for its first moment); it's floated
+// again, and the log says what the window was.
 func placeWindow(pid int) {
 	c, ok := findWindow(pid)
 	if !ok {
 		return
 	}
-	win.Lock()
-	win.addr = c.Address
-	h, pin := win.height, win.pinned
-	win.Unlock()
-	if h < 120 || h > winHeight+200 {
-		h = winHeight
+	for end := time.Now().Add(3 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		win.Lock()
+		asked := win.asked
+		win.Unlock()
+		if asked {
+			break
+		}
 	}
-	if h, ok := floatCentred(c, winWidth, h, pin); ok {
-		logf("Window: floating on Hyprland, %d×%d (%s)", winWidth, h, c.Class)
-	} else {
-		logf("Window: Hyprland didn't float it (%s)", c.Class)
+	if now, ok := hyprClientOf(pid); ok {
+		c = now
+	}
+	float := func(c hyprClient) bool {
+		win.Lock()
+		win.addr = c.Address
+		h, pin := win.height, win.pinned
+		win.Unlock()
+		if h < 120 || h > winHeight+200 {
+			h = winHeight
+		}
+		h, ok := floatCentred(c, winWidth, h, pin)
+		if ok {
+			logf("Window: floating on Hyprland, %d×%d (%s)", winWidth, h, c.Class)
+		} else {
+			logf("Window: Hyprland didn't float it (%s)", c.Class)
+		}
+		return ok
+	}
+	if !float(c) {
+		return
+	}
+	again := 0
+	for end := time.Now().Add(hyprWatch); time.Now().Before(end) && again < 3; time.Sleep(hyprWatch / 15) {
+		now, ok := hyprClientOf(pid)
+		if !ok || now.Address != c.Address {
+			return
+		}
+		if !now.Floating {
+			again++
+			logf("Window: put back in the tiles (class %s, first %s, tags %v): floating it again", now.Class, now.First, now.Tags)
+			float(now)
+		}
 	}
 }
+
+// hyprWatch is how long the window is watched after it floats (shorter in the tests).
+var hyprWatch = 3 * time.Second
 
 // windowControl is what the page's own window buttons ask (Hyprland; elsewhere the desktop's
 // title bar has them, and the page sizes its window itself: askHeight in ui/page.js).
@@ -611,14 +653,15 @@ func windowControl(action string, n int) {
 	switch action {
 	case "height":
 		win.Lock()
-		changed, first := n != win.height, !win.settled && win.addr != ""
-		win.height = n
-		win.settled = win.settled || first
+		changed, placed := n != win.height, win.addr != ""
+		win.height, win.asked = n, true
 		win.Unlock()
 		if changed {
 			changeSettings(func(s *settings) { s.Height = n })
 		}
-		fitWindow(n, first)
+		if placed { // before that, placeWindow floats it at this height
+			fitWindow(n)
+		}
 	case "close":
 		if c, ok := myWindow(); ok {
 			hyprDo(hyprClose(c.Address))
@@ -634,9 +677,8 @@ func windowControl(action string, n int) {
 }
 
 // fitWindow makes the window n tall (at most what the screen has), keeping its top edge unless
-// the bottom would go under the screen's edge: then it moves up just enough. The first size since
-// the window opened centres it instead (it opened at the height it had last time, centred).
-func fitWindow(n int, centre bool) {
+// the bottom would go under the screen's edge: then it moves up just enough.
+func fitWindow(n int) {
 	c, ok := myWindow()
 	if !ok || !c.Floating {
 		return
@@ -651,9 +693,7 @@ func fitWindow(n int, centre bool) {
 		return
 	}
 	acts := []hyprAct{hyprResize(c.Address, winWidth, want)}
-	if centre && ok && ah > 0 {
-		acts = append(acts, hyprMove(c.Address, c.At[0], ay+(ah-want)/2))
-	} else if bottom := ay + ah - 8; ok && ah > 0 && c.At[1]+want > bottom {
+	if bottom := ay + ah - 8; ok && ah > 0 && c.At[1]+want > bottom {
 		acts = append(acts, hyprMove(c.Address, c.At[0], max(ay+8, bottom-want)))
 	}
 	hyprDo(acts...)

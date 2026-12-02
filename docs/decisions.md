@@ -60,7 +60,10 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   every workspace; no minimise (Hyprland has none). The window is found by its browser's process,
   not its name. Dispatches go in the language the socket speaks, asked once (`eval`): hyprlang up
   to 0.54, Lua from 0.55 (only Lua from 0.57: the old form failed there, the window stayed a tile
-  and × did nothing; seen on the owner's Omarchy, Hyprland 0.57.2). Rejected: a rule in `hyprland.conf` (ТЯГА doesn't write outside its folder, and
+  and × did nothing; seen on the owner's Omarchy, Hyprland 0.57.2). It floats once the page has
+  said its height (as the Windows window shows only then), and is watched for 3 s: put back in
+  the tiles by a desktop's rule (Omarchy tiles Chromium's windows), it floats again. The window's
+  browser runs with `--disable-extensions` (Omarchy's Chromium flags load three into any profile). Rejected: a rule in `hyprland.conf` (ТЯГА doesn't write outside its folder, and
   the rule syntax changed in Hyprland 0.53, 0.55 and 0.57), tiling it (the page is a compact
   window; a tile left an empty half screen). Other desktops: their own title bar, the page sizes
   its window with `resizeTo`.

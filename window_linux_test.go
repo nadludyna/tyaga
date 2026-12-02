@@ -187,7 +187,7 @@ func TestNotify(t *testing.T) {
 // with a bar on top, and every dispatch written down in one form ("resize 653 500"), whichever
 // language it came in. lua: Hyprland 0.57, where the socket's dispatches are Lua and the old
 // form is an error (the answer is copied from a real one); else before 0.55, with no eval.
-func fakeHyprland(t *testing.T, pid int, lua bool) *[]string {
+func fakeHyprland(t *testing.T, pid int, lua, retile bool) *[]string {
 	dir := t.TempDir()
 	t.Setenv("XDG_RUNTIME_DIR", dir)
 	t.Setenv("HYPRLAND_INSTANCE_SIGNATURE", "test")
@@ -274,6 +274,10 @@ func fakeHyprland(t *testing.T, pid int, lua bool) *[]string {
 			mu.Lock()
 			switch {
 			case req == "j/clients":
+				if retile && c.Floating { // a desktop's rule puts it back in the tiles, once
+					c.Floating, retile = false, false
+					done = append(done, "tiled")
+				}
 				json.NewEncoder(conn).Encode([]hyprClient{c})
 			case req == "j/monitors":
 				conn.Write([]byte(`[{"id":0,"x":0,"y":0,"width":1920,"height":1080,"scale":1.25,"transform":0,"reserved":[0,30,0,0]}]`))
@@ -297,10 +301,11 @@ func fakeHyprland(t *testing.T, pid int, lua bool) *[]string {
 	return &done
 }
 
-// On Hyprland the window floats at the page's size, centred in the screen's free area (a 125 %
-// laptop: 1536×864, a 30 px bar), the first size the page asks centres it again, later ones keep
-// its top edge, and the pin and × work it: on Hyprland 0.57, whose socket only takes Lua (the old
-// dispatches all failed there: the window stayed a tile and × did nothing), and before 0.55.
+// On Hyprland the window floats at the page's size once the page has said it, centred in the
+// screen's free area (a 125 % laptop: 1536×864, a 30 px bar), later sizes keep its top edge, and
+// the pin and × work it: on Hyprland 0.57, whose socket only takes Lua (the old dispatches all
+// failed there: the window stayed a tile and × did nothing), and before 0.55. Put back in the
+// tiles by a desktop's rule right after (as on Omarchy), it's floated again.
 func TestHyprWindow(t *testing.T) {
 	for _, lua := range []bool{true, false} {
 		t.Run(map[bool]string{true: "0.57 Lua", false: "0.54 hyprlang"}[lua], func(t *testing.T) { testHyprWindow(t, lua) })
@@ -308,12 +313,13 @@ func TestHyprWindow(t *testing.T) {
 }
 
 func testHyprWindow(t *testing.T, lua bool) {
-	done := fakeHyprland(t, 4242, lua)
-	savedData := dataDir
-	dataDir = t.TempDir()
-	t.Cleanup(func() { dataDir = savedData; win.addr, win.height, win.settled, win.pinned = "", 0, false, false })
-	win.height = 500
-	placeWindow(4242)
+	done := fakeHyprland(t, 4242, lua, true)
+	savedData, savedWatch := dataDir, hyprWatch
+	dataDir, hyprWatch = t.TempDir(), 300*time.Millisecond
+	t.Cleanup(func() {
+		dataDir, hyprWatch = savedData, savedWatch
+		win.addr, win.height, win.asked, win.pinned = "", 0, false, false
+	})
 	check := func(what string, want ...string) {
 		t.Helper()
 		if strings.Join(*done, "|") != strings.Join(want, "|") {
@@ -321,11 +327,13 @@ func testHyprWindow(t *testing.T, lua bool) {
 		}
 		*done = nil
 	}
-	check("placing", "float", "resize 653 500", "move 441 197")
-	windowControl("height", 600)  // the page's first size: centred
-	windowControl("height", 700)  // then the top edge stays
+	windowControl("height", 500) // the page, before the window is found: it floats at this
+	check("before it's placed")
+	placeWindow(4242)
+	check("placing", "float", "resize 653 500", "move 441 197", "tiled", "float", "resize 653 500", "move 441 197")
+	windowControl("height", 600)  // the top edge stays
 	windowControl("height", 2000) // more than the screen has: moved up to fit
-	check("sizing", "resize 653 600", "move 441 147", "resize 653 700", "resize 653 818", "move 441 38")
+	check("sizing", "resize 653 600", "resize 653 818", "move 441 38")
 	windowControl("top", 1)
 	windowControl("top", 1) // pinned already: nothing more
 	windowControl("top", 0)
