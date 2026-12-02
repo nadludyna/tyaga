@@ -1,5 +1,5 @@
 # Making a release: Actions → Release → Run workflow → enter a version, e.g. v1.0.0.
-# Builds TYAGA for Windows (x64 and ARM) and puts the zips on the Releases page.
+# Builds TYAGA for Windows and Linux (x64 and ARM each) and puts the archives on the Releases page.
 name: Release
 
 on:
@@ -53,6 +53,15 @@ jobs:
             GOOS=windows GOARCH=$arch CGO_ENABLED=0 go build -tags production -trimpath \
               -ldflags "-s -w -H=windowsgui -X main.version=$VERSION" -o "build/$name/tyaga/tyaga.exe" .
             (cd "build/$name" && zip -qr "../../dist/$name.zip" tyaga)
+          done
+          # Linux: no CGO either (the window is a browser's app window, the tray talks D-Bus):
+          # one file that runs on any distribution. A tar keeps it runnable.
+          for arch in amd64 arm64; do
+            name="tyaga-$VERSION-linux-$arch"
+            mkdir -p "build/$name/tyaga"
+            GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -tags production -trimpath \
+              -ldflags "-s -w -X main.version=$VERSION" -o "build/$name/tyaga/tyaga" .
+            tar -C "build/$name" -czf "dist/$name.tar.gz" tyaga
           done
           ls -la dist
 
