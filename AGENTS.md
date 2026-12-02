@@ -34,3 +34,6 @@ These add to `CLAUDE.md`. Where the two conflict, `CLAUDE.md` wins.
   is about what users see in the window, not about avoiding technical terms in developer text.
 - **Save context.** Hand searches, logs and self-contained tasks to sub-agents. Write decisions
   into the repo before `/compact`.
+- **Shared kit.** The README layout, repo settings, topics, description and social preview
+  follow the profile repo, [nadludyna/nadludyna](https://github.com/nadludyna/nadludyna); read its `AGENTS.md` before
+  changing any of them.
