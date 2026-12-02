@@ -219,6 +219,16 @@ html.app header{margin:-4px -6px 16px 0;animation:none;app-region:drag;-webkit-a
 html.app header .logo{width:46px;height:46px;border-radius:12px;app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag}
 html.app header h1{font-size:22px}
 html.app .wbtns{display:flex;gap:2px;margin-left:auto;align-self:flex-start}
+/* Linux: the page is a browser's app window (window_linux.go), which can't be transparent. The
+   cards fill it, with no margin, corners or shadow of their own: the desktop frames and rounds
+   the window. A hairline still parts the list from the options. No minimise (Hyprland has none);
+   × and the pin only where ТЯГА can work the window (Hyprland, data-os=hypr); elsewhere the
+   window has the desktop's own title bar. */
+html[data-os],html[data-os] body{background:var(--card)}
+html[data-os] main{padding:0}
+html[data-os] .card{border-color:transparent;border-radius:0;box-shadow:none}
+html[data-os] #jobsCard{border-top-color:var(--line)}
+html[data-os] #wMin,html[data-os=linux] .wbtns,html[data-os=linux] #pin{display:none}
 /* The theme button: a sun that turns into a moon (its bite slides in, the rays draw in). */
 .tbtn{flex:none;align-self:flex-start;margin-left:6px;font:inherit;width:34px;height:30px;border:0;border-radius:8px;padding:0;background:transparent;color:var(--dim);display:grid;place-items:center;cursor:pointer;transition:background .08s,color .08s,transform .06s;app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag}
 .tbtn:hover{background:var(--line);color:var(--fg)}

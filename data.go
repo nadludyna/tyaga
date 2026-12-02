@@ -1,6 +1,7 @@
 package main
 
-// Portable: everything ТЯГА keeps lives in one hidden folder next to the program, tyaga-data.
+// Portable: everything ТЯГА keeps lives in one hidden folder next to the program, tyaga-data
+// (.tyaga-data on Linux, where a leading dot is what hides a folder).
 // Copy the program somewhere and it starts clean; delete the folder and nothing of ТЯГА is
 // left on the computer. What's in it, and why:
 //
@@ -9,7 +10,8 @@ package main
 //	                  date at each start (ytdlp_unpacked.go)
 //	webview\          the window's browser data: the switches you picked (Windows; WebView2
 //	                  can't run without such a folder; its caches are deleted at every start)
-//	login\            ТЯГА's own sign-in window, only for Chrome/Edge users (Windows)
+//	login\            ТЯГА's own sign-in window, only for browsers yt-dlp can't read (Chrome
+//	                  and Edge on Windows, a keyring-locked Chromium on Linux)
 //	tyaga.log         what happened in the last run, for when something goes wrong
 //	youtube-signin.txt  which browser the YouTube sign-in is read from
 //	cookies-runs\     each yt-dlp run's own copy of the YouTube sign-in, gone when it ends:
@@ -17,8 +19,12 @@ package main
 //	queue.json        what was still downloading or waiting when ТЯГА closed: it's back in
 //	                  the list next time, to resume (queue.go); gone once nothing is left
 //	settings.json     what has to outlive the window: the downloads folder picked on the
-//	                  page (the switches live in the window's own storage), and that the
-//	                  "ТЯГА is in the tray" notice was shown (once is enough: every time annoys)
+//	                  page (the switches live in the window's own storage), that the
+//	                  "ТЯГА is in the tray" notice was shown (once is enough: every time annoys),
+//	                  and on Linux the window's height, so it opens at the size it'll have
+//	icon.png          Linux: ТЯГА's icon for its launcher, written by tyaga -desktop
+//	window/           Linux: the window's browser profile (window_linux.go; the browser
+//	                  can't run without one); its caches are deleted at every start
 //
 // Downloads go to Windows' Music and Videos unless another folder was picked (dirFor in jobs.go).
 // The tools ТЯГА runs keep their own caches here too, not in the user's profile:
@@ -32,20 +38,36 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 )
 
 // makeDataDir makes tyaga-data next to the program. Nowhere else: a folder ТЯГА can't write to
-// (Program Files) is said plainly at start, instead of keeping things in AppData (the owner:
-// nothing of ТЯГА outside its own folder). See fail in main.go.
+// (Program Files, /usr/bin) is said plainly at start, instead of keeping things in AppData or
+// ~/.local (the owner: nothing of ТЯГА outside its own folder). See fail in main.go.
 func makeDataDir() string {
-	d := filepath.Join(appDir, "tyaga-data")
+	d := filepath.Join(appDir, dataName())
+	if runtime.GOOS != "windows" {
+		// Linux, until ТЯГА had its window there: a visible tyaga-data (the test stand's). Kept.
+		if old := filepath.Join(appDir, "tyaga-data"); dirExists(old) && !dirExists(d) {
+			os.Rename(old, d)
+		}
+	}
 	if err := os.MkdirAll(d, 0o755); err != nil || !writable(d) {
-		fail("ТЯГА can't write in its own folder:\n" + appDir + "\n\nMove tyaga.exe into a folder of your own (Desktop, Documents, a folder on another drive) and start it from there.")
+		fail("ТЯГА can't write in its own folder:\n" + appDir + "\n\nMove " + filepath.Base(os.Args[0]) + " into a folder of your own (Desktop, Documents, a folder on another drive) and start it from there.")
 	}
 	hideDataDir(d)
 	return d
+}
+
+// dataName is tyaga-data's name: hidden on Linux by its leading dot, on Windows by the folder's
+// hidden attribute (hideDataDir).
+func dataName() string {
+	if runtime.GOOS == "windows" {
+		return "tyaga-data"
+	}
+	return ".tyaga-data"
 }
 
 func writable(dir string) bool {
@@ -68,6 +90,7 @@ func folderID() string {
 type settings struct {
 	Out      string `json:"out,omitempty"`      // the downloads folder, if one was picked
 	TrayTold bool   `json:"trayTold,omitempty"` // the "ТЯГА is in the tray" notice was shown once
+	Height   int    `json:"height,omitempty"`   // Linux: the window's last height, to open it at that (window_linux.go)
 }
 
 var settingsMu sync.Mutex

@@ -10,11 +10,13 @@ package main
 //     working after a while.
 //  2. Not signed in there: Google's sign-in page opens in that browser (your saved password is
 //     right there), and ТЯГА checks every few seconds until you're in. Nothing to close.
-//  3. A browser yt-dlp can't read (Chrome and Edge lock their cookies on Windows since 2024):
-//     ТЯГА's own sign-in window (runLogin, -login), a web view with its own data folder. It
-//     closes by itself once YouTube opens with an account; then yt-dlp reads that folder (the
-//     same Chromium format as Chrome's) into youtube-cookies.txt, which downloads use. The
-//     window has to be gone first: while it's open, its cookie database is locked.
+//  3. A browser yt-dlp can't read (Chrome and Edge lock their cookies on Windows since 2024; on
+//     Linux a Chromium whose cookies are locked with the keyring, which yt-dlp's Linux build
+//     can't open): ТЯГА's own sign-in window (runLogin, -login), a web view (Linux: an app
+//     window of the browser) with its own data folder. It closes by itself once YouTube opens
+//     with an account; then yt-dlp reads that folder (loginProfile, the same Chromium format as
+//     Chrome's) into youtube-cookies.txt, which downloads use. The window has to be gone first:
+//     while it's open, its cookie database is locked.
 // A youtube-cookies.txt put next to the program by hand works too, as before.
 
 import (

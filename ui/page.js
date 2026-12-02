@@ -1,4 +1,9 @@
 var TOKEN = new URLSearchParams(location.search).get('t');
+// On Linux the page is a browser's app window (os=linux), worked by ТЯГА through Hyprland when
+// that's the desktop (wm=hypr): see window_linux.go and html[data-os] in page.css.
+(function (q) {
+  if (q.get('os') === 'linux') document.documentElement.dataset.os = q.get('wm') === 'hypr' ? 'hypr' : 'linux';
+})(new URLSearchParams(location.search));
 
 // Languages: English and Russian, switched like the theme (the button next to it) and
 // remembered (the tray menu reads it too); Windows' language until one is picked. The words
@@ -1754,7 +1759,7 @@ function setGone(on, animate) {
   b.classList.toggle('solo', solo); $('pv').hidden = pvh; $('empty').hidden = emh;
   // The card comes in right away.
   if (innerHeight >= need - 2) { lastFit = need; return show(); }
-  api('/api/window', { text: 'height', n: need }).catch(function () {}).then(function () {
+  askHeight(need).catch(function () {}).then(function () {
     if (!animate) return show();
     return new Promise(function (ok) { var t = setTimeout(ok, 300); addEventListener('resize', function f() { removeEventListener('resize', f); clearTimeout(t); setTimeout(ok, 30); }); }).then(show);
   });
@@ -1792,6 +1797,17 @@ function openHeight() { // the open list card's natural height, measured without
   return Math.ceil(n);
 }
 var lastFit = 0;
+// askHeight: the window's height to fit the page, n CSS pixels. ТЯГА sets it (Windows, Hyprland);
+// on another Linux desktop only the browser's app window itself can (ТЯГА can't move another
+// program's window there), up to the same 800 px and inside the screen. A browser's app window
+// can have more than the page in it (a title bar, a bar the browser shows on top): that comes on top.
+function askHeight(n) {
+  var os = document.documentElement.dataset.os, more = os ? Math.min(200, Math.max(0, outerHeight - innerHeight)) : 0;
+  if (os === 'linux') {
+    try { resizeTo(outerWidth, Math.min(n, 800, screen.availHeight - 16) + more); } catch (e) {}
+  }
+  return api('/api/window', { text: 'height', n: os ? Math.min(n, 800) + more : n });
+}
 // A link in the box while the list is empty: the window grows now, to about the height the
 // list will need (it's transparent below the cards, so nothing shows), so that Download
 // doesn't have to wait for Windows to resize the window: that wait, and the resizing during
@@ -1818,7 +1834,7 @@ function windowFit() {
   // apply it (it happens when a few come at once), ask again.
   if (n === lastFit && (Math.abs(innerHeight - n) <= 1 || innerHeight >= 800)) return;
   lastFit = n;
-  api('/api/window', { text: 'height', n: n }).catch(function () {});
+  askHeight(n).catch(function () {});
 }
 var fitSoon = 0;
 function fitLater() { if (!fitSoon) fitSoon = requestAnimationFrame(function () { fitSoon = 0; windowFit(); }); }
@@ -1842,7 +1858,7 @@ function setFold(on, animate) {
   } else {
     var from = card.offsetHeight;
     lastFit = openHeight();
-    api('/api/window', { text: 'height', n: lastFit }).catch(function () {}).then(function () {
+    askHeight(lastFit).catch(function () {}).then(function () {
       return new Promise(function (ok) { var t = setTimeout(ok, 300); addEventListener('resize', function f() { removeEventListener('resize', f); clearTimeout(t); setTimeout(ok, 30); }); });
     }).then(function () {
       if (fold.on) return;

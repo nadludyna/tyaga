@@ -552,3 +552,6 @@ func (t *taskbarList) set(hwnd uintptr, state, value int) {
 		syscall.SyscallN(t.vtbl[9], self, hwnd, uintptr(value), 100) // SetProgressValue
 	}
 }
+
+// desktopEntry: a Linux launcher; Windows has none to print.
+func desktopEntry() string { return "" }
