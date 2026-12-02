@@ -1,8 +1,9 @@
 package main
 
-// yt-dlp on Windows: ТЯГА keeps the official "unpacked" build (yt-dlp_win.zip: yt-dlp.exe and
-// its _internal folder) in bin\yt-dlp, and uses it even when another yt-dlp is installed. The
-// usual one-file yt-dlp.exe unpacks itself into a temp folder at every start: 2–2.5 s before it
+// yt-dlp: ТЯГА keeps the official "unpacked" build (yt-dlp_win.zip: yt-dlp.exe and its _internal
+// folder; on Linux yt-dlp_linux.zip with yt-dlp_linux) in bin/yt-dlp, and uses it even when
+// another yt-dlp is installed (a distribution's package lags behind YouTube's changes). The
+// usual one-file yt-dlp unpacks itself into a temp folder at every start: 2–2.5 s before it
 // does anything (and 30 MB written each time); this one starts in 0.8 s. Measured on the
 // owner's PC: a link's look went from 4.2 s to 2.5, and every download starts that much sooner.
 // It can't update itself (-U), so ТЯГА does: at each start the release's checksum list (a small
@@ -30,19 +31,29 @@ var ytdlpRelease = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/"
 
 func ytdlpDir() string { return filepath.Join(binDir, "yt-dlp") }
 
-// ytdlpZipName: the unpacked build for this Windows, or "" where there's none.
-func ytdlpZipName() string {
+// ytdlpBuild is an unpacked build of yt-dlp: the release's archive and the program inside it.
+type ytdlpBuild struct{ zip, exe string }
+
+// ytdlpUnpacked: the unpacked build for this system, if yt-dlp publishes one.
+func ytdlpUnpacked() (ytdlpBuild, bool) {
 	// (The test stand gives ТЯГА its fake yt-dlp in PATH, FAKE_YTDLP set: the real one isn't brought in.)
-	if runtime.GOOS != "windows" || os.Getenv("FAKE_YTDLP") != "" {
-		return ""
+	if os.Getenv("FAKE_YTDLP") != "" {
+		return ytdlpBuild{}, false
 	}
-	return map[string]string{"amd64": "yt-dlp_win.zip", "arm64": "yt-dlp_win_arm64.zip"}[runtime.GOARCH]
+	b, ok := map[string]ytdlpBuild{
+		"windows/amd64": {"yt-dlp_win.zip", "yt-dlp.exe"},
+		"windows/arm64": {"yt-dlp_win_arm64.zip", "yt-dlp.exe"},
+		"linux/amd64":   {"yt-dlp_linux.zip", "yt-dlp_linux"},
+		"linux/arm64":   {"yt-dlp_linux_aarch64.zip", "yt-dlp_linux_aarch64"},
+	}[runtime.GOOS+"/"+runtime.GOARCH]
+	return b, ok
 }
 
-// setupUnpackedYtdlp installs or updates bin\yt-dlp and returns its yt-dlp.exe.
-func setupUnpackedYtdlp(zipName string) (string, error) {
+// setupUnpackedYtdlp installs or updates bin/yt-dlp and returns the program in it.
+func setupUnpackedYtdlp(b ytdlpBuild) (string, error) {
+	zipName := b.zip
 	dir := ytdlpDir()
-	exe := filepath.Join(dir, "yt-dlp.exe")
+	exe := filepath.Join(dir, b.exe)
 	stamp := filepath.Join(dir, "release.sha256") // the archive it was unpacked from
 	have := fileExists(exe)
 	if have {
@@ -93,13 +104,20 @@ func setupUnpackedYtdlp(zipName string) (string, error) {
 		os.RemoveAll(fresh)
 		return "", err
 	}
-	if !fileExists(filepath.Join(fresh, "yt-dlp.exe")) {
+	if !fileExists(filepath.Join(fresh, b.exe)) {
 		os.RemoveAll(fresh)
-		return "", errors.New("the archive has no yt-dlp.exe")
+		return "", errors.New("the archive has no " + b.exe)
 	}
 	if err := os.WriteFile(filepath.Join(fresh, "release.sha256"), []byte(want+"\n"), 0o644); err != nil {
 		os.RemoveAll(fresh)
 		return "", err
+	}
+	// On Linux the one-file yt-dlp is bin/yt-dlp, the unpacked folder's own name: it gives way.
+	if fileExists(dir) {
+		if err := os.Remove(dir); err != nil {
+			os.RemoveAll(fresh)
+			return "", err
+		}
 	}
 	if fileExists(exe) || dirExists(dir) {
 		if err := os.Rename(dir, old); err != nil { // (in use: the old one stays this time)
@@ -115,8 +133,11 @@ func setupUnpackedYtdlp(zipName string) (string, error) {
 		return "", err
 	}
 	os.RemoveAll(old)
-	// The one-file yt-dlp.exe ТЯГА used to keep in bin isn't needed any more.
-	os.Remove(filepath.Join(binDir, "yt-dlp.exe")) // (Windows only: the unpacked build is Windows's)
+	// The one-file yt-dlp.exe ТЯГА used to keep in bin isn't needed any more (on Linux it was
+	// removed above: it had the folder's name).
+	if p := filepath.Join(binDir, exeName("yt-dlp")); fileExists(p) {
+		os.Remove(p)
+	}
 	if have {
 		logf("yt-dlp updated")
 	} else {

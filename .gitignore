@@ -12,3 +12,4 @@ dist/
 
 # Everything TYAGA keeps next to itself (data.go)
 tyaga-data/
+.tyaga-data/

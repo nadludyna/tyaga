@@ -1,5 +1,5 @@
 # The Go side, on every pull request and push to main that touches it: formatting, vet, tests,
-# and that ТЯГА still builds for Windows, the system it's released for. A change to the docs,
+# and that ТЯГА still builds for Windows and Linux, the systems it's released for. A change to the docs,
 # the page or the stand alone doesn't run it (page.yml checks those).
 # `check` is required to merge, so on pull requests it must report every time: there the filter
 # is the `changes` job, not `paths` (a skipped job counts as passed; a workflow that never starts
@@ -83,4 +83,11 @@ jobs:
           for arch in amd64 arm64; do
             echo "windows/$arch"
             GOOS=windows GOARCH=$arch CGO_ENABLED=0 go build -tags production -o /dev/null .
+          done
+
+      - name: Build for Linux
+        run: |
+          for arch in amd64 arm64; do
+            echo "linux/$arch"
+            GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -tags production -o /dev/null .
           done

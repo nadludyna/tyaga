@@ -3,9 +3,11 @@ package main
 // Living without a console window. On Windows ТЯГА is built without a console,
 // so everything that used to be the console's job is done here:
 //   - messages go to tyaga-data\tyaga.log next to the program;
-//   - in the browser version (the test stand on Linux): a second launch doesn't start a second ТЯГА, it opens the page
-//     of the running one, and ТЯГА quits by itself when the page is closed and nothing is downloading anymore.
-// (The Windows window does its own single instance and quitting: window_windows.go.)
+//   - with the local server (Linux, the test stand): a second launch doesn't start a second ТЯГА,
+//     it asks the running one to bring up its page (showPage); in a browser tab ТЯГА quits by
+//     itself when the page is closed and nothing is downloading anymore.
+// (The Windows window does its own single instance and quitting: window_windows.go. The Linux
+// window and its tray: window_linux.go.)
 
 import (
 	"fmt"
@@ -36,7 +38,7 @@ func openLog() {
 // instanceFile holds the address of the running ТЯГА, so a second launch can find it.
 func instanceFile() string { return filepath.Join(dataDir, ".tyaga-running") }
 
-// alreadyRunning: if ТЯГА from this folder is already running, open its page and say true.
+// alreadyRunning: if ТЯГА from this folder is already running, have it show its page and say true.
 func alreadyRunning() bool {
 	data, err := os.ReadFile(instanceFile())
 	if err != nil {
@@ -47,18 +49,15 @@ func alreadyRunning() bool {
 	if err != nil || u.Host == "" {
 		return false
 	}
-	req, _ := http.NewRequest("GET", "http://"+u.Host+"/api/state", nil)
+	// The running one brings its own page up: on Linux it knows whether its window is open.
+	req, _ := http.NewRequest("POST", "http://"+u.Host+"/api/show", strings.NewReader("{}"))
 	req.Header.Set("X-Token", u.Query().Get("t"))
 	resp, err := (&http.Client{Timeout: 2 * time.Second}).Do(req)
 	if err != nil {
 		return false // the file is left over from a ТЯГА that was killed
 	}
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return false
-	}
-	openURL(address)
-	return true
+	return resp.StatusCode == http.StatusOK
 }
 
 // ---------------------------------------------------------------------------

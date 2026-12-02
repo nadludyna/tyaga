@@ -4,18 +4,21 @@
 // the program runs yt-dlp for them one at a time and reads its output, and the page asks
 // for progress every 0.7 s.
 // On Windows the page lives in ТЯГА's own window with a tray icon (window_windows.go),
-// served straight to the window with no network port. ТЯГА is a Windows app; on Linux
-// (the test stand, stand/) the program starts a tiny web server on this computer and the
-// page opens in a browser, and it quits by itself once the page is closed and the downloads
-// are finished (see app.go).
+// served straight to the window with no network port. On Linux the program starts a tiny web
+// server on this computer and the page opens as an app window of a Chromium-family browser,
+// with a tray icon too (window_linux.go). With -no-browser (the test stand, stand/) it's just
+// the server; otherwise without a window it opens in a browser tab and quits by itself once
+// the page is closed and the downloads are finished (see app.go).
 //
 // Only this computer can reach the server, and only the page that knows the token.
 package main
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"flag"
@@ -112,6 +115,7 @@ func main() {
 	out := flag.String("out", filepath.Join(home, "Downloads", "ТЯГА"), "folder for downloads")
 	noBrowser := flag.Bool("no-browser", false, "no window and no browser: just the server, its address is in the log")
 	loginWin := flag.Bool("login", false, "only the window for signing in to YouTube (the page opens it)")
+	desktop := flag.Bool("desktop", false, "Linux: print a launcher (.desktop file) for this copy of ТЯГА, to save where the desktop looks for them")
 	flag.Parse()
 
 	appDir = programDir()
@@ -131,6 +135,13 @@ func main() {
 	}
 	outPicked = outPicked || outGiven
 
+	// A launcher for the desktop's app menu: printed, not installed (ТЯГА writes only to its own
+	// folder; README has the command that saves it).
+	if *desktop {
+		fmt.Print(desktopEntry())
+		return
+	}
+
 	// The sign-in window (login.go): started by ТЯГА itself, closes when you close it.
 	if *loginWin {
 		runLogin()
@@ -148,28 +159,61 @@ func main() {
 	}
 	openLog()
 
-	// Local server: 127.0.0.1 only, the OS picks a free port.
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	// Local server: 127.0.0.1 only.
+	ln, err := listenLocal()
 	if err != nil {
 		fail("Could not start the server: " + err.Error())
 	}
 	localToken := randomToken()
 	address := fmt.Sprintf("http://%s/?t=%s", ln.Addr(), localToken)
+	pageAddress = address
 
 	os.WriteFile(instanceFile(), []byte(address), 0o600)
 
 	logf("ТЯГА %s is running. Files go to %s", version, filesGoTo())
-	logf("If the browser didn't open: %s", address)
-	logf("To quit: just close the page.")
+	logf("The page: %s", address)
 
 	loadQueue()
 	go keepQueue()
 	go setupTools()
 	if !*noBrowser {
-		openURL(address)
-		go quitWhenAbandoned() // with -no-browser nobody promised to keep a page open
+		startPage(address) // with -no-browser nobody promised to keep a page open
 	}
 	fail(http.Serve(ln, handler(localToken)).Error())
+}
+
+// pageAddress is the running server's page, with its token.
+var pageAddress string
+
+// startPage shows the page and keeps ТЯГА running while it's needed. Without a window of its
+// own: a browser tab, and ТЯГА quits once it's closed and nothing is downloading. Linux:
+// window_linux.go.
+var startPage = func(address string) {
+	logf("To quit: just close the page.")
+	openURL(address)
+	go quitWhenAbandoned()
+}
+
+// showPage brings the page up again (a second launch, see alreadyRunning).
+var showPage = func() { openURL(pageAddress) }
+
+// listenLocal opens the server's port on 127.0.0.1: the same port every time for the same
+// folder (one of ten picked from folderID), so the page's address stays the same and so does
+// what it remembers (theme, language, switches: the browser keeps them per address). If all
+// ten are taken, any free one.
+func listenLocal() (net.Listener, error) {
+	base := 20000 + int(binary.BigEndian.Uint16(sum16(folderID())))%40000
+	for i := range 10 {
+		if ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", base+i)); err == nil {
+			return ln, nil
+		}
+	}
+	return net.Listen("tcp", "127.0.0.1:0")
+}
+
+func sum16(s string) []byte {
+	h := sha256.Sum256([]byte(s))
+	return h[:2]
 }
 
 // programDir is the folder with the exe. Under "go run" the exe sits in a temp folder,
@@ -356,6 +400,8 @@ func handler(token string) http.Handler {
 		case "/api/tray": // the tray menu's buttons
 			writeJSON(w, trayAction(body.Text))
 			return
+		case "/api/show": // a second launch: bring up the page of this one
+			showPage()
 		case "/api/quit":
 			writeJSON(w, map[string]bool{"ok": true})
 			go func() { time.Sleep(200 * time.Millisecond); quit() }() // let the answer reach the page first

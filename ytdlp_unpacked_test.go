@@ -30,6 +30,12 @@ func fakeRelease(t *testing.T, files map[string]string) (zipBytes []byte, sum st
 }
 
 func TestUnpackedYtdlp(t *testing.T) {
+	for _, b := range []ytdlpBuild{{"yt-dlp_win.zip", "yt-dlp.exe"}, {"yt-dlp_linux.zip", "yt-dlp_linux"}} {
+		t.Run(b.zip, func(t *testing.T) { testUnpackedYtdlp(t, b) })
+	}
+}
+
+func testUnpackedYtdlp(t *testing.T, b ytdlpBuild) {
 	oldBin, oldRel := binDir, ytdlpRelease
 	defer func() { binDir, ytdlpRelease = oldBin, oldRel }()
 	binDir = t.TempDir()
@@ -46,7 +52,7 @@ func TestUnpackedYtdlp(t *testing.T) {
 		switch r.URL.Path {
 		case "/SHA2-256SUMS":
 			w.Write([]byte(sums))
-		case "/yt-dlp_win.zip":
+		case "/" + b.zip:
 			zipGets.Add(1)
 			w.Write(archive)
 		default:
@@ -57,28 +63,29 @@ func TestUnpackedYtdlp(t *testing.T) {
 	ytdlpRelease = srv.URL + "/"
 	release := func(version string) {
 		var sum string
-		archive, sum = fakeRelease(t, map[string]string{"yt-dlp.exe": "exe " + version, "_internal/base_library.zip": "lib " + version})
-		sums = "1111111111111111111111111111111111111111111111111111111111111111  yt-dlp.exe\n" + sum + "  yt-dlp_win.zip\n"
+		archive, sum = fakeRelease(t, map[string]string{b.exe: "exe " + version, "_internal/base_library.zip": "lib " + version})
+		sums = "1111111111111111111111111111111111111111111111111111111111111111  yt-dlp.exe\n" + sum + "  " + b.zip + "\n"
 	}
 	read := func(p string) string { b, _ := os.ReadFile(p); return string(b) }
 
-	// The first start: installed; the one-file yt-dlp.exe of before goes.
-	os.WriteFile(filepath.Join(binDir, "yt-dlp.exe"), []byte("old one-file"), 0o755)
+	// The first start: installed; the one-file yt-dlp of before goes.
+	oneFile := filepath.Join(binDir, exeName("yt-dlp"))
+	os.WriteFile(oneFile, []byte("old one-file"), 0o755)
 	release("1")
-	exe, err := setupUnpackedYtdlp("yt-dlp_win.zip")
+	exe, err := setupUnpackedYtdlp(b)
 	if err != nil || read(exe) != "exe 1" || read(filepath.Join(ytdlpDir(), "_internal", "base_library.zip")) != "lib 1" {
 		t.Fatalf("not installed: %v, %q", err, read(exe))
 	}
-	if fileExists(filepath.Join(binDir, "yt-dlp.exe")) {
+	if fileExists(oneFile) {
 		t.Error("the old one-file yt-dlp should be gone")
 	}
 	// The next start, no new release: nothing downloaded.
-	if _, err := setupUnpackedYtdlp("yt-dlp_win.zip"); err != nil || zipGets.Load() != 1 {
+	if _, err := setupUnpackedYtdlp(b); err != nil || zipGets.Load() != 1 {
 		t.Errorf("downloaded again without a new release (%d), %v", zipGets.Load(), err)
 	}
 	// A new release: brought up to date, nothing of the old one left over.
 	release("2")
-	if exe, err := setupUnpackedYtdlp("yt-dlp_win.zip"); err != nil || read(exe) != "exe 2" {
+	if exe, err := setupUnpackedYtdlp(b); err != nil || read(exe) != "exe 2" {
 		t.Errorf("not updated: %v, %q", err, read(exe))
 	}
 	if dirExists(ytdlpDir()+".old") || dirExists(ytdlpDir()+".new") {
@@ -86,7 +93,7 @@ func TestUnpackedYtdlp(t *testing.T) {
 	}
 	// Offline: what's there is used.
 	down = true
-	if exe, err := setupUnpackedYtdlp("yt-dlp_win.zip"); err != nil || read(exe) != "exe 2" {
+	if exe, err := setupUnpackedYtdlp(b); err != nil || read(exe) != "exe 2" {
 		t.Errorf("offline: %v, %q", err, read(exe))
 	}
 	down = false
@@ -94,15 +101,15 @@ func TestUnpackedYtdlp(t *testing.T) {
 	// A damaged download on a first install: an error (the old way takes over), nothing half-made.
 	os.RemoveAll(ytdlpDir())
 	release("3")
-	sums = "2222222222222222222222222222222222222222222222222222222222222222  yt-dlp_win.zip\n"
-	if _, err := setupUnpackedYtdlp("yt-dlp_win.zip"); err == nil || dirExists(ytdlpDir()) {
+	sums = "2222222222222222222222222222222222222222222222222222222222222222  " + b.zip + "\n"
+	if _, err := setupUnpackedYtdlp(b); err == nil || dirExists(ytdlpDir()) {
 		t.Errorf("a checksum mismatch should fail and leave nothing: %v", err)
 	}
 
 	// An archive with a name pointing outside the folder is refused.
-	evil, sum := fakeRelease(t, map[string]string{"yt-dlp.exe": "x", "../escaped.txt": "x"})
-	archive, sums = evil, sum+"  yt-dlp_win.zip\n"
-	if _, err := setupUnpackedYtdlp("yt-dlp_win.zip"); err == nil {
+	evil, sum := fakeRelease(t, map[string]string{b.exe: "x", "../escaped.txt": "x"})
+	archive, sums = evil, sum+"  "+b.zip+"\n"
+	if _, err := setupUnpackedYtdlp(b); err == nil {
 		t.Error("an archive writing outside its folder should be refused")
 	}
 	if fileExists(filepath.Join(binDir, "escaped.txt")) || fileExists(filepath.Join(filepath.Dir(binDir), "escaped.txt")) {

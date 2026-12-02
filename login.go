@@ -10,11 +10,13 @@ package main
 //     working after a while.
 //  2. Not signed in there: Google's sign-in page opens in that browser (your saved password is
 //     right there), and ТЯГА checks every few seconds until you're in. Nothing to close.
-//  3. A browser yt-dlp can't read (Chrome and Edge lock their cookies on Windows since 2024):
-//     ТЯГА's own sign-in window (runLogin, -login), a web view with its own data folder. It
-//     closes by itself once YouTube opens with an account; then yt-dlp reads that folder (the
-//     same Chromium format as Chrome's) into youtube-cookies.txt, which downloads use. The
-//     window has to be gone first: while it's open, its cookie database is locked.
+//  3. A browser yt-dlp can't read (Chrome and Edge lock their cookies on Windows since 2024; on
+//     Linux a Chromium whose cookies are locked with the keyring, which yt-dlp's Linux build
+//     can't open): ТЯГА's own sign-in window (runLogin, -login), a web view (Linux: an app
+//     window of the browser) with its own data folder. It closes by itself once YouTube opens
+//     with an account; then yt-dlp reads that folder (loginProfile, the same Chromium format as
+//     Chrome's) into youtube-cookies.txt, which downloads use. The window has to be gone first:
+//     while it's open, its cookie database is locked.
 // A youtube-cookies.txt put next to the program by hand works too, as before.
 
 import (
@@ -178,14 +180,14 @@ func takeCookies() string {
 	if !tools.ready() {
 		return "ТЯГА is still getting ready. Sign in again once it's done."
 	}
-	if !fileExists(loginProfile()) {
+	if !dirExists(loginProfile()) {
 		return "" // the window was closed before anything loaded: nothing to say
 	}
 	tmp := cookiesFile + ".new"
 	os.Remove(tmp)
 	// No link: yt-dlp complains that a link is missing, but it still reads the cookies and
 	// saves them to the --cookies file on the way out.
-	cmd := exec.Command(tools.ytdlp, append(cacheArgs(), "--cookies-from-browser", "chrome:"+loginProfile(), "--cookies", tmp)...)
+	cmd := exec.Command(tools.ytdlp, append(cacheArgs(), "--cookies-from-browser", loginCookies(), "--cookies", tmp)...)
 	cmd.Env = toolEnv()
 	hideWindow(cmd)
 	out, _ := cmd.CombinedOutput()
@@ -261,9 +263,6 @@ func logout() {
 	}
 	logf("Signed out of YouTube.")
 }
-
-// loginProfile is the sign-in window's browser profile, where yt-dlp finds the cookies.
-func loginProfile() string { return filepath.Join(loginDir(), "EBWebView", "Default") }
 
 // loginState is what the page gets about signing in.
 func loginState() map[string]any {

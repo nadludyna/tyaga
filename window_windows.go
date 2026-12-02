@@ -440,6 +440,12 @@ func runLogin() {
 // loginDir is the sign-in window's web view data, next to the main window's.
 func loginDir() string { return filepath.Join(dataDir, "login") }
 
+// loginProfile is the sign-in window's browser profile (a folder), where yt-dlp finds the cookies.
+func loginProfile() string { return filepath.Join(loginDir(), "EBWebView", "Default") }
+
+// loginCookies is how yt-dlp is told to read them.
+func loginCookies() string { return "chrome:" + loginProfile() }
+
 // ---------------------------------------------------------------------------
 //  A message from the tray icon
 // ---------------------------------------------------------------------------
@@ -546,3 +552,6 @@ func (t *taskbarList) set(hwnd uintptr, state, value int) {
 		syscall.SyscallN(t.vtbl[9], self, hwnd, uintptr(value), 100) // SetProgressValue
 	}
 }
+
+// desktopEntry: a Linux launcher; Windows has none to print.
+func desktopEntry() string { return "" }

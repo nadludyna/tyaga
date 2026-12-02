@@ -109,10 +109,10 @@ func TestVideoID(t *testing.T) {
 	}
 }
 
-// Not picked: audio to Windows' Music, video to Videos. Picked: that folder, sorted.
+// Not picked: audio to the system's Music, video to Videos. Picked: that folder, sorted.
 func TestDirFor(t *testing.T) {
 	if mediaDir(true) == "" {
-		t.Skip("Windows' own folders: Windows only")
+		t.Skip("no Music and Videos folders on this system")
 	}
 	oldOut, oldPicked := outDir, outPicked
 	defer func() { outDir, outPicked = oldOut, oldPicked }()
