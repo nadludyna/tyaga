@@ -160,6 +160,9 @@ and `ci.js`, `scenarios.js` and `snapshot.js` take it too.
 - ffmpeg's Linux builds are `.tar.xz` packed with a 256 MB dictionary: the xz reader needs
   `DictCap` raised (`untarFiles`).
 - The Linux test stand sets `FAKE_YTDLP`: then ТЯГА downloads none of its tools (`ownTools`).
+- Hyprland's socket changed language: from 0.57 "dispatch X" runs Lua `hl.dispatch(X)` and the
+  old "dispatch setfloating address:…" is an error. Every dispatch has both forms (`hyprAct` in
+  `window_linux.go`); `TestHyprWindow` runs both against a stand-in socket.
 - Mock data hides real problems: a demo page is not a test, use the stand. The fake yt-dlp's
   output is copied from the real one; when the real output changes, update the fake.
 

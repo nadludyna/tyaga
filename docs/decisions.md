@@ -58,7 +58,9 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 - **Hyprland works the window through its control socket** (dispatches, not window rules): it
   floats, centred, 653 px wide and as tall as the page asks; × closes it, the pin keeps it on
   every workspace; no minimise (Hyprland has none). The window is found by its browser's process,
-  not its name. Rejected: a rule in `hyprland.conf` (ТЯГА doesn't write outside its folder, and
+  not its name. Dispatches go in the language the socket speaks, asked once (`eval`): hyprlang up
+  to 0.54, Lua from 0.55 (only Lua from 0.57: the old form failed there, the window stayed a tile
+  and × did nothing; seen on the owner's Omarchy, Hyprland 0.57.2). Rejected: a rule in `hyprland.conf` (ТЯГА doesn't write outside its folder, and
   the rule syntax changed in Hyprland 0.53, 0.55 and 0.57), tiling it (the page is a compact
   window; a tile left an empty half screen). Other desktops: their own title bar, the page sizes
   its window with `resizeTo`.

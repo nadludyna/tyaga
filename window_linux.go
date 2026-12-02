@@ -106,7 +106,7 @@ func openWindow() {
 		addr := win.addr
 		win.Unlock()
 		if addr != "" {
-			hypr("dispatch focuswindow address:" + addr)
+			hyprDo(hyprFocus(addr))
 		}
 		return
 	}
@@ -388,15 +388,79 @@ func hypr(req string) (string, error) {
 	return string(b), err
 }
 
-// hyprDo runs dispatches in one go and logs what Hyprland didn't take.
-func hyprDo(cmds ...string) {
-	if len(cmds) == 0 {
-		return
+// A dispatch in both of Hyprland's languages. Up to 0.54 the socket took hyprlang
+// ("dispatch setfloating address:0x…"); since 0.55 the config can be Lua, and from 0.57 it is
+// only Lua: "dispatch X" runs hl.dispatch(X), and the old form is an error.
+type hyprAct struct{ old, lua string }
+
+func luaWindow(addr string) string { return `window="address:` + addr + `"` }
+
+func hyprFloat(addr string) hyprAct {
+	return hyprAct{"dispatch setfloating address:" + addr, `dispatch hl.dsp.window.float({action="enable",` + luaWindow(addr) + `})`}
+}
+
+func hyprResize(addr string, w, h int) hyprAct {
+	return hyprAct{fmt.Sprintf("dispatch resizewindowpixel exact %d %d,address:%s", w, h, addr),
+		fmt.Sprintf(`dispatch hl.dsp.window.resize({x=%d,y=%d,%s})`, w, h, luaWindow(addr))}
+}
+
+func hyprMove(addr string, x, y int) hyprAct {
+	return hyprAct{fmt.Sprintf("dispatch movewindowpixel exact %d %d,address:%s", x, y, addr),
+		fmt.Sprintf(`dispatch hl.dsp.window.move({x=%d,y=%d,%s})`, x, y, luaWindow(addr))}
+}
+
+// hyprPin flips the pin (send it only when the window's pin isn't what's wanted: the old
+// dispatcher can only toggle).
+func hyprPin(addr string, on bool) hyprAct {
+	action := map[bool]string{true: "enable", false: "disable"}[on]
+	return hyprAct{"dispatch pin address:" + addr, `dispatch hl.dsp.window.pin({action="` + action + `",` + luaWindow(addr) + `})`}
+}
+
+func hyprClose(addr string) hyprAct {
+	return hyprAct{"dispatch closewindow address:" + addr, `dispatch hl.dsp.window.close({` + luaWindow(addr) + `})`}
+}
+
+func hyprFocus(addr string) hyprAct {
+	return hyprAct{"dispatch focuswindow address:" + addr, `dispatch hl.dsp.focus({` + luaWindow(addr) + `})`}
+}
+
+// hyprLua: Hyprland's config is Lua, so dispatches are Lua too. Asked once per Hyprland: "eval"
+// answers "ok" only with a Lua config (a hyprlang one says so; before 0.55 there's no eval).
+func hyprLua() bool {
+	sock := hyprSocket()
+	if v, ok := hyprLuaSeen.Load(sock); ok {
+		return v.(bool)
+	}
+	out, err := hypr("eval return true")
+	if err != nil {
+		return false
+	}
+	lua := strings.TrimSpace(out) == "ok"
+	hyprLuaSeen.Store(sock, lua)
+	return lua
+}
+
+var hyprLuaSeen sync.Map // Hyprland's socket → whether it speaks Lua
+
+// hyprDo runs dispatches in one go, in the language this Hyprland speaks. Every one answers
+// "ok"; anything else is logged, and the result is false.
+func hyprDo(acts ...hyprAct) bool {
+	if len(acts) == 0 {
+		return true
+	}
+	cmds := make([]string, len(acts))
+	for i, a := range acts {
+		cmds[i] = a.old
+		if hyprLua() {
+			cmds[i] = a.lua
+		}
 	}
 	out, err := hypr("[[BATCH]]" + strings.Join(cmds, ";"))
 	if err != nil || strings.Trim(strings.ReplaceAll(out, "ok", ""), " \n") != "" {
 		logf("Hyprland: %q → %q %v", cmds, out, err)
+		return false
 	}
+	return true
 }
 
 type hyprClient struct {
@@ -500,25 +564,25 @@ func findWindow(pid int) (hyprClient, bool) {
 }
 
 // floatCentred floats the window, w×h (as much of h as the screen has), centred on its screen.
-func floatCentred(c hyprClient, w, h int, pin bool) int {
+// It returns the height, and whether Hyprland did it all.
+func floatCentred(c hyprClient, w, h int, pin bool) (int, bool) {
 	m, _ := hyprMonitorOf(c.Monitor)
 	ax, ay, aw, ah := m.area()
 	if ah > 0 {
 		h = min(h, ah-16)
 	}
-	cmds := []string{}
+	acts := []hyprAct{}
 	if !c.Floating {
-		cmds = append(cmds, "dispatch setfloating address:"+c.Address)
+		acts = append(acts, hyprFloat(c.Address))
 	}
-	cmds = append(cmds, fmt.Sprintf("dispatch resizewindowpixel exact %d %d,address:%s", w, h, c.Address))
+	acts = append(acts, hyprResize(c.Address, w, h))
 	if aw > 0 {
-		cmds = append(cmds, fmt.Sprintf("dispatch movewindowpixel exact %d %d,address:%s", ax+(aw-w)/2, ay+(ah-h)/2, c.Address))
+		acts = append(acts, hyprMove(c.Address, ax+(aw-w)/2, ay+(ah-h)/2))
 	}
 	if pin != c.Pinned {
-		cmds = append(cmds, "dispatch pin address:"+c.Address)
+		acts = append(acts, hyprPin(c.Address, pin))
 	}
-	hyprDo(cmds...)
-	return h
+	return h, hyprDo(acts...)
 }
 
 // placeWindow floats ТЯГА's window at the page's width and height, centred.
@@ -534,8 +598,11 @@ func placeWindow(pid int) {
 	if h < 120 || h > winHeight+200 {
 		h = winHeight
 	}
-	h = floatCentred(c, winWidth, h, pin)
-	logf("Window: floating on Hyprland, %d×%d (%s)", winWidth, h, c.Class)
+	if h, ok := floatCentred(c, winWidth, h, pin); ok {
+		logf("Window: floating on Hyprland, %d×%d (%s)", winWidth, h, c.Class)
+	} else {
+		logf("Window: Hyprland didn't float it (%s)", c.Class)
+	}
 }
 
 // windowControl is what the page's own window buttons ask (Hyprland; elsewhere the desktop's
@@ -554,14 +621,14 @@ func windowControl(action string, n int) {
 		fitWindow(n, first)
 	case "close":
 		if c, ok := myWindow(); ok {
-			hyprDo("dispatch closewindow address:" + c.Address)
+			hyprDo(hyprClose(c.Address))
 		}
 	case "top": // the pin: on every workspace (a floating window is over the others already)
 		win.Lock()
 		win.pinned = n == 1
 		win.Unlock()
 		if c, ok := myWindow(); ok && c.Pinned != (n == 1) {
-			hyprDo("dispatch pin address:" + c.Address)
+			hyprDo(hyprPin(c.Address, n == 1))
 		}
 	}
 }
@@ -583,13 +650,13 @@ func fitWindow(n int, centre bool) {
 	if want == c.Size[1] {
 		return
 	}
-	cmds := []string{fmt.Sprintf("dispatch resizewindowpixel exact %d %d,address:%s", winWidth, want, c.Address)}
+	acts := []hyprAct{hyprResize(c.Address, winWidth, want)}
 	if centre && ok && ah > 0 {
-		cmds = append(cmds, fmt.Sprintf("dispatch movewindowpixel exact %d %d,address:%s", c.At[0], ay+(ah-want)/2, c.Address))
+		acts = append(acts, hyprMove(c.Address, c.At[0], ay+(ah-want)/2))
 	} else if bottom := ay + ah - 8; ok && ah > 0 && c.At[1]+want > bottom {
-		cmds = append(cmds, fmt.Sprintf("dispatch movewindowpixel exact %d %d,address:%s", c.At[0], max(ay+8, bottom-want), c.Address))
+		acts = append(acts, hyprMove(c.Address, c.At[0], max(ay+8, bottom-want)))
 	}
-	hyprDo(cmds...)
+	hyprDo(acts...)
 }
 
 // ---------------------------------------------------------------------------
@@ -616,7 +683,7 @@ func runLogin() {
 	dir := loginDir()
 	if pid := profileOwner(dir); pid != 0 { // open already (Sign in clicked again): bring it up
 		if c, ok := hyprClientOf(pid); ok {
-			hyprDo("dispatch focuswindow address:" + c.Address)
+			hyprDo(hyprFocus(c.Address))
 		}
 		return
 	}

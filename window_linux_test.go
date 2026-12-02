@@ -11,6 +11,8 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -182,8 +184,10 @@ func TestNotify(t *testing.T) {
 }
 
 // A stand-in for Hyprland's control socket: one window (tiled until floated), one screen at 125 %
-// with a bar on top, and every dispatch written down.
-func fakeHyprland(t *testing.T, pid int) *[]string {
+// with a bar on top, and every dispatch written down in one form ("resize 653 500"), whichever
+// language it came in. lua: Hyprland 0.57, where the socket's dispatches are Lua and the old
+// form is an error (the answer is copied from a real one); else before 0.55, with no eval.
+func fakeHyprland(t *testing.T, pid int, lua bool) *[]string {
 	dir := t.TempDir()
 	t.Setenv("XDG_RUNTIME_DIR", dir)
 	t.Setenv("HYPRLAND_INSTANCE_SIGNATURE", "test")
@@ -193,9 +197,71 @@ func fakeHyprland(t *testing.T, pid int) *[]string {
 		t.Skip(err)
 	}
 	t.Cleanup(func() { ln.Close() })
+	luaDsp := regexp.MustCompile(`^dispatch hl\.dsp\.(window\.\w+|focus)\(\{(.*)\}\)$`)
+	luaField := regexp.MustCompile(`(\w+)=("[^"]*"|-?\d+)`)
 	var mu sync.Mutex
 	done := []string{}
 	c := hyprClient{Address: "0x5", Mapped: true, At: [2]int{0, 30}, Size: [2]int{1536, 834}, Pid: pid, Class: "chrome-tyaga.localhost__-Default"}
+	// one dispatch, done to c: what it did ("" = not understood), and the socket's answer
+	do := func(d string) (string, string) {
+		var x, y int
+		var addr string
+		if lua {
+			m := luaDsp.FindStringSubmatch(d)
+			if m == nil {
+				return "", "error: 3 [string \"return hl.dispatch(...\"]:1: ')' expected near 'address'\n\n → Note: dispatch in lua is a shorthand for hl.dispatch(...), your syntax might need to be updated."
+			}
+			f := map[string]string{}
+			for _, kv := range luaField.FindAllStringSubmatch(m[2], -1) {
+				f[kv[1]] = strings.Trim(kv[2], `"`)
+			}
+			if f["window"] != "address:"+c.Address {
+				return "", "error: window not found"
+			}
+			x, _ = strconv.Atoi(f["x"])
+			y, _ = strconv.Atoi(f["y"])
+			switch m[1] {
+			case "window.float":
+				c.Floating = f["action"] == "enable"
+				return "float", "ok"
+			case "window.resize":
+				c.Size = [2]int{x, y}
+				return fmt.Sprintf("resize %d %d", x, y), "ok"
+			case "window.move":
+				c.At = [2]int{x, y}
+				return fmt.Sprintf("move %d %d", x, y), "ok"
+			case "window.pin":
+				c.Pinned = f["action"] == "enable"
+				return "pin " + f["action"], "ok"
+			case "window.close":
+				return "close", "ok"
+			case "focus":
+				return "focus", "ok"
+			}
+			return "", "error"
+		}
+		if _, err := fmt.Sscanf(d, "dispatch resizewindowpixel exact %d %d,address:%s", &x, &y, &addr); err == nil && addr == "0x5" {
+			c.Size = [2]int{x, y}
+			return fmt.Sprintf("resize %d %d", x, y), "ok"
+		}
+		if _, err := fmt.Sscanf(d, "dispatch movewindowpixel exact %d %d,address:%s", &x, &y, &addr); err == nil && addr == "0x5" {
+			c.At = [2]int{x, y}
+			return fmt.Sprintf("move %d %d", x, y), "ok"
+		}
+		switch d {
+		case "dispatch setfloating address:0x5":
+			c.Floating = true
+			return "float", "ok"
+		case "dispatch pin address:0x5":
+			c.Pinned = !c.Pinned
+			return map[bool]string{true: "pin enable", false: "pin disable"}[c.Pinned], "ok"
+		case "dispatch closewindow address:0x5":
+			return "close", "ok"
+		case "dispatch focuswindow address:0x5":
+			return "focus", "ok"
+		}
+		return "", "Invalid dispatcher"
+	}
 	go func() {
 		for {
 			conn, err := ln.Accept()
@@ -211,21 +277,18 @@ func fakeHyprland(t *testing.T, pid int) *[]string {
 				json.NewEncoder(conn).Encode([]hyprClient{c})
 			case req == "j/monitors":
 				conn.Write([]byte(`[{"id":0,"x":0,"y":0,"width":1920,"height":1080,"scale":1.25,"transform":0,"reserved":[0,30,0,0]}]`))
+			case req == "eval return true":
+				conn.Write([]byte(map[bool]string{true: "ok", false: "unknown request"}[lua]))
 			default:
+				replies := []string{}
 				for _, d := range strings.Split(strings.TrimPrefix(req, "[[BATCH]]"), ";") {
-					done = append(done, d)
-					var x, y int
-					if _, err := fmt.Sscanf(d, "dispatch resizewindowpixel exact %d %d", &x, &y); err == nil {
-						c.Size = [2]int{x, y}
-					} else if _, err := fmt.Sscanf(d, "dispatch movewindowpixel exact %d %d", &x, &y); err == nil {
-						c.At = [2]int{x, y}
-					} else if strings.HasPrefix(d, "dispatch setfloating") {
-						c.Floating = true
-					} else if strings.HasPrefix(d, "dispatch pin") {
-						c.Pinned = !c.Pinned
+					what, answer := do(d)
+					if what != "" {
+						done = append(done, what)
 					}
-					conn.Write([]byte("ok"))
+					replies = append(replies, answer)
 				}
+				conn.Write([]byte(strings.Join(replies, "\n\n\n")))
 			}
 			mu.Unlock()
 			conn.Close()
@@ -236,38 +299,38 @@ func fakeHyprland(t *testing.T, pid int) *[]string {
 
 // On Hyprland the window floats at the page's size, centred in the screen's free area (a 125 %
 // laptop: 1536×864, a 30 px bar), the first size the page asks centres it again, later ones keep
-// its top edge, and the pin and × work it.
+// its top edge, and the pin and × work it: on Hyprland 0.57, whose socket only takes Lua (the old
+// dispatches all failed there: the window stayed a tile and × did nothing), and before 0.55.
 func TestHyprWindow(t *testing.T) {
-	done := fakeHyprland(t, 4242)
+	for _, lua := range []bool{true, false} {
+		t.Run(map[bool]string{true: "0.57 Lua", false: "0.54 hyprlang"}[lua], func(t *testing.T) { testHyprWindow(t, lua) })
+	}
+}
+
+func testHyprWindow(t *testing.T, lua bool) {
+	done := fakeHyprland(t, 4242, lua)
 	savedData := dataDir
 	dataDir = t.TempDir()
 	t.Cleanup(func() { dataDir = savedData; win.addr, win.height, win.settled, win.pinned = "", 0, false, false })
 	win.height = 500
 	placeWindow(4242)
-	want := []string{"dispatch setfloating address:0x5", "dispatch resizewindowpixel exact 653 500,address:0x5", "dispatch movewindowpixel exact 441 197,address:0x5"}
-	if strings.Join(*done, "|") != strings.Join(want, "|") {
-		t.Fatalf("placing:\n got %q\nwant %q", *done, want)
+	check := func(what string, want ...string) {
+		t.Helper()
+		if strings.Join(*done, "|") != strings.Join(want, "|") {
+			t.Fatalf("%s:\n got %q\nwant %q", what, *done, want)
+		}
+		*done = nil
 	}
-	*done = nil
+	check("placing", "float", "resize 653 500", "move 441 197")
 	windowControl("height", 600)  // the page's first size: centred
 	windowControl("height", 700)  // then the top edge stays
 	windowControl("height", 2000) // more than the screen has: moved up to fit
-	want = []string{
-		"dispatch resizewindowpixel exact 653 600,address:0x5", "dispatch movewindowpixel exact 441 147,address:0x5",
-		"dispatch resizewindowpixel exact 653 700,address:0x5",
-		"dispatch resizewindowpixel exact 653 818,address:0x5", "dispatch movewindowpixel exact 441 38,address:0x5",
-	}
-	if strings.Join(*done, "|") != strings.Join(want, "|") {
-		t.Fatalf("sizing:\n got %q\nwant %q", *done, want)
-	}
-	*done = nil
+	check("sizing", "resize 653 600", "move 441 147", "resize 653 700", "resize 653 818", "move 441 38")
 	windowControl("top", 1)
-	windowControl("top", 1) // pinned already: no second toggle
+	windowControl("top", 1) // pinned already: nothing more
+	windowControl("top", 0)
 	windowControl("close", 0)
-	want = []string{"dispatch pin address:0x5", "dispatch closewindow address:0x5"}
-	if strings.Join(*done, "|") != strings.Join(want, "|") {
-		t.Fatalf("pin and ×:\n got %q\nwant %q", *done, want)
-	}
+	check("pin and ×", "pin enable", "pin disable", "close")
 	if loadSettings().Height != 2000 {
 		t.Error("the page's height should be kept for the next start")
 	}
