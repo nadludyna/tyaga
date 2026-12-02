@@ -407,10 +407,12 @@ func untarFiles(archive string, want []string) error {
 		if err != nil {
 			return err
 		}
-		if h.Typeflag != tar.TypeReg || !slices.Contains(want, path.Base(h.Name)) {
+		i := slices.Index(want, path.Base(h.Name))
+		if h.Typeflag != tar.TypeReg || i < 0 {
 			continue
 		}
-		if err := writeExe(tr, filepath.Join(binDir, path.Base(h.Name))); err != nil {
+		// Named by the list, not by the archive: nothing in it chooses where a file goes.
+		if err := writeExe(tr, filepath.Join(binDir, want[i])); err != nil {
 			return err
 		}
 		found++

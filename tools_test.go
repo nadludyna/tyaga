@@ -106,3 +106,32 @@ func TestLiveToolDownloads(t *testing.T) {
 		t.Logf("%s: %s", tool.name, bytes.SplitN(out, []byte("\n"), 2)[0])
 	}
 }
+
+// An archive whose entries point outside bin ("../", an absolute path) can't put a file there.
+func TestUntarFilesStaysInBin(t *testing.T) {
+	old := binDir
+	defer func() { binDir = old }()
+	root := t.TempDir()
+	binDir = filepath.Join(root, "bin")
+	os.MkdirAll(binDir, 0o755)
+	var buf bytes.Buffer
+	xw, _ := xz.NewWriter(&buf)
+	tw := tar.NewWriter(xw)
+	for _, name := range []string{"../ffmpeg", "/tmp/ffprobe", "x/../../ffmpeg"} {
+		tw.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: 4, Typeflag: tar.TypeReg})
+		tw.Write([]byte("evil"))
+	}
+	tw.Close()
+	xw.Close()
+	archive := filepath.Join(root, "a.tar.xz")
+	os.WriteFile(archive, buf.Bytes(), 0o644)
+	untarFiles(archive, []string{"ffmpeg", "ffprobe"})
+	if fileExists(filepath.Join(root, "ffmpeg")) {
+		t.Fatal("a file got out of bin")
+	}
+	for _, n := range []string{"ffmpeg", "ffprobe"} { // by their names they're these: into bin
+		if b, _ := os.ReadFile(filepath.Join(binDir, n)); string(b) != "evil" {
+			t.Errorf("%s should be in bin: %q", n, b)
+		}
+	}
+}
