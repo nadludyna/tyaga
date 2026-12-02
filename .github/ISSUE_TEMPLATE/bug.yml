@@ -1,0 +1,32 @@
+name: Something broke
+description: It does something it shouldn't, or doesn't do what it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: And what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to get there
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. See …
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Version (or the site), system, browser.
+      placeholder: v1.2.0, Windows 11 · or Firefox 140 on the site
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: A screenshot, the log, a link. Drop files right here.
