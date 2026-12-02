@@ -6,17 +6,18 @@
 
 <p align="center">
   <b>Paste a YouTube link, get a file.</b><br><br>
-  <a href="../../releases/latest"><b>Download for Windows →</b></a>
+  <a href="../../releases/latest"><b>Download for Windows and Linux →</b></a>
 </p>
 
 <p align="center">
   <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/nadludyna/tyaga?style=flat-square&label=release&labelColor=101510&color=ff6b2c" alt="Latest release"></a>
   <a href="../../actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/nadludyna/tyaga/ci.yml?style=flat-square&label=tests&labelColor=101510" alt="Tests"></a>
   <img src="https://img.shields.io/badge/WINDOWS_10_%C2%B7_11-101510?style=flat-square" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/LINUX-101510?style=flat-square" alt="Linux">
   <a href="LICENSE"><img src="https://img.shields.io/badge/MIT-101510?style=flat-square" alt="License: MIT"></a>
 </p>
 
-ТЯГА downloads video and music from YouTube. Paste links in any form, see what you'll get and the estimated file size, pick video or audio, and get clean files with proper tags and real album covers. One small portable program for Windows: no installation, nothing left behind. The downloading itself is done by [yt-dlp](https://github.com/yt-dlp/yt-dlp).
+ТЯГА downloads video and music from YouTube. Paste links in any form, see what you'll get and the estimated file size, pick video or audio, and get clean files with proper tags and real album covers. One small portable program for Windows and Linux: no installation, nothing left behind. The downloading itself is done by [yt-dlp](https://github.com/yt-dlp/yt-dlp).
 
 <p align="center">
   <img src="docs/screenshot.png" width="640" alt="ТЯГА's window: the links box, one row of options, a finished song with its cover and a video downloading on the fishing line">
@@ -32,6 +33,18 @@
 
 On first launch ТЯГА downloads yt-dlp, ffmpeg and Deno from their official GitHub releases (about 250 MB, once), verifies each against its published checksum, and stores them next to itself.
 
+**On Linux** (made on and for [Omarchy](https://omarchy.org), works on any desktop):
+
+1. Download `linux-amd64` (or `linux-arm64`) from [Releases](../../releases/latest) and unpack it into a folder of your own, e.g. `~/Apps`.
+2. Run `tyaga`. It needs a Chromium-family browser installed (Chromium, Chrome, Brave, Edge, Vivaldi): ТЯГА's window is its app window, with a profile of its own. ffmpeg and Deno from your package manager are used if they're there; otherwise ТЯГА downloads them, as on Windows. yt-dlp is always its own copy, kept up to date (distribution packages lag behind YouTube's changes).
+3. To have ТЯГА in the app launcher (Walker in Omarchy), let it write its launcher once:
+
+```bash
+~/Apps/tyaga/tyaga -desktop > ~/.local/share/applications/tyaga.desktop
+```
+
+On Hyprland the window floats by itself, centred, 653 px wide and as tall as the list needs: ТЯГА asks Hyprland through its control socket, so nothing has to go into `hyprland.conf`. On other desktops the window has the desktop's own title bar.
+
 ---
 
 ### // What it does
@@ -42,27 +55,27 @@ On first launch ТЯГА downloads yt-dlp, ffmpeg and Deno from their official G
 - **Music:** MP3 (the default) or the original audio (M4A), clean tags, and the cover of the album the track actually comes from (via the Apple Music catalogue), not a compilation that includes the same song. A soundtrack or album uploaded track by track by a fan gets its real artist, track names and cover from MusicBrainz or Apple, not the uploader's channel; so does a single song uploaded by someone else's channel (found by its exact name and length). Lyrics from LRCLIB: plain in the tags (every player shows them), timed in a `.lrc` file next to the song (for players with scrolling lyrics).
 - **Playlists, channels and albums.** A playlist or channel is saved to its own folder with numbered files, or as one file with a chapter per video; an album uploaded as one long video is split into tracks by its chapters. Deleted or private videos are skipped, and Retry downloads only what's missing.
 - **Trim and skip sponsors:** download only part of a video (drag the slider ends or pick chapters; a link with `?t=` starts at that timestamp). SponsorBlock cuts out ads and "don't forget to subscribe" segments.
-- **Progress:** one row per download, with its thumbnail, "17 MB of 45 MB · 3.5 MB/s · 0:05 left", and ТЯГА's fish moving along a fishing line. Progress also shows on the taskbar button and in the tray menu.
+- **Progress:** one row per download, with its thumbnail, "17 MB of 45 MB · 3.5 MB/s · 0:05 left", and ТЯГА's fish moving along a fishing line. Progress also shows on the taskbar button (Windows) and in the tray icon's menu and tooltip.
 - **Resume after restart:** downloads that were unfinished when ТЯГА closed come back to the list and resume. Files that already exist aren't downloaded again.
-- **Copy file to clipboard:** copy a finished file with one click and paste it into Telegram or any chat with Ctrl+V.
+- **Copy file to clipboard:** copy a finished file with one click and paste it into Telegram or any chat with Ctrl+V (on Linux through `wl-copy` or `xclip`).
 
 ---
 
 ### // Good to know
 
-- **Where files go.** Music to the Windows Music folder, video to Videos (wherever Windows keeps them, OneDrive included). The folder button sets a different folder; "Music and Videos" in its menu switches back.
-- **Portable.** Everything ТЯГА stores (its tools and their caches, settings, sign-in, the log) is in one hidden `tyaga-data` folder next to `tyaga.exe`. Nothing goes to AppData or the registry. Delete the folder and ТЯГА leaves no trace.
-- **Closing.** × hides ТЯГА to the tray and downloads continue. Quit is in the tray menu.
-- **Light and dark, English and Russian.** The theme follows Windows until you pick one; the globe button switches the language.
-- **Videos that require sign-in:** click the badge next to the logo; ТЯГА reads the sign-in from the browser you use. Cookies by hand work too: save them as `youtube-cookies.txt` next to the program. They give access to your account: never share or commit them.
-- **Privacy and security.** ТЯГА connects only to the services it needs: YouTube (through yt-dlp, and its public oEmbed for a preview's title), GitHub (the tools and their updates, checked by checksum), Apple's iTunes Search API (album covers), MusicBrainz and its Cover Art Archive (the real album, artist and cover of a playlist uploaded by a fan; the pictures are served from archive.org), LRCLIB (`lrclib.net`, song lyrics), SponsorBlock (ad segments). No accounts, no analytics. The window is a page served by ТЯГА itself on `127.0.0.1` only, protected by a random token; yt-dlp runs with its user config and plugins disabled, and double-click opens only audio and video files.
-- **Something went wrong?** Check `tyaga-data\tyaga.log`.
+- **Where files go.** Music to the Windows Music folder, video to Videos (wherever Windows keeps them, OneDrive included); on Linux to the Music and Videos folders `xdg-user-dirs` names (`~/Music`, `~/Videos`, or translated). The folder button sets a different folder; "Music and Videos" in its menu switches back.
+- **Portable.** Everything ТЯГА stores (its tools and their caches, settings, sign-in, the log, on Linux its window's browser profile) is in one hidden folder next to the program: `tyaga-data` on Windows, `.tyaga-data` on Linux. Nothing goes to AppData, the registry or `~/.config`. Delete the folder and ТЯГА leaves no trace.
+- **Closing.** × (Super+W on Hyprland) hides ТЯГА to the tray and downloads continue. A click on the tray icon brings the window back; Quit is in the tray menu. On Linux the tray is waybar's (or KDE's; GNOME needs the AppIndicator extension); without a tray, ТЯГА quits once the window is closed and downloads are done.
+- **Light and dark, English and Russian.** The theme follows the system until you pick one; the globe button switches the language.
+- **Videos that require sign-in:** click the badge next to the logo; ТЯГА reads the sign-in from the browser you use, or, where it can't (Chrome and Edge on Windows, a Chromium whose cookies are locked with the keyring on Linux), opens Google's sign-in in a window of its own that closes once you're in. Cookies by hand work too: save them as `youtube-cookies.txt` next to the program. They give access to your account: never share or commit them.
+- **Privacy and security.** ТЯГА connects only to the services it needs: YouTube (through yt-dlp, and its public oEmbed for a preview's title), GitHub (the tools and their updates, checked by checksum), Apple's iTunes Search API (album covers), MusicBrainz and its Cover Art Archive (the real album, artist and cover of a playlist uploaded by a fan; the pictures are served from archive.org), LRCLIB (`lrclib.net`, song lyrics), SponsorBlock (ad segments). No accounts, no analytics. The window is a page served by ТЯГА itself on `127.0.0.1` only (on Linux the window's browser reaches it as `tyaga.localhost`, which Chromium keeps on this computer), protected by a random token; on Linux that browser runs with its background networking, component downloads, sync and translation turned off; yt-dlp runs with its user config and plugins disabled, and double-click opens only audio and video files.
+- **Something went wrong?** Check `tyaga-data\tyaga.log` (`.tyaga-data/tyaga.log` on Linux).
 
 ---
 
 ### // Run from source
 
-Needs Windows 10 or 11, [Git](https://git-scm.com/) and [Go](https://go.dev/dl/) 1.26+.
+Needs Windows 10 or 11 or Linux, [Git](https://git-scm.com/) and [Go](https://go.dev/dl/) 1.26+.
 
 ```powershell
 git clone https://github.com/nadludyna/tyaga.git
@@ -70,10 +83,14 @@ cd tyaga
 go run .
 ```
 
-`go run .` opens ТЯГА's window directly from source, with `tyaga-data` in the project folder (ignored by Git). To build the exe the same way releases are built:
+`go run .` opens ТЯГА's window directly from source, with `tyaga-data` (`.tyaga-data` on Linux) in the project folder (ignored by Git). To build it the same way releases are built:
 
 ```powershell
 $env:CGO_ENABLED = "0"; go build -tags production -trimpath -ldflags "-s -w -H=windowsgui" -o tyaga.exe .
+```
+
+```bash
+CGO_ENABLED=0 go build -tags production -trimpath -ldflags "-s -w" -o tyaga .
 ```
 
 Releases are made from Actions → **Release** with a version like `v2.1.0`. Rules and checks for changing the code, including the test stand, are in `CLAUDE.md`.
@@ -87,9 +104,10 @@ Releases are made from Actions → **Release** with a version like `v2.1.0`. Rul
 | `cover.go`, `merge.go` | album covers; merging a playlist into one file |
 | `queue.go`, `data.go` | queue persistence across restarts; the `tyaga-data` folder |
 | `login.go` | YouTube sign-in |
-| `window_windows.go` | window, tray icon and tray menu |
-| `proc_*.go`, `media_*.go`, `window_other.go` | platform-specific code: processes, opening files, Music and Videos folders |
-| `ui/` | the page: `index.html`, `page.css`, `page.js` (inlined into one page when served); `menu.html` (tray menu); the font |
+| `window_windows.go` | Windows: window, tray icon and tray menu |
+| `window_linux.go`, `tray_linux.go` | Linux: the browser's app window, Hyprland, the sign-in window; tray icon, notifications, folder dialog (D-Bus) |
+| `proc_*.go`, `media_*.go`, `window_other.go` | platform-specific code: processes, opening files, the clipboard, Music and Videos folders |
+| `ui/` | the page: `index.html`, `page.css`, `page.js` (inlined into one page when served); `menu.html` (Windows tray menu); the font |
 | `winres/`, `rsrc_*.syso` | icon and version info embedded in the exe |
 | `stand/` | test stand: the real program against a fake yt-dlp |
 | `docs/` | window behaviour rules (`ui-principles.md`); design decisions and their reasons (`decisions.md`) |

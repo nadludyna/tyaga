@@ -7,17 +7,20 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 
 ## Scope
 
-- **Windows only.** Built for the owner's own use. Linux runs only in the test stand's browser
-  mode. Rejected: macOS and Linux releases (nobody used them; a desktop window needs CGO and
-  per-OS builds).
+- **Windows and Linux.** Built for the owner's own use, on the system the owner uses: Windows
+  until 2026-12, then Linux ([Omarchy](https://omarchy.org): Arch, Hyprland). Linux releases came
+  back for that reason; they had been rejected (nobody used them, and a Wails window needs CGO and
+  WebKitGTK). Both are pure Go, no CGO. Rejected: macOS (nobody uses it).
 - **A downloader, not a show.** The window answers four questions: where to paste, what I'll get,
   is it downloading and how long is left, where is the file. One compact two-line row per
   download, like Seal and 4K Video Downloader. Tried and rejected: falling notes, the link flying
   into its row, a game (bricks and a ball) during downloads, a step-by-step log, confetti. Each was
   fine alone; together they were noise, and the window grew to full screen height.
 - **Portable: all data in a hidden `tyaga-data` folder** next to the exe (including WebView2 data
-  and the yt-dlp and Deno caches); deleting it removes every trace. Rejected: AppData (it had
-  silently grown to 519 MB), any fallback to the user profile.
+  and the yt-dlp and Deno caches); deleting it removes every trace. On Linux it's `.tyaga-data`
+  (a leading dot is what hides a folder there); a visible `tyaga-data` from before is renamed.
+  Rejected: AppData (it had silently grown to 519 MB), any fallback to the user profile. The
+  Linux launcher is printed (`tyaga -desktop`) for the person to save, not installed.
 - **English by default**, Russian via the globe button.
 
 ## Window
@@ -41,6 +44,31 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 - **Refresh immediately when the window is restored** (from the tray or un-minimised): the page
   polls on `visibilitychange` and `focus`. Before, it waited for its next poll, up to 3 s, with
   the list and the fishing line frozen, then caught up in a jump.
+
+## Window on Linux
+
+- **An app window of a Chromium-family browser** (`--app`), with its own profile in
+  `.tyaga-data/window`, served by ТЯГА's local server. The same engine as WebView2, so the page
+  behaves as on Windows and the stand stays true; no CGO. Rejected: Wails on Linux (CGO and
+  WebKitGTK, another engine to test; its transparent self-sizing window fights a tiling desktop),
+  a plain browser tab (no window of its own, closes with the browser). Without a Chromium-family
+  browser the page opens in a tab, as the stand's browser mode did.
+- **Not transparent**: Chromium can't make a Wayland window transparent, so the cards fill the
+  window (no margin, corners or shadow: `html[data-os]` in `page.css`) and the desktop frames it.
+- **Hyprland works the window through its control socket** (dispatches, not window rules): it
+  floats, centred, 653 px wide and as tall as the page asks; × closes it, the pin keeps it on
+  every workspace; no minimise (Hyprland has none). The window is found by its browser's process,
+  not its name. Rejected: a rule in `hyprland.conf` (ТЯГА doesn't write outside its folder, and
+  the rule syntax changed in Hyprland 0.53, 0.55 and 0.57), tiling it (the page is a compact
+  window; a tile left an empty half screen). Other desktops: their own title bar, the page sizes
+  its window with `resizeTo`.
+- **`tyaga.localhost` on a fixed port per folder**: Chromium keeps `*.localhost` on this
+  computer, the page's address stays the same between starts (it remembers its switches per
+  address), and the window gets its own name (`chrome-tyaga.localhost__-Default`).
+- **The tray is a StatusNotifierItem** (waybar, KDE), its menu drawn by the desktop: what's
+  downloading, Open, the folder, Choose a folder, Cancel, Quit. The progress is in its tooltip.
+  Without a tray host, closing the window quits once downloads are done. Rejected: ТЯГА's own
+  menu window (Wayland doesn't let a program place its window by the mouse).
 
 ## Tray menu
 
@@ -113,7 +141,8 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   than AV1), and the hint says so. "Best" stays H.264. Rejected: re-encoding 4K to H.264 (minutes
   of encoding per minute of video, a hot laptop, huge files).
 - **Files go to Windows' Music and Videos folders** (wherever Windows keeps them, OneDrive
-  included); a custom folder overrides that, and "Music and Videos" in the folder menu switches
+  included; on Linux the ones `xdg-user-dirs` names, else `~/Music` and `~/Videos`); a custom
+  folder overrides that, and "Music and Videos" in the folder menu switches
   back. Previously `Downloads\YouTube`, then `Downloads\ТЯГА\Аудио|Видео`.
 - **Cover = the album the track actually comes from.** If YouTube Music names the album: only
   that album's Apple Music cover, otherwise the video's own thumbnail. For a plain video: the
@@ -158,8 +187,11 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   Rejected: timed lyrics in the tag (players without scrolling lyrics show the times), a switch
   for it (no settings; a player without lyrics support just ignores them). Taken from YTDLnis.
 - **The YouTube sign-in is re-read from the user's browser** before every download; ТЯГА's own
-  sign-in window only for Chrome and Edge, whose cookies Windows locks; a manual
-  `youtube-cookies.txt` works too. Rejected: a one-time cookie export (it expires).
+  sign-in window only for Chrome and Edge, whose cookies Windows locks (on Linux: a Chromium
+  whose cookies are locked with the keyring, which yt-dlp's standalone build can't open; the
+  sign-in window keeps its cookies with Chromium's basic password instead, and closes once its
+  DevTools pipe reports YouTube); a manual `youtube-cookies.txt` works too. Rejected: a
+  one-time cookie export (it expires), a DevTools port (any program here could use it).
 - **A playlist with skipped videos counts as done**, named after the playlist, with a note and
   Retry for the missing ones. Rejected: failing the whole playlist over one private video.
 - **Cancel deletes partial files; finished files stay.** Quit keeps everything so it can resume.
@@ -170,7 +202,8 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   mode) resumes its "Not finished" row instead of adding a second row for the same video.
 - **ТЯГА uses the unpacked yt-dlp build** in `tyaga-data\bin`, even if another yt-dlp is
   installed: it starts in 0.8 s instead of 2–2.5 s (the single-file exe unpacks itself on every
-  run). Updated by checking the release's checksum list (0.17 s; `-U` took 2–3 s).
+  run; Linux: `yt-dlp_linux.zip`, 0.4 s). Updated by checking the release's checksum list (0.17 s;
+  `-U` took 2–3 s). A distribution's yt-dlp package is not used: it lags behind YouTube.
 - **Security**: double-click opens only audio and video files (yt-dlp accepts direct links to
   any file, so a downloaded .exe could have been run); options from the page and `queue.json` are
   validated against known values; titles and errors are rendered as text only.

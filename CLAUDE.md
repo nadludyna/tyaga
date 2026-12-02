@@ -1,11 +1,13 @@
 # ТЯГА: notes for AI agents (and people) working on this repo
 
 ТЯГА (pronounced *TYA-ga*; file name `tyaga`) downloads video and music from YouTube with yt-dlp.
-It is a **Windows app**: one Go program with its own window and tray icon (Wails v3, WebView2).
-The window shows one embedded page (`ui/`: `index.html`, `page.css`, `page.js`, merged into one
-document when served); the tray menu is a separate small window (`ui/menu.html`). On Linux the
-same program serves the page to a browser. That is only for the test stand and CI: there are no
-macOS or Linux releases.
+It is a **Windows and Linux app**: one Go program (no CGO) with its own window and tray icon. On
+Windows: Wails v3 and WebView2; the tray menu is a separate small window (`ui/menu.html`). On
+Linux (made for Omarchy: Arch and Hyprland): the program serves the page on `127.0.0.1` and shows
+it as an app window of a Chromium-family browser (`window_linux.go`); the tray icon, its menu,
+notifications and the folder dialog go over D-Bus (`tray_linux.go`). The window shows one
+embedded page (`ui/`: `index.html`, `page.css`, `page.js`, merged into one document when served).
+With `-no-browser` (the test stand, CI) it's only the server. There are no macOS releases.
 
 `README.md` covers what ТЯГА does, how to run it from source and where things are in the code.
 `docs/ui-principles.md` defines how the window must behave; `docs/decisions.md` records why things
@@ -17,12 +19,12 @@ are the way they are, and what was tried and rejected. Read both before changing
 - Write the name as **ТЯГА** wherever people read it (the page, logs, messages, docs). Use Latin
   `tyaga` only for file and module names; the User-Agent header and environment variables stay
   ASCII.
-- **Portable.** ТЯГА writes only to its hidden `tyaga-data` folder (next to the exe, or in the
-  project folder under `go run .`) and to the downloads folder. No AppData, no registry, no
-  `%USERPROFILE%\.cache`. Anything new it stores goes into `tyaga-data`, with a line explaining
-  why in the comment at the top of `data.go`. WebView2 and the external tools default to AppData
-  and the user profile: always pass them a folder explicitly (see `toolEnv`, `cacheArgs` in
-  `tools.go`).
+- **Portable.** ТЯГА writes only to its hidden `tyaga-data` folder (`.tyaga-data` on Linux; next
+  to the exe, or in the project folder under `go run .`) and to the downloads folder. No AppData,
+  no registry, no `%USERPROFILE%\.cache`, no `~/.config` or `~/.local`. Anything new it stores goes into `tyaga-data`, with a line explaining
+  why in the comment at the top of `data.go`. WebView2, the Linux window's browser and the external
+  tools default to AppData and the user profile: always pass them a folder explicitly (see
+  `toolEnv`, `cacheArgs` in `tools.go`, `browserArgs` in `window_linux.go`).
 - **Minimal network access.** Every host ТЯГА contacts is listed under "Privacy and security" in
   the README. A new network call needs a new line there, with a reason.
 - **Never commit cookies** (`youtube-cookies.txt`, `*cookies*.txt`, `tyaga-data/`): they give
@@ -55,7 +57,7 @@ From the repo root (on Windows: Git Bash; the stand also runs on Linux):
 
 ```sh
 gofmt -l .                                   # must print nothing (CI fails on it, import order too)
-go vet ./... && GOOS=windows go vet ./...    # run both: half the code is Windows-only
+go vet ./... && GOOS=windows go vet ./...    # run both: part of the code is Windows-only, part Linux-only
 go test ./...                                # the merge and cover tests need ffmpeg in PATH
 TYAGA_LIVE=1 go test -run Live -v            # also calls the real YouTube, GitHub and Apple
 node stand/syntax.js                         # checks that the page's script compiles
@@ -93,7 +95,9 @@ Anything that pops, disappears, jumps or snaps is a bug (rule 1a in `docs/ui-pri
 
 **Test in the real window** for what a browser can't show (the window is transparent): flicker,
 window resizing. Run `go run .` on Windows, or `stand/run-window.sh` with
-`stand/record-window.ps1` to record it over a magenta background.
+`stand/record-window.ps1` to record it over a magenta background. On Linux, `go run .` on the
+desktop; the page's Linux look is `&os=linux` (`&wm=hypr` for Hyprland) on the stand's address,
+and `ci.js`, `scenarios.js` and `snapshot.js` take it too.
 
 ## Design rules
 
@@ -147,9 +151,15 @@ window resizing. Run `go run .` on Windows, or `stand/run-window.sh` with
   Apple (`album.go`). MusicBrainz allows one request a second and answers 503 when asked faster
   (`mb()` waits and retries); its covers come from the release group, not the release.
 - The YouTube sign-in is re-read from the user's browser on every download. ТЯГА's own sign-in
-  window exists only for Chrome and Edge, whose cookies can't be read on Windows.
+  window exists only for Chrome and Edge, whose cookies can't be read on Windows, and on Linux for
+  a Chromium whose cookies are locked with the keyring (yt-dlp's standalone Linux build has no
+  keyring support).
 - `exeName("yt-dlp")` returns plain `yt-dlp` on Linux, the same as the unpacked yt-dlp's folder
-  name: tests that run on CI (Linux) must not assume `.exe`.
+  name: on Linux an old one-file `bin/yt-dlp` gives way to the folder (`setupUnpackedYtdlp`), and
+  tests that run on CI (Linux) must not assume `.exe`.
+- ffmpeg's Linux builds are `.tar.xz` packed with a 256 MB dictionary: the xz reader needs
+  `DictCap` raised (`untarFiles`).
+- The Linux test stand sets `FAKE_YTDLP`: then ТЯГА downloads none of its tools (`ownTools`).
 - Mock data hides real problems: a demo page is not a test, use the stand. The fake yt-dlp's
   output is copied from the real one; when the real output changes, update the fake.
 

@@ -23,6 +23,9 @@ Then, with Playwright (`npm i playwright`, or `CHROME=<path to a Chromium browse
 | `node stand/snapshot.js <address> <dir> [--compare <before>]` | 172 screenshots of every state (reduced motion), compared pixel by pixel with an earlier run: for changes that must not change the look |
 | `node stand/readme-shot.js <address>` | regenerates the README screenshot (`docs/screenshot.png`): a finished song and a video downloading, the fish on a wave crest; needs a fresh stand with Deno (or a stub) in PATH |
 
+**The Linux look**: add `&os=linux` to the address (`&os=linux&wm=hypr` for Hyprland: × and the pin
+shown); `ci.js`, `scenarios.js` and `snapshot.js` take it as part of the address.
+
 **The real window** (Windows): `stand/run-window.sh` opens ТЯГА's window over a magenta background;
 `powershell -ExecutionPolicy Bypass -File stand/record-window.ps1 -links "https://youtu.be/TINYclip001" -secs 15 -name run`
 pastes the link, starts the download and records the screen (run.mp4 in the temp folder). Close both
