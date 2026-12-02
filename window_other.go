@@ -2,7 +2,10 @@
 
 package main
 
-import "os"
+import (
+	"os"
+	"path/filepath"
+)
 
 // Not Windows: the test stand and development. No window; the page opens in the browser.
 func runWindow(token string) bool { return false }
@@ -17,5 +20,7 @@ const canLogin = false
 func runLogin()              {}
 func defaultBrowser() string { return "" }
 func loginDir() string       { return "" }
+func loginProfile() string   { return filepath.Join(loginDir(), "EBWebView", "Default") }
+func loginCookies() string   { return "chrome:" + loginProfile() }
 
 func hideDataDir(string) {}
