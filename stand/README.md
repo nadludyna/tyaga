@@ -37,7 +37,7 @@ can't show: flicker and window resizing.
 | Keyword in the link | What the fake yt-dlp does |
 |---|---|
 | `TINY` | a short clip, finishes in 1–2 s |
-| `LONG` | a long video in 400 fragments |
+| `LONG` | a long video in 400 fragments: at least a minute, audio or video, so it is still downloading when a scenario looks |
 | `NEW` | a unique title ("Song" + the rest of the id), so several downloads don't all report "already downloaded" |
 | `FAIL` | fails with a 403 |
 | `list=` with `SKIP` | a playlist with a private video in the middle (the rest downloads) |

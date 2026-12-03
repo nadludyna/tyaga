@@ -4,10 +4,11 @@
 # videos, a jumpy speed. Makes real little files with covers. A link with FAIL in it fails with 403;
 # a playlist link with SKIP in it has a private video in the middle (the rest downloads, exit code 1).
 # Sizes: a link with TINY in it is a short clip (done in a second or two), with LONG a long video
-# in many pieces; anything else is the usual few-minutes size. NEW in a video link gives it a title
-# of its own ("Song 07" from the link's last two letters), so several downloads aren't all the
-# same file ("already there"). A link to one of the playlist's songs by its id (Kl9mNo1Pq3R,
-# St5uVw7Xy9Z) is that song, with its own title, channel and picture; any other is the first one.
+# in many pieces that takes at least a minute; anything else is the usual few-minutes size. NEW
+# in a video link gives it a title of its own ("Song 07" from the link's last two letters), so
+# several downloads aren't all the same file ("already there"). A link to one of the playlist's
+# songs by its id (Kl9mNo1Pq3R, St5uVw7Xy9Z) is that song, with its own title, channel and
+# picture; any other is the first one.
 import sys, os, time, json, random, subprocess
 a = sys.argv[1:]
 if '-U' in a or '--version' in a:
@@ -121,6 +122,10 @@ for i, (artist, title, vid) in enumerate(items, 1):
     scale = 0.06 if any('TINY' in x for x in a) else 5 if any('LONG' in x for x in a) else 1
     parts = [('webm', int(4_000_000 * scale))] if audio else [('f299.mp4', int(40_000_000 * scale)), ('f140.m4a', int(3_000_000 * scale))]
     frags = 400 if scale > 1 else 80
+    # LONG is long in time, not only in size: its sound alone is 20 MB, gone in a few seconds at
+    # the top speed. Capped, it takes at least a minute in either mode, so a scenario can count
+    # on it still downloading (the tray scenario failed on runs where it happened to be fast).
+    top = sum(t for _, t in parts) / 60 if scale > 1 else 12e6
     for part_no, (ext, total) in enumerate(parts):
         # A video's picture comes in pieces (HLS) with only a size guess that starts far too
         # low, like real YouTube; everything else has an exact size.
@@ -131,10 +136,10 @@ for i, (artist, title, vid) in enumerate(items, 1):
         say(f'[download] Destination: {base}.{ext}')
         part = f'{base}.{ext}.part'  # like yt-dlp: the file grows as .part, renamed once whole
         open(part, 'wb').close()
-        done, v = 0, 3e6
+        done, v = 0, min(3e6, top)
         while done < total:
             r = random.random()
-            v = 0.05e6 if r < 0.06 else max(0.2e6, min(12e6, v * random.uniform(0.75, 1.3)))
+            v = 0.05e6 if r < 0.06 else max(0.2e6, min(top, v * random.uniform(0.75, 1.3)))
             done = min(total, done + v * 0.5)
             eta = int((total - done) / v)
             if pieces:
