@@ -67,6 +67,18 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   the rule syntax changed in Hyprland 0.53, 0.55 and 0.57), tiling it (the page is a compact
   window; a tile left an empty half screen). Other desktops: their own title bar, the page sizes
   its window with `resizeTo`.
+- **Off Hyprland the window opens at a height that fits the screen**: the page's last height,
+  else about the empty window's (`winFirst`, 400), and the page keeps it 80 px under the screen's
+  free height (the desktop's title bar, a panel Wayland doesn't tell the browser about). It
+  replaced opening at 800: on KDE Plasma at 1280×800 KWin maximised the taller-than-the-screen
+  window (Chromium under XWayland) and `resizeTo` did nothing, an empty band under the water; on
+  Wayland its title bar went above the screen. Chromium's own memory of the window's size is
+  dropped (`app_window_placement`): it beat `--window-size` and brought the maximised height
+  back. The browser's bar height is measured only on a still window: right after `resizeTo`,
+  `outerHeight` already has the new height and `innerHeight` the old, and that difference made
+  the window too tall. Reproduced on KWin 5.27 (Wayland and XWayland) with a 44 px panel.
+  Rejected: reading the free height from the desktop in Go (X11 code or a tool for one number;
+  the page's `screen.availHeight` is that number under X11, where the maximising happens).
 - **`tyaga.localhost` on a fixed port per folder**: Chromium keeps `*.localhost` on this
   computer, the page's address stays the same between starts (it remembers its switches per
   address), and the window gets its own name (`chrome-tyaga.localhost__-Default`).

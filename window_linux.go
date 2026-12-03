@@ -53,6 +53,21 @@ func hideDataDir(string) {} // .tyaga-data: the dot hides it (dataName)
 // up to 800.
 const winWidth, winHeight = 653, 800
 
+// winFirst is the height the window opens at when the page hasn't said one yet: about the empty
+// window's, which the page then fits. 800 was more than a small screen has room for: KWin
+// maximised the window (Chromium under XWayland) and the page couldn't make it shorter (KDE
+// Plasma, 1280×800 with a panel), or put its title bar above the screen (Wayland).
+const winFirst = 400
+
+// firstHeight is the height the window opens at: the one the page asked for last (it fits the
+// screen the page saw: askHeight in ui/page.js), else winFirst.
+func firstHeight(saved int) int {
+	if saved < 120 || saved > winHeight+200 { // not a height the page asks for: from a window that was tiled
+		return winFirst
+	}
+	return saved
+}
+
 func init() {
 	startPage = startLinuxPage
 	showPage = openWindow
@@ -110,10 +125,7 @@ func openWindow() {
 		}
 		return
 	}
-	page, h := win.page, win.height
-	if h < 120 || h > winHeight+200 { // not a height the page asks for: from a window that was tiled
-		h = winHeight
-	}
+	page, h := win.page, firstHeight(win.height)
 	if page == "" { // not started yet (a second launch this early): nothing to bring up
 		win.Unlock()
 		return
@@ -226,7 +238,9 @@ func browserArgs(dir string) []string {
 // Preferences (JSON, merged into what it keeps there): the page may show notifications (a
 // download done while the window is away), no "translate this page", no password saving. On
 // Hyprland no title bar of its own (the desktop frames the window; Chromium's own title bar
-// only adds a second one).
+// only adds a second one). No size of its own: Chromium opens an app window at its last size,
+// not at --window-size, and after a window KWin had maximised that was the screen's whole
+// height, which KWin maximised again (the height is ТЯГА's: firstHeight).
 func prepareProfile(dir, page string, noTitleBar bool) {
 	p := filepath.Join(dir, "Default", "Preferences")
 	prefs := map[string]any{}
@@ -245,6 +259,7 @@ func prepareProfile(dir, page string, noTitleBar bool) {
 	origin := u.Scheme + "://" + u.Host + ",*"
 	sub(sub(sub(sub(prefs, "profile"), "content_settings"), "exceptions"), "notifications")[origin] = map[string]any{"setting": 1}
 	sub(prefs, "translate")["enabled"] = false
+	delete(sub(prefs, "browser"), "app_window_placement")
 	prefs["credentials_enable_service"] = false
 	if noTitleBar {
 		sub(prefs, "browser")["custom_chrome_frame"] = false
