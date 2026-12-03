@@ -5,12 +5,13 @@ package main
 //   ffmpeg — merging video and audio, converting, covers;
 //   Deno   — yt-dlp uses it to run YouTube's JavaScript.
 //
-// First look in tyaga-data\bin next to the program, then in PATH. (yt-dlp on Windows: ТЯГА keeps
-// its own unpacked build, which starts faster, and keeps it up to date: ytdlp_unpacked.go.)
-// On Windows whatever is missing gets downloaded into bin from the official GitHub release
-// pages. Elsewhere (only the test stand and development) they have to be in PATH.
+// First look in tyaga-data\bin next to the program, then in PATH. (yt-dlp: ТЯГА keeps its own
+// unpacked build, which starts faster, and keeps it up to date: ytdlp_unpacked.go.) Whatever is
+// missing gets downloaded into bin from the official GitHub release pages, on Windows and Linux
+// alike. The Linux test stand (FAKE_YTDLP set) downloads nothing: its tools come from PATH.
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"crypto/sha256"
 	"encoding/hex"
@@ -25,9 +26,12 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ulikunitz/xz"
 )
 
 type toolSet struct {
@@ -85,11 +89,19 @@ func find(name string) string {
 
 // asset is where to download a program for this system from.
 // zipped: the archive contains the needed file (and maybe more), it's extracted by name.
+// tarxz: the archive is a .tar.xz instead of a zip (ffmpeg's Linux builds).
 // sums: the release's checksum file, to make sure the download is exactly what was published.
 type asset struct {
 	url    string
-	zipped []string // which files to extract from the zip; empty means the download is the file itself
+	zipped []string // which files to extract from the archive; empty means the download is the file itself
+	tarxz  bool
 	sums   string
+}
+
+// ownTools: whether ТЯГА downloads what's missing. Not on the Linux test stand (FAKE_YTDLP set):
+// it runs against the fake yt-dlp and takes the rest from PATH, the same every run.
+func ownTools() bool {
+	return runtime.GOOS == "windows" || os.Getenv("FAKE_YTDLP") == ""
 }
 
 func ytdlpAsset() (asset, bool) {
@@ -97,8 +109,10 @@ func ytdlpAsset() (asset, bool) {
 	file := map[string]string{
 		"windows/amd64": "yt-dlp.exe",
 		"windows/arm64": "yt-dlp.exe",
+		"linux/amd64":   "yt-dlp_linux",
+		"linux/arm64":   "yt-dlp_linux_aarch64",
 	}[runtime.GOOS+"/"+runtime.GOARCH]
-	if file == "" {
+	if file == "" || !ownTools() {
 		return asset{}, false
 	}
 	return asset{url: base + file, sums: base + "SHA2-256SUMS"}, true
@@ -109,8 +123,10 @@ func denoAsset() (asset, bool) {
 	file := map[string]string{
 		"windows/amd64": "deno-x86_64-pc-windows-msvc.zip",
 		"windows/arm64": "deno-aarch64-pc-windows-msvc.zip",
+		"linux/amd64":   "deno-x86_64-unknown-linux-gnu.zip",
+		"linux/arm64":   "deno-aarch64-unknown-linux-gnu.zip",
 	}[runtime.GOOS+"/"+runtime.GOARCH]
-	if file == "" {
+	if file == "" || !ownTools() {
 		return asset{}, false
 	}
 	return asset{url: base + file, zipped: []string{exeName("deno")}, sums: base + file + ".sha256sum"}, true
@@ -118,11 +134,19 @@ func denoAsset() (asset, bool) {
 
 func ffmpegAsset() (asset, bool) {
 	base := "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/"
+	sums := base + "checksums.sha256"
+	if !ownTools() {
+		return asset{}, false
+	}
 	switch runtime.GOOS + "/" + runtime.GOARCH {
 	case "windows/amd64":
-		return asset{url: base + "ffmpeg-master-latest-win64-gpl.zip", zipped: []string{"ffmpeg.exe", "ffprobe.exe"}, sums: base + "checksums.sha256"}, true
+		return asset{url: base + "ffmpeg-master-latest-win64-gpl.zip", zipped: []string{"ffmpeg.exe", "ffprobe.exe"}, sums: sums}, true
 	case "windows/arm64":
-		return asset{url: base + "ffmpeg-master-latest-winarm64-gpl.zip", zipped: []string{"ffmpeg.exe", "ffprobe.exe"}, sums: base + "checksums.sha256"}, true
+		return asset{url: base + "ffmpeg-master-latest-winarm64-gpl.zip", zipped: []string{"ffmpeg.exe", "ffprobe.exe"}, sums: sums}, true
+	case "linux/amd64":
+		return asset{url: base + "ffmpeg-master-latest-linux64-gpl.tar.xz", zipped: []string{"ffmpeg", "ffprobe"}, tarxz: true, sums: sums}, true
+	case "linux/arm64":
+		return asset{url: base + "ffmpeg-master-latest-linuxarm64-gpl.tar.xz", zipped: []string{"ffmpeg", "ffprobe"}, tarxz: true, sums: sums}, true
 	}
 	return asset{}, false
 }
@@ -145,8 +169,11 @@ func cacheArgs() []string {
 
 // installHint is what to tell the user if a program couldn't be obtained.
 func installHint(name string) string {
-	if runtime.GOOS != "windows" {
-		return "Put " + name + " into PATH." // the test stand and development
+	if !ownTools() {
+		return "Put " + name + " into PATH." // the test stand
+	}
+	if runtime.GOOS == "linux" {
+		return "Install " + name + " with your package manager, or put it into tyaga-data/bin next to the program."
 	}
 	return "Download " + name + " manually and put it into the bin folder next to the program."
 }
@@ -164,9 +191,9 @@ func setupTools() {
 	}
 	var problems []string
 	for _, n := range need {
-		// yt-dlp on Windows: its own unpacked copy first (ytdlp_unpacked.go), the old way if that fails.
-		if z := ytdlpZipName(); n.name == "yt-dlp" && z != "" {
-			p, err := setupUnpackedYtdlp(z)
+		// yt-dlp: its own unpacked copy first (ytdlp_unpacked.go), the old way if that fails.
+		if b, ok := ytdlpUnpacked(); n.name == "yt-dlp" && ok {
+			p, err := setupUnpackedYtdlp(b)
 			if err == nil {
 				*n.dst = p
 				continue
@@ -273,6 +300,9 @@ func download(name string, a asset) error {
 		return err
 	}
 
+	if a.tarxz {
+		return untarFiles(tmp.Name(), a.zipped)
+	}
 	if len(a.zipped) == 0 {
 		dst := filepath.Join(binDir, exeName(name))
 		if err := os.Rename(tmp.Name(), dst); err != nil {
@@ -355,12 +385,55 @@ func unzipFiles(archive string, want []string) error {
 	return nil
 }
 
+// untarFiles is unzipFiles for a .tar.xz: the needed files (by name, wherever they are inside) into bin.
+func untarFiles(archive string, want []string) error {
+	f, err := os.Open(archive)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	// ffmpeg's builds are packed with a 256 MB dictionary, twice the reader's default.
+	xr, err := xz.ReaderConfig{DictCap: 1 << 28}.NewReader(f)
+	if err != nil {
+		return err
+	}
+	tr := tar.NewReader(xr)
+	found := 0
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		i := slices.Index(want, path.Base(h.Name))
+		if h.Typeflag != tar.TypeReg || i < 0 {
+			continue
+		}
+		// Named by the list, not by the archive: nothing in it chooses where a file goes.
+		if err := writeExe(tr, filepath.Join(binDir, want[i])); err != nil {
+			return err
+		}
+		found++
+	}
+	if found == 0 {
+		return fmt.Errorf("the archive has no %s", strings.Join(want, ", "))
+	}
+	return nil
+}
+
 func extract(f *zip.File, dst string) error {
 	r, err := f.Open()
 	if err != nil {
 		return err
 	}
 	defer r.Close()
+	return writeExe(r, dst)
+}
+
+// writeExe writes a program (or a file next to it) out of an archive, runnable.
+func writeExe(r io.Reader, dst string) error {
 	w, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o755)
 	if err != nil {
 		return err

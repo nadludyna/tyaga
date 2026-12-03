@@ -1,0 +1,137 @@
+package main
+
+import (
+	"archive/tar"
+	"bytes"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"testing"
+
+	"github.com/ulikunitz/xz"
+)
+
+// ffmpeg's Linux builds are a .tar.xz with bin/ffmpeg and bin/ffprobe inside a folder: both come
+// out into bin, runnable; the rest is left in the archive.
+func TestUntarFiles(t *testing.T) {
+	old := binDir
+	defer func() { binDir = old }()
+	binDir = t.TempDir()
+
+	var buf bytes.Buffer
+	xw, err := xz.NewWriter(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tw := tar.NewWriter(xw)
+	add := func(name, body string, kind byte) {
+		tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body)), Typeflag: kind})
+		tw.Write([]byte(body))
+	}
+	tw.WriteHeader(&tar.Header{Name: "ffmpeg-master-latest-linux64-gpl/bin/", Mode: 0o755, Typeflag: tar.TypeDir})
+	add("ffmpeg-master-latest-linux64-gpl/bin/ffmpeg", "ffmpeg", tar.TypeReg)
+	add("ffmpeg-master-latest-linux64-gpl/bin/ffprobe", "ffprobe", tar.TypeReg)
+	add("ffmpeg-master-latest-linux64-gpl/bin/ffplay", "ffplay", tar.TypeReg)
+	add("ffmpeg-master-latest-linux64-gpl/LICENSE.txt", "GPL", tar.TypeReg)
+	tw.Close()
+	xw.Close()
+	archive := filepath.Join(t.TempDir(), "ffmpeg.tar.xz")
+	os.WriteFile(archive, buf.Bytes(), 0o644)
+
+	if err := untarFiles(archive, []string{"ffmpeg", "ffprobe"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"ffmpeg", "ffprobe"} {
+		b, err := os.ReadFile(filepath.Join(binDir, n))
+		if err != nil || string(b) != n {
+			t.Errorf("%s: %q, %v", n, b, err)
+		}
+		if st, _ := os.Stat(filepath.Join(binDir, n)); runtime.GOOS != "windows" && st.Mode()&0o111 == 0 {
+			t.Errorf("%s is not runnable: %v", n, st.Mode())
+		}
+	}
+	if fileExists(filepath.Join(binDir, "ffplay")) || fileExists(filepath.Join(binDir, "LICENSE.txt")) {
+		t.Error("only the files asked for come out")
+	}
+	if err := untarFiles(archive, []string{"deno"}); err == nil {
+		t.Error("a file the archive doesn't have should be an error")
+	}
+}
+
+// Every system ТЯГА is released for gets all three tools from their releases.
+func TestAssets(t *testing.T) {
+	for _, f := range []func() (asset, bool){ytdlpAsset, ffmpegAsset, denoAsset} {
+		a, ok := f()
+		if runtime.GOOS != "windows" && runtime.GOOS != "linux" {
+			continue
+		}
+		if !ok || a.url == "" || a.sums == "" {
+			t.Errorf("no download for %s/%s: %+v", runtime.GOOS, runtime.GOARCH, a)
+		}
+	}
+	if _, ok := ytdlpUnpacked(); !ok && (runtime.GOOS == "windows" || runtime.GOOS == "linux") {
+		t.Errorf("no unpacked yt-dlp for %s/%s", runtime.GOOS, runtime.GOARCH)
+	}
+	t.Setenv("FAKE_YTDLP", "1") // the stand
+	if _, ok := ffmpegAsset(); ok && runtime.GOOS != "windows" {
+		t.Error("the Linux stand must not download anything")
+	}
+}
+
+// The real ffmpeg and Deno for this system: downloaded, checked against their checksums, unpacked, and they run.
+func TestLiveToolDownloads(t *testing.T) {
+	if os.Getenv("TYAGA_LIVE") == "" {
+		t.Skip("TYAGA_LIVE=1 to download the real ffmpeg and Deno")
+	}
+	old := binDir
+	defer func() { binDir = old }()
+	binDir = t.TempDir()
+	for _, tool := range []struct {
+		name  string
+		asset func() (asset, bool)
+		arg   string
+	}{{"ffmpeg", ffmpegAsset, "-version"}, {"deno", denoAsset, "--version"}} {
+		a, ok := tool.asset()
+		if !ok {
+			t.Fatalf("no %s for this system", tool.name)
+		}
+		if err := download(tool.name, a); err != nil {
+			t.Fatalf("%s: %v", tool.name, err)
+		}
+		out, err := exec.Command(find(tool.name), tool.arg).Output()
+		if err != nil {
+			t.Fatalf("%s doesn't run: %v", tool.name, err)
+		}
+		t.Logf("%s: %s", tool.name, bytes.SplitN(out, []byte("\n"), 2)[0])
+	}
+}
+
+// An archive whose entries point outside bin ("../", an absolute path) can't put a file there.
+func TestUntarFilesStaysInBin(t *testing.T) {
+	old := binDir
+	defer func() { binDir = old }()
+	root := t.TempDir()
+	binDir = filepath.Join(root, "bin")
+	os.MkdirAll(binDir, 0o755)
+	var buf bytes.Buffer
+	xw, _ := xz.NewWriter(&buf)
+	tw := tar.NewWriter(xw)
+	for _, name := range []string{"../ffmpeg", "/tmp/ffprobe", "x/../../ffmpeg"} {
+		tw.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: 4, Typeflag: tar.TypeReg})
+		tw.Write([]byte("evil"))
+	}
+	tw.Close()
+	xw.Close()
+	archive := filepath.Join(root, "a.tar.xz")
+	os.WriteFile(archive, buf.Bytes(), 0o644)
+	untarFiles(archive, []string{"ffmpeg", "ffprobe"})
+	if fileExists(filepath.Join(root, "ffmpeg")) {
+		t.Fatal("a file got out of bin")
+	}
+	for _, n := range []string{"ffmpeg", "ffprobe"} { // by their names they're these: into bin
+		if b, _ := os.ReadFile(filepath.Join(binDir, n)); string(b) != "evil" {
+			t.Errorf("%s should be in bin: %q", n, b)
+		}
+	}
+}

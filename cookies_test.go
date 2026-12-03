@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -48,5 +49,34 @@ func TestCookieRun(t *testing.T) {
 	}
 	if p, _ := cookieRun(); p != "" {
 		t.Errorf("a copy with no sign-in at all: %q", p)
+	}
+}
+
+// TestTakeCookies: the sign-in window was closed once YouTube opened with an account; yt-dlp
+// reads its profile (a folder) into youtube-cookies.txt, and ТЯГА is signed in.
+func TestTakeCookies(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in yt-dlp is a shell script")
+	}
+	savedData, savedFile, savedYtdlp, savedOK := dataDir, cookiesFile, tools.ytdlp, tools.ok
+	t.Cleanup(func() { dataDir, cookiesFile, tools.ytdlp, tools.ok = savedData, savedFile, savedYtdlp, savedOK })
+	t.Chdir(t.TempDir())
+	dataDir = t.TempDir()
+	cookiesFile = filepath.Join(dataDir, "youtube-cookies.txt")
+	// yt-dlp as it is with --cookies-from-browser: the browser's cookies into the --cookies file.
+	fake := filepath.Join(t.TempDir(), "yt-dlp")
+	os.WriteFile(fake, []byte("#!/bin/sh\nwhile [ $# -gt 0 ]; do if [ \"$1\" = --cookies ]; then shift; "+
+		"printf '.youtube.com\\tTRUE\\t/\\tTRUE\\t0\\tSAPISID\\tx\\n' > \"$1\"; fi; shift; done\n"), 0o755)
+	tools.ytdlp, tools.ok = fake, true
+
+	if msg := takeCookies(); msg != "" || signedIn() {
+		t.Fatalf("no window profile yet: nothing to take, nothing to say (%q)", msg)
+	}
+	os.MkdirAll(loginProfile(), 0o700) // the window loaded Google's page
+	if msg := takeCookies(); msg != "" {
+		t.Fatalf("taking the sign-in: %q", msg)
+	}
+	if !signedIn() {
+		t.Error("the sign-in window's cookies didn't become youtube-cookies.txt")
 	}
 }

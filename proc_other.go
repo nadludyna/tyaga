@@ -2,13 +2,15 @@
 
 package main
 
-// Linux: only for the test stand and development (ТЯГА is a Windows app).
+// Linux: processes, opening files and folders, the clipboard.
 
 import (
 	"fmt"
 	"net/url"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 )
 
@@ -44,9 +46,28 @@ func revealFile(path string) {
 
 func openWith(target string) { exec.Command("xdg-open", target).Start() }
 
-// copyFile puts the file itself on the clipboard (Windows only; the stand says it can't).
-func copyFile(path string) bool { return false }
-func copyFiles([]string) bool   { return false }
+// copyFile puts the file itself on the clipboard, to paste into a chat or a file manager: as a
+// file link (text/uri-list), with wl-copy (Wayland) or xclip (X11). Without either (the test
+// stand) it says it can't, and the page says so.
+func copyFile(path string) bool { return copyFiles([]string{path}) }
+
+func copyFiles(paths []string) bool {
+	var list strings.Builder
+	for _, p := range paths {
+		list.WriteString((&url.URL{Scheme: "file", Path: p}).String() + "\r\n")
+	}
+	var cmd *exec.Cmd
+	switch {
+	case os.Getenv("WAYLAND_DISPLAY") != "":
+		cmd = exec.Command("wl-copy", "--type", "text/uri-list")
+	case os.Getenv("DISPLAY") != "":
+		cmd = exec.Command("xclip", "-selection", "clipboard", "-t", "text/uri-list")
+	default:
+		return false
+	}
+	cmd.Stdin = strings.NewReader(list.String())
+	return cmd.Run() == nil
+}
 
 func consoleUTF8() {}
 
