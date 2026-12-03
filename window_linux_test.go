@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -53,6 +54,47 @@ func TestWatchSignIn(t *testing.T) {
 		t.Fatalf("on YouTube it closes the browser: %v", m)
 	}
 	<-done
+}
+
+// The window opens at a height that fits a small screen when none is saved (KWin maximises a
+// window as tall as the free part of the screen, and the page can't resize it then: seen at
+// 1280×800 with a panel, 756 px free), and at the page's last height when there is one.
+func TestFirstHeight(t *testing.T) {
+	const titleBar, free = 36, 756 - 80 // KDE's title bar; 1280×800 with a 44 px panel, less the page's margin (askHeight)
+	for _, c := range []struct{ saved, want int }{
+		{0, winFirst}, {50, winFirst}, {5000, winFirst}, {459, 459}, {650, 650},
+	} {
+		if got := firstHeight(c.saved); got != c.want {
+			t.Errorf("saved %d: opens at %d, want %d", c.saved, got, c.want)
+		}
+	}
+	if winFirst+titleBar > free {
+		t.Errorf("with no saved height the window opens %d px tall: more than a 1280×800 screen with a panel has room for", winFirst+titleBar)
+	}
+}
+
+// The window's browser doesn't bring back a size of its own: Chromium keeps the app window's last
+// size in its profile and opens at that, not at --window-size. After a window KWin had maximised,
+// that was the whole height of the screen, and KWin maximised it again.
+func TestPrepareProfile(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "Default"), 0o700)
+	old := `{"browser":{"app_window_placement":{"tyaga":{"localhost_/":{"top":0,"bottom":756,"left":10,"right":663,"maximized":false}}},"has_seen_welcome_page":true}}`
+	os.WriteFile(filepath.Join(dir, "Default", "Preferences"), []byte(old), 0o600)
+	prepareProfile(dir, "http://tyaga.localhost:4000/?os=linux", false)
+	b, _ := os.ReadFile(filepath.Join(dir, "Default", "Preferences"))
+	var prefs struct {
+		Browser map[string]any `json:"browser"`
+	}
+	if err := json.Unmarshal(b, &prefs); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := prefs.Browser["app_window_placement"]; ok {
+		t.Errorf("the browser's own window size is kept: %s", b)
+	}
+	if prefs.Browser["has_seen_welcome_page"] != true {
+		t.Errorf("the browser's other settings are lost: %s", b)
+	}
 }
 
 func TestIsYouTube(t *testing.T) {
