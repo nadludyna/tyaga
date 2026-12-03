@@ -292,7 +292,10 @@
         var r = e.getBoundingClientRect();
         if (!r.width) return;
         var k = (e.id || e.className) + '#' + [].indexOf.call(document.querySelectorAll(sel), e);
-        m[k] = [r.left, r.top, r.width, r.height];
+        // In the list, where it is in the list: the list scrolls by itself to the download that's
+        // running, and that isn't the language moving it.
+        var list = e.closest('#list');
+        m[k] = [r.left, r.top + (list ? list.scrollTop : 0), r.width, r.height];
       });
       return m;
     }
