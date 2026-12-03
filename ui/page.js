@@ -1799,15 +1799,36 @@ function openHeight() { // the open list card's natural height, measured without
 var lastFit = 0;
 // askHeight: the window's height to fit the page, n CSS pixels. ТЯГА sets it (Windows, Hyprland);
 // on another Linux desktop only the browser's app window itself can (ТЯГА can't move another
-// program's window there), up to the same 800 px and inside the screen. A browser's app window
-// can have more than the page in it (a title bar, a bar the browser shows on top): that comes on top.
+// program's window there), up to the same 800 px. A browser's app window can have more than the
+// page in it (a title bar, a bar the browser shows on top): that comes on top (bars).
+// The window stays 80 px shorter than the screen's free height: room for the desktop's title bar,
+// which the browser doesn't count, and for a panel where the browser doesn't know about it
+// (Wayland). KWin maximises a window as tall as the free part of the screen, and a maximised
+// window ignores resizeTo (seen on KDE Plasma at 1280×800). What's asked is also the height the
+// window opens at next time (window_linux.go), so that one fits the screen too.
 function askHeight(n) {
-  var os = document.documentElement.dataset.os, more = os ? Math.min(200, Math.max(0, outerHeight - innerHeight)) : 0;
+  var os = document.documentElement.dataset.os, h = os ? Math.min(n, 800) + bars : n;
   if (os === 'linux') {
-    try { resizeTo(outerWidth, Math.min(n, 800, screen.availHeight - 16) + more); } catch (e) {}
+    h = Math.min(h, screen.availHeight - 80);
+    if (h !== outerHeight) { if (barsWait) barsCheck(); try { resizeTo(outerWidth, h); } catch (e) {} }
   }
-  return api('/api/window', { text: 'height', n: os ? Math.min(n, 800) + more : n });
+  return api('/api/window', { text: 'height', n: h });
 }
+// bars: the browser's own height over the page's (outerHeight - innerHeight), measured when the
+// page opens, and again only when the two disagree with it for a whole second of a still window.
+// Right after resizeTo, outerHeight already has the new height and innerHeight still the old one
+// (Chromium on KWin): that difference, taken for a bar, left the window that much too tall, an
+// empty band under the water.
+var bars = 0, barsWait = 0;
+function barsNow() { return Math.min(200, Math.max(0, outerHeight - innerHeight)); }
+function barsCheck() {
+  clearTimeout(barsWait);
+  barsWait = barsNow() === bars ? 0 : setTimeout(function () {
+    barsWait = 0;
+    if (barsNow() !== bars) { bars = barsNow(); lastFit = 0; fitLater(); } // a bar came or went: the window fits again
+  }, 1000);
+}
+if (document.documentElement.dataset.os) { bars = barsNow(); addEventListener('resize', barsCheck); }
 // A link in the box while the list is empty: the window grows now, to about the height the
 // list will need (it's transparent below the cards, so nothing shows), so that Download
 // doesn't have to wait for Windows to resize the window: that wait, and the resizing during
