@@ -2,10 +2,8 @@
 
 These add to `CLAUDE.md`. Where the two conflict, `CLAUDE.md` wins.
 
-- **Ask about forks, not steps.** A clear task is done and shown, not announced. Ask only at a
-  real choice (what to build, a name, a design direction) or before anything hard to undo
-  (deleting, a release): once, with a recommendation. Settle unclear terms, behaviour or flow
-  before writing code, starting from the problem, not the solution.
+- **Settle unclear terms, behaviour or flow before writing code,** starting from the problem,
+  not the solution.
 - **Use the project's terms.** Name things the way the page and `docs/decisions.md` do (the
   fishing line, the stand, `tyaga-data`, Clear, Retry). If a term and a name in the code don't
   match, raise it instead of working around it.
@@ -22,10 +20,6 @@ These add to `CLAUDE.md`. Where the two conflict, `CLAUDE.md` wins.
 - **No comments that excuse a workaround.** A comment explains why (like the list at the top of
   `data.go`). Instead of excusing a workaround, fix the code or cover the case with a test.
 - **The page calls Go only through `api()`** in `page.js`, and shows every failure.
-- **The agent merges its own work.** Once the PR's checks are green and the diff, read again,
-  does what was asked, squash-merge it. Green CI only shows that nothing broke, not that the
-  right thing was done: that re-read is the agent's job. Tell the maintainer what changed in
-  words, not by PR number.
 - **Leave files no worse.** Don't add a new warning or a new violation of these rules or
   `CLAUDE.md` to any file you touch.
 - **Reproduce a bug before fixing it.** Write a test, a stand scenario or a snapshot that fails
@@ -40,3 +34,10 @@ These add to `CLAUDE.md`. Where the two conflict, `CLAUDE.md` wins.
 - **Shared kit.** The README layout, repo settings, topics, description and social preview
   follow the profile repo, [nadludyna/nadludyna](https://github.com/nadludyna/nadludyna); read its `AGENTS.md` before
   changing any of them.
+
+## Shared with every nadludyna project
+
+Word for word the rules in the profile's [AGENTS.md](https://github.com/nadludyna/nadludyna/blob/main/AGENTS.md) ("Working in this repo"): change them there and here together.
+
+- **Ask about forks, not steps.** A clear task is done and shown, not announced. Ask only where there is a real choice (what to build, a design direction, a name for something new: a project, a feature, a mode) or before anything hard to undo (deleting, publishing, a release): once, with a recommendation. Rewording a label that is already there, so that it fits, is not a fork: do it and say so in the summary.
+- **The agent merges its own work.** Work goes through a pull request; once its checks are green and the diff, read again, does what was asked, the agent squash-merges it. Green CI shows nothing broke, not that the right thing was done: that re-read is the agent's job. Talk about the change in plain words, not by PR number.
