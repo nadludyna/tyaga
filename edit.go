@@ -148,14 +148,16 @@ func renamed(path, title, artist, suffix string, cut, titleOnly bool) string {
 	}
 	// What was typed never takes the file out of its folder (fileSafe has no slashes left in it):
 	// checked on the name asked for and on the free one found for it.
+	folder := filepath.Clean(dir) + string(os.PathSeparator)
 	to := filepath.Join(dir, name+ext)
-	if !inFolder(dir, to) {
+	if !strings.HasPrefix(to, folder) || filepath.Dir(to)+string(os.PathSeparator) != folder {
 		return path
 	}
 	// Only the letters' case changed, on a disk that doesn't tell them apart (Windows): the name
 	// is taken by this very file, not by another one.
 	if a, err := os.Stat(path); err != nil || !sameFile(a, to) {
-		if to = freeName(filepath.Join(dir, name), ext); !inFolder(dir, to) {
+		to = freeName(filepath.Join(dir, name), ext)
+		if !strings.HasPrefix(to, folder) || filepath.Dir(to)+string(os.PathSeparator) != folder {
 			return path
 		}
 	}
@@ -169,10 +171,4 @@ func renamed(path, title, artist, suffix string, cut, titleOnly bool) string {
 func sameFile(a os.FileInfo, path string) bool {
 	b, err := os.Stat(path)
 	return err == nil && os.SameFile(a, b)
-}
-
-// inFolder: is path a file right in the folder dir?
-func inFolder(dir, path string) bool {
-	dir = filepath.Clean(dir)
-	return strings.HasPrefix(path, dir+string(os.PathSeparator)) && filepath.Dir(path) == dir
 }
