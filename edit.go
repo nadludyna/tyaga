@@ -147,14 +147,14 @@ func renamed(path, title, artist, suffix string, cut, titleOnly bool) string {
 		return path
 	}
 	to := filepath.Join(dir, name+ext)
-	// What was typed never takes the file out of its folder (fileSafe has no slashes left in it).
-	if !strings.HasPrefix(to, filepath.Clean(dir)+string(os.PathSeparator)) || filepath.Dir(to) != filepath.Clean(dir) {
-		return path
-	}
 	// Only the letters' case changed, on a disk that doesn't tell them apart (Windows): the name
 	// is taken by this very file, not by another one.
 	if a, err := os.Stat(path); err != nil || !sameFile(a, to) {
 		to = freeName(filepath.Join(dir, name), ext)
+	}
+	// What was typed never takes the file out of its folder (fileSafe has no slashes left in it).
+	if !strings.HasPrefix(to, filepath.Clean(dir)+string(os.PathSeparator)) || filepath.Dir(to) != filepath.Clean(dir) {
+		return path
 	}
 	if os.Rename(path, to) != nil {
 		return path
