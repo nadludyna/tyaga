@@ -3,7 +3,8 @@
 //   stand/run.sh                       → prints the page address
 //   node stand/ci.js <address>         → needs Playwright (npm i playwright; npx playwright install chromium)
 // Every state: the empty window, a link pasted and looked at, downloads (a playlist, a failure,
-// a video) running and done; dark and light, English and Russian, ТЯГА's width and a narrow one.
+// a video) running and done, a finished one being edited; dark and light, English and Russian,
+// ТЯГА's width and a narrow one.
 // Any page error or any problem a check reports fails the run.
 const path = require('path');
 const { chromium } = require('playwright');
@@ -87,6 +88,9 @@ async function paste(pg, text) {
       const { ctx, pg, where } = await open(browser, { width, theme, lang });
       await pg.waitForSelector('.job', { timeout: 10000 });
       await checks(pg, where, 'downloads done and failed');
+      // The pencil on the finished video: its two fields in the row's own two lines.
+      await pg.click('.job .acts [data-tip="Edit title and author"]');
+      await checks(pg, where, 'a title and author being edited');
       await ctx.close();
     }
   } finally {

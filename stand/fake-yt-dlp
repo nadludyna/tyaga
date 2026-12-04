@@ -177,6 +177,8 @@ for i, (artist, title, vid) in enumerate(items, 1):
     else:
         cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=d=2:s=320x180', '-f', 'lavfi', '-i', 'sine=d=2', '-i', thumb,
                '-map', '0:v', '-map', '1:a', '-map', '2:0', '-c:v:0', 'mpeg4', '-c:v:1', 'copy', '-disposition:v:1', 'attached_pic', final]
+    # The tags yt-dlp's --embed-metadata writes: the pencil on a finished row starts from them.
+    cmd[-1:] = ['-metadata', f'artist={artist}', '-metadata', f'title={title}', final]
     subprocess.run(cmd, check=False); os.remove(thumb)
     time.sleep(1.2)
     say(f'[ThumbnailsConvertor] Converting thumbnail "{base}.webp" to jpg')

@@ -162,6 +162,7 @@ type Job struct {
 	Files    []string `json:"files"`    // names of finished files
 	Already  bool     `json:"already"`  // done without downloading anything: it was all in the folder already
 	Stopped  bool     `json:"stopped"`  // left unfinished when ТЯГА closed (queue.go): Retry resumes it
+	Tags     *fileTag `json:"tags"`     // done, one file: the author and the title in it, for the pencil (edit.go)
 
 	dir      string          // the folder it downloads into (typeDir), fixed when it starts
 	mix      bool            // a YouTube Mix: only the first mixLimit videos
@@ -180,6 +181,7 @@ type Job struct {
 	temps    []string        // files written on the way to the finished one (noteTemp), for a cancel to clean up
 	cookies  string          // its own copy of the sign-in while it runs (cookieRun in login.go)
 	goNo     int             // which go it was queued in (joinGo): the tray's overall line
+	editing  bool            // the pencil's change is being written into the file (editJob)
 }
 
 // trackRe: the "[2/12] " in front of a playlist video's title.
@@ -1115,17 +1117,23 @@ func start(j *Job) {
 			j.Error = skippedText(j.Mode, j.failed) + " " + j.Error
 			err = nil
 		}
-		var last string
-		if n := len(j.paths); n > 0 && err == nil && j.Status == "running" {
-			last = j.paths[n-1]
+		var last, title string
+		n := len(j.paths)
+		if n > 0 && err == nil && j.Status == "running" {
+			last, title = j.paths[n-1], j.Title
 		}
 		mu.Unlock()
 		pic := coverOf(last)
+		var tags *fileTag
+		if last != "" && n == 1 { // one file: the pencil can edit its title and author (edit.go)
+			tags = fileTags(last, title)
+		}
 
 		mu.Lock()
 		if pic != nil {
 			j.cover, j.Cover = pic, j.Cover+1
 		}
+		j.Tags = tags
 		if j.Status == "running" { // if the download was cancelled, the status is already "cancelled"
 			if err == nil {
 				if j.List && j.listName != "" && len(j.paths) > 1 {
@@ -1224,7 +1232,7 @@ func retryJob(id int) {
 			j.Status, j.Error, j.ErrorRaw, j.Now = "queued", "", "", ""
 			j.Progress, j.Speed, j.ETA, j.Size, j.Wait = 0, "", "", "", 0
 			j.Thumb, j.cover = "", nil // Cover (the counter) stays: the page asks for a new picture by it
-			j.Files, j.paths, j.tracks, j.splits = []string{}, nil, nil, nil
+			j.Files, j.paths, j.tracks, j.splits, j.Tags = []string{}, nil, nil, nil, nil
 			j.Pos, j.Of, j.part, j.lastB, j.failed = 0, 0, 0, 0, 0
 			j.songs = nil
 			j.Log = nil

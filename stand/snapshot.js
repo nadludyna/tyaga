@@ -16,10 +16,10 @@ const thumb = c => `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="
 const cover = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#2d6a4f"/><rect x="75" y="75" width="150" height="150" fill="#f1c0e8"/></svg>`;
 
 const job = (o) => Object.assign({ id: 1, url: 'https://youtu.be/aaaaaaaaaaa', mode: 'audio', format: 'm4a', quality: 0, playlist: false, split: false, edit: false, merge: false, sponsors: false, from: '', to: '', lang: 'en',
-  list: false, note: '', status: 'done', title: 'Song', channel: 'Pilotredsky', now: '', thumb: '', log: [], progress: 100, speed: '', size: '', cover: 0, wait: 0, pos: 0, of: 0, eta: '', error: '', errorRaw: '', files: [], already: false, stopped: false }, o);
+  list: false, note: '', status: 'done', title: 'Song', channel: 'Pilotredsky', now: '', thumb: '', log: [], progress: 100, speed: '', size: '', cover: 0, wait: 0, pos: 0, of: 0, eta: '', error: '', errorRaw: '', files: [], already: false, stopped: false, tags: null }, o);
 const JOBS = [
-  job({ id: 1, title: 'Rotten Apple Juice', files: ['Pilotredsky - Rotten Apple Juice.m4a'], cover: 1 }),
-  job({ id: 2, url: 'https://youtu.be/bbbbbbbbbbb', mode: 'video', format: 'm4a', title: 'Nice Little Penguin (Official Video)', channel: 'Lazy Lizard', files: ['Nice Little Penguin.mp4'], thumb: 'https://i.ytimg.com/vi/bbbbbbbbbbb/mqdefault.jpg' }),
+  job({ id: 1, title: 'Rotten Apple Juice', files: ['Pilotredsky - Rotten Apple Juice.m4a'], cover: 1, tags: { artist: 'Pilotredsky', title: 'Rotten Apple Juice' } }),
+  job({ id: 2, url: 'https://youtu.be/bbbbbbbbbbb', mode: 'video', format: 'm4a', title: 'Nice Little Penguin (Official Video)', channel: 'Lazy Lizard', files: ['Nice Little Penguin.mp4'], tags: { artist: 'Lazy Lizard', title: 'Nice Little Penguin (Official Video)' }, thumb: 'https://i.ytimg.com/vi/bbbbbbbbbbb/mqdefault.jpg' }),
   job({ id: 3, url: 'https://youtu.be/ccccccccccc', status: 'running', title: 'Digital Love', channel: 'Daft Punk', progress: 42, speed: '3.1 MB/s', size: '8 MB of 19 MB', eta: '0:04', thumb: 'https://i.ytimg.com/vi/ccccccccccc/mqdefault.jpg', log: ['Downloading the sound'] }),
   job({ id: 4, url: 'https://youtu.be/ddddddddddd', status: 'queued', title: 'Song in the queue', progress: 0, thumb: 'https://i.ytimg.com/vi/ddddddddddd/mqdefault.jpg' }),
   job({ id: 5, url: 'https://youtu.be/FAILfail001', status: 'error', title: '', channel: '', progress: 0, error: "YouTube refused (403): Retry usually helps.", errorRaw: 'ERROR: HTTP Error 403' }),
@@ -105,6 +105,10 @@ async function paste(pg, text) {
     // 2. The list in every kind of row; a playlist and YouTube's pause; folded; the Clear note.
     s = await page(browser, look, JOBS);
     await shot(s.pg, `${tag}-08-list`);
+    // The pencil: a finished row's title and author as two fields in its two lines.
+    await s.pg.click('.job.done .acts [data-tip="Edit title and author"]');
+    await shot(s.pg, `${tag}-08-list-edit`);
+    await s.pg.keyboard.press('Escape'); await s.pg.mouse.move(1, 1); await sleep(300); // (off the pencil: no hint in the next pictures)
     s.setJobs([PLAYLIST, JOBS[0]]); await sleep(900); // (YouTube's pause counts down in seconds: not still enough for a pixel compare)
     await shot(s.pg, `${tag}-09-playlist`);
     s.setJobs([JOBS[0], JOBS[1], JOBS[2]]); await sleep(900);
@@ -123,7 +127,7 @@ async function paste(pg, text) {
       await paste(s.pg, 'https://youtu.be/vvvvvvvvvvv');
       const HOVER = [['seg', '#mode [data-v="video"]'], ['dd', '#fmtB'], ['go', '#go'], ['theme', '#theme'], ['lang', '#lang'], ['pin', '#pin'],
         ['close', '#wClose'], ['min', '#wMin'], ['logo', '#acct'], ['chev', '#lchev'], ['copyall', '#copyall'], ['clear', '#clear'],
-        ['show', '.job.done .acts .ibtn'], ['retry', '.job.error .acts .ibtn'], ['cancel', '.job.running .x'], ['chip', '.pv .chip'], ['dest', '#dest']];
+        ['edit', '.job.done .acts .ibtn'], ['show', '.job.done .acts .ibtn.fold'], ['retry', '.job.error .acts .ibtn'], ['cancel', '.job.running .x'], ['chip', '.pv .chip'], ['dest', '#dest']];
       for (const [n, sel] of HOVER) {
         const e = await s.pg.$(sel);
         if (!e || !(await e.isVisible())) { console.log(`(no ${n} to hover: ${sel})`); continue; }
