@@ -133,6 +133,16 @@ func TestEditJob(t *testing.T) {
 	}
 	has(taken, "tag:title=amethyst")
 
+	// A title with a path in it stays a name: the file doesn't leave its folder.
+	sub := filepath.Join(dir, "sub")
+	os.Mkdir(sub, 0o755)
+	in := add(&Job{Options: Options{Mode: "video"}, Title: "how to tie a knot"}, video(filepath.Join("sub", "knot.mp4")))
+	for _, title := range []string{"../../out", `..\..\out`, "/etc/out", ".."} {
+		if msg := editJob(in.ID, title, "../Knots"); msg != "" || filepath.Dir(in.paths[0]) != sub || !fileExists(in.paths[0]) {
+			t.Errorf("the title %q: %q, the file is at %q", title, msg, in.paths[0])
+		}
+	}
+
 	// Refused, and the file untouched.
 	if msg := editJob(o.ID, " ", "Floating Door"); msg == "" {
 		t.Error("an empty title was taken")
