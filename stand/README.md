@@ -20,7 +20,7 @@ Then, with Playwright (`npm i playwright`, or `CHROME=<path to a Chromium browse
 |---|---|
 | `node stand/ci.js <address>` | the layout check (`check.js`) in every state, both themes, both languages, wide and narrow; must pass with no findings |
 | `node stand/scenarios.js <address> [name,…]` | end-to-end user scenarios with expected results |
-| `node stand/snapshot.js <address> <dir> [--compare <before>]` | 172 screenshots of every state (reduced motion), compared pixel by pixel with an earlier run: for changes that must not change the look |
+| `node stand/snapshot.js <address> <dir> [--compare <before>]` | 184 screenshots of every state (reduced motion), compared pixel by pixel with an earlier run: for changes that must not change the look |
 | `node stand/readme-shot.js <address>` | regenerates the README screenshot (`docs/screenshot.png`): a finished song and a video downloading, the fish on a wave crest; needs a fresh stand with Deno (or a stub) in PATH |
 
 **The Linux look**: add `&os=linux` to the address (`&os=linux&wm=hypr` for Hyprland: × and the pin

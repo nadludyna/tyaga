@@ -335,8 +335,9 @@ func handler(token string) http.Handler {
 		var body struct {
 			Text string
 			Options
-			ID int
-			N  int // file number within a download
+			ID     int
+			N      int    // file number within a download
+			Artist string // the pencil: the author typed in (the title is Text)
 		}
 		json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body)
 
@@ -421,6 +422,11 @@ func handler(token string) http.Handler {
 			// really an .exe or a .bat would run (security check, build 47). Others: Show file.
 			if path, ok := jobFile(body.ID, body.N); ok && fileExists(path) && isMedia(path) {
 				openFile(path)
+			}
+		case "/api/edit": // the pencil on a finished row: its title and author, into the file (edit.go)
+			if msg := editJob(body.ID, body.Text, body.Artist); msg != "" {
+				writeJSON(w, map[string]string{"error": msg})
+				return
 			}
 		case "/api/copyall": // every finished file onto the clipboard at once
 			paths := finishedFiles()

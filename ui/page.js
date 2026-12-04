@@ -51,6 +51,10 @@ var RU = {
   'Nothing on the hook yet': 'На крючке пока пусто', 'Add at least one link.': 'Добавь хотя бы одну ссылку.',
   'Light theme': 'Светлая тема', 'Dark theme': 'Тёмная тема', 'Minimize': 'Свернуть',
   "Couldn't copy the file": 'Не удалось скопировать файл',
+  'Edit title and author': 'Изменить название и автора', 'Title': 'Название', 'Author': 'Автор', 'Save': 'Сохранить', 'Saving': 'Сохраняю',
+  'Enter a title.': 'Впиши название.',
+  "Couldn't change the file. If it's open in a player, close it and try again.": 'Не удалось изменить файл. Если он открыт в плеере, закрой его и попробуй ещё раз.',
+  "The file isn't there any more: it was moved or deleted.": 'Файла уже нет на месте: его перенесли или удалили.',
   'Done ✓': 'Готово ✓',
   "Nothing on the hook yet. Cast a link above.": "На крючке пусто. Закинь ссылку сверху.",
   "Paste links any way you like": "Вставляй ссылки как угодно",
@@ -393,6 +397,7 @@ var ICON = {
   copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
   user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.3 3.9-5 7-5s5.8 1.7 7 5"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>',
   // The states, all in one style: a circle with what it means inside.
   sDone: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16.2 9.5"/></svg>',
   sFailed: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/></svg>',
@@ -1187,12 +1192,23 @@ function makeRow(j) {
   r.x.dataset.tip = 'Cancel';
   r.x.setAttribute('aria-label', T('Cancel'));
   r.x.onclick = function () { act('/api/cancel', { id: j.id }).then(refresh); };
-  r.top.append(r.name, r.x);
+  // The pencil's two fields (editRow): the title where the name is, the author where the second
+  // line's words are. The row keeps its two lines and its height.
+  r.et = el('input', 'ed');
+  r.ea = el('input', 'ed');
+  [r.et, r.ea].forEach(function (f) {
+    f.hidden = true; f.maxLength = 200; f.spellcheck = false; f.autocomplete = 'off';
+    f.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); editSave(r); }
+      if (e.key === 'Escape') { e.stopPropagation(); if (!r.saving) editDone(r); }
+    });
+  });
+  r.top.append(r.name, r.et, r.x);
   r.kind = el('div', 'kind');                // Pilotredsky · Audio · MP3, or what went wrong
   r.nums = el('span', 'nums');               // while downloading: 3 MB of 5 MB · 1.2 MB/s · 0:02 left
   r.ovr = el('span', 'ovr');                 // and how far all of it is: 52 %, track 2 of 12 · 35 %
   r.acts = el('div', 'acts');
-  r.line2.append(r.st, r.kind, r.nums, r.ovr, r.acts); // the state first: "Done · Pilotredsky · Audio · M4A"
+  r.line2.append(r.st, r.kind, r.nums, r.ovr, r.ea, r.acts); // the state first: "Done · Pilotredsky · Audio · M4A"
   r.msg = el('div', 'sub');                  // a note (videos of a playlist that were skipped)
   r.body.append(r.top, r.line2, r.msg);
   r.sideBox = el('div', 'side');
@@ -1203,18 +1219,67 @@ function makeRow(j) {
   r.row.append(r.sideBox, r.body, r.lane);
   // A finished row: double-click opens the file in its player, like in Explorer (and doesn't
   // select a word of the title on the way).
-  r.row.addEventListener('mousedown', function (e) { if (e.detail > 1 && r.j && r.j.status === 'done') e.preventDefault(); });
+  r.row.addEventListener('mousedown', function (e) { if (e.detail > 1 && r.j && r.j.status === 'done' && !e.target.closest('input')) e.preventDefault(); });
   r.row.addEventListener('dblclick', function (e) {
     var j = r.j;
-    if (!j || j.status !== 'done' || !j.files.length || e.target.closest('button')) return;
+    if (!j || j.status !== 'done' || !j.files.length || e.target.closest('button,input')) return;
     act('/api/play', { id: j.id, n: j.files.length - 1 });
   });
   if (rowWatch) rowWatch.observe(r.row);
   return r;
 }
 
+// The pencil on a finished row: the title and the author of its file, as the owner wants them
+// (YouTube's are often wrong). Enter or the tick saves them into the file's tags and its name,
+// Esc or the cross leaves it as it was. What went wrong is said under the row, which stays open.
+function editRow(r) {
+  var j = r.j;
+  if (!j || !j.tags || r.editing) return;
+  r.editing = true;
+  r.et.value = j.tags.title; r.ea.value = j.tags.artist;
+  r.et.hidden = r.ea.hidden = false;
+  r.row.classList.add('editing');
+  updateRow(r, j);
+  r.et.focus(); r.et.select();
+}
+function editOff(r) {
+  r.editing = r.saving = false; r.editErr = '';
+  r.et.hidden = r.ea.hidden = true;
+  r.et.readOnly = r.ea.readOnly = false;
+  r.row.classList.remove('editing');
+}
+function editDone(r) {
+  var had = r.row.contains(document.activeElement);
+  editOff(r);
+  r.row.classList.add('edited'); // its words fade back in
+  setTimeout(function () { r.row.classList.remove('edited'); }, 250);
+  if (r.j) updateRow(r, r.j);
+  // The keyboard goes back to the pencil it came from, not to nowhere.
+  var pen = had && r.acts.querySelector('[data-tip="Edit title and author"]');
+  if (pen) pen.focus({ preventScroll: true });
+}
+function editBusy(r, on) {
+  r.saving = r.et.readOnly = r.ea.readOnly = on;
+  if (!r.eok) return;
+  r.eok.disabled = r.eno.disabled = on;
+  r.eok.dataset.tip = on ? 'Saving' : 'Save';
+}
+function editSave(r) {
+  if (r.saving || !r.editing) return;
+  if (!r.et.value.trim()) { r.et.focus(); return; }
+  editBusy(r, true);
+  act('/api/edit', { id: r.j.id, text: r.et.value, artist: r.ea.value }).then(function (x) {
+    if (!r.editing) return; // the row left the list meanwhile
+    if (x.ok) return refresh().then(function () { editDone(r); });
+    editBusy(r, false);
+    r.editErr = x.error || '';
+    updateRow(r, r.j);
+    r.et.focus();
+  });
+}
 
 function updateRow(r, j) {
+  if (r.editing && !(j.status === 'done' && j.tags)) editOff(r);
   // The picture: the cover that's really inside the finished file, else an icon of what it is
   // (or of what went wrong). One 16:9 box in every state, cross-faded, so the text never moves.
   // While it downloads: the preview of the video it's on (a playlist: of the track it's on), so
@@ -1261,7 +1326,7 @@ function updateRow(r, j) {
     'Already there': 'sDone', Done: 'sDone', Failed: 'sFailed', Cancelled: 'sCancelled', 'Not finished': 'sWaiting' }[key] || 'sQueued';
   var st = j.status + (waiting ? ' waiting' : '');
   if (r.st0 !== st + key) {
-    r.row.className = 'job ' + j.status + (r.row.classList.contains('grow') ? ' grow' : '') + (r.row.classList.contains('lining') ? ' lining' : '') + (r.row.classList.contains('notemove') ? ' notemove' : '');
+    r.row.className = 'job ' + j.status + (r.row.classList.contains('grow') ? ' grow' : '') + (r.row.classList.contains('lining') ? ' lining' : '') + (r.row.classList.contains('notemove') ? ' notemove' : '') + (r.editing ? ' editing' : '');
     r.st.className = 'st ' + st + (r.status && r.status !== 'done' && j.status === 'done' ? ' pop' : '');
     r.st.innerHTML = ICON[icon];
     // The word in a span of its own: in a narrow window a downloading or waiting row shows only
@@ -1328,14 +1393,17 @@ function updateRow(r, j) {
 
   // A note: videos of a playlist that were skipped, a Mix that was cut short.
   var msg = j.status === 'done' || j.status === 'error' ? j.error : j.note;
-  noteLine(r, T(msg) || '', j.status === 'error');
+  noteLine(r, T(r.editErr || msg) || '', !!r.editErr || j.status === 'error');
 
   // Buttons, at the right of the second line: rebuilt only when the state changes.
   var L = state.login || {}, needIn = j.status === 'error' && L.can && !L.in && /^YouTube asks you to sign in/.test(j.error || '');
-  var acts = j.status + '|' + j.files.length + '|' + needIn + '|' + !!j.error + '|' + LANG;
+  var acts = j.status + '|' + j.files.length + '|' + needIn + '|' + !!j.error + '|' + LANG + '|' + !!j.tags + '|' + !!r.editing;
   if (r.actsKey !== acts) {
     r.actsKey = acts;
     r.acts.innerHTML = '';
+    r.eok = r.eno = null;
+    r.et.placeholder = T('Title'); r.ea.placeholder = T('Author');
+    r.et.setAttribute('aria-label', T('Title')); r.ea.setAttribute('aria-label', T('Author'));
     // Failed or cancelled: back into the queue. What's already downloaded is skipped.
     if (j.status === 'error' || j.status === 'cancelled') {
       if (needIn) r.acts.append(button('acc', ICON.user + T('Sign in'), null, signIn));
@@ -1355,11 +1423,17 @@ function updateRow(r, j) {
       }
     }
     // A playlist with skipped videos: try just those again.
-    if (j.status === 'done' && j.error) {
+    if (j.status === 'done' && j.error && !r.editing) {
       r.acts.append(ibtn('', ICON.retry, 'Retry',
         function () { act('/api/retry', { id: j.id }).then(refresh); }));
     }
-    if (j.status === 'done' && j.files.length) {
+    if (r.editing) {
+      r.eok = ibtn('acc', ICON.check, 'Save', function () { editSave(r); });
+      r.eno = ibtn('', ICON.cancel, 'Cancel', function () { editDone(r); });
+      r.acts.append(r.eok, r.eno);
+    } else if (j.status === 'done' && j.files.length) {
+      // One file: its title and author can be put right (editRow).
+      if (j.tags) r.acts.append(ibtn('', ICON.edit, 'Edit title and author', function () { editRow(r); }));
       // An icon like the row's other actions (a word in a button as wide as its Russian left a
       // hole in English), the folder's own colour, as on the folder button above.
       r.acts.append(ibtn('fold', ICON.folder, 'Show file',

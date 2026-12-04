@@ -57,6 +57,7 @@ On Hyprland the window floats by itself, centred, 653 px wide and as tall as the
 - **Trim and skip sponsors:** download only part of a video (drag the slider ends or pick chapters; a link with `?t=` starts at that timestamp). SponsorBlock cuts out ads and "don't forget to subscribe" segments.
 - **Progress:** one row per download, with its thumbnail, "17 MB of 45 MB · 3.5 MB/s · 0:05 left", and ТЯГА's fish moving along a fishing line. Progress also shows on the taskbar button (Windows) and in the tray icon's menu and tooltip.
 - **Resume after restart:** downloads that were unfinished when ТЯГА closed come back to the list and resume. Files that already exist aren't downloaded again.
+- **Edit title and author:** the pencil on a finished download changes its title and author; they are written into the file's tags and its name. Not for a playlist saved as separate files.
 - **Copy file to clipboard:** copy a finished file with one click and paste it into Telegram or any chat with Ctrl+V (on Linux through `wl-copy` or `xclip`).
 
 ---
@@ -102,6 +103,7 @@ Releases are made from Actions → **Release** with a version like `v2.1.0`. Rul
 | `inspect.go` | fetching link info for the preview |
 | `tools.go`, `ytdlp_unpacked.go` | downloading and updating yt-dlp, ffmpeg and Deno |
 | `cover.go`, `merge.go` | album covers; merging a playlist into one file |
+| `edit.go` | the pencil: a finished file's title and author, into its tags and its name |
 | `queue.go`, `data.go` | queue persistence across restarts; the `tyaga-data` folder |
 | `login.go` | YouTube sign-in |
 | `window_windows.go` | Windows: window, tray icon and tray menu |

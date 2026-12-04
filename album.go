@@ -444,10 +444,17 @@ func retitle(s song, artist, title, albumName string, rename bool) song {
 }
 
 // retag sets tags of an audio file, keeping the rest. The audio is not re-encoded.
-func retag(path string, meta map[string]string) bool {
+func retag(path string, meta map[string]string) bool { return retagFile(path, meta, false) }
+
+// retagFile sets tags of a finished file, keeping the rest. Nothing is re-encoded.
+func retagFile(path string, meta map[string]string, video bool) bool {
 	tmp := filepath.Join(filepath.Dir(path), "~"+filepath.Base(path)) // same extension: ffmpeg picks the format by it
 	// Audio and cover only: an M4A can carry a chapter data stream ffmpeg can't copy (tagChapters).
 	args := []string{"-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:a", "-map", "0:v?", "-c", "copy"}
+	if video {
+		// A video: every stream in its place (the picture first, the cover last) but that data stream.
+		args = []string{"-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0", "-map", "-0:d", "-c", "copy"}
+	}
 	for _, k := range []string{"artist", "album_artist", "album", "title", "lyrics"} {
 		if v, ok := meta[k]; ok {
 			args = append(args, "-metadata", k+"="+v)

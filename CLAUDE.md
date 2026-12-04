@@ -75,13 +75,14 @@ long Windows paths), so every state can be tested without YouTube. `stand/run.sh
   same video linked three ways, ten links, cancel, a failure, a playlist, Clear during a
   download, the fishing line frame by frame). If you find a case by hand that it misses, add it.
 - `node stand/snapshot.js <address> <dir>` before a change and
-  `node stand/snapshot.js <address> <dir2> --compare <dir>` after: 172 screenshots compared
+  `node stand/snapshot.js <address> <dir2> --compare <dir>` after: 184 screenshots compared
   pixel by pixel. Use it for any clean-up or refactor that must not change the look. Every
   differing pixel is either intended (say which) or a bug.
 
 **Look at the result, don't only run checks.** Go through the whole page, not only the part you
 changed, in every state: empty; one link pasted; several links; queued; waiting (YouTube's pause);
-downloading; converting; done (audio, video, a playlist as one file); failed with Retry;
+downloading; converting; done (audio, video, a playlist as one file); a finished row's title and
+author being edited (the pencil); failed with Retry;
 cancelled; "not finished" after a restart; drop-downs and the folder menu open; the list
 collapsed. Wide (653 px) and narrow (~440 px), dark and light, English and Russian. Also check
 sizes at Windows 125 % scaling (1536×824 work area), a common laptop setup. Look for: empty gaps,

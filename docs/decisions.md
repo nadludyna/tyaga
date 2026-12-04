@@ -255,6 +255,18 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   off the summary).
 - **Copy file to clipboard** (CF_HDROP) next to Show file: most files go to Telegram, where
   Ctrl+V attaches them. Rejected: a "Send to Telegram" button.
+- **The pencil on a finished row** edits the title and the author of its file. Both go into the
+  file's tags (nothing is re-encoded) and into its name, by the rule the download named it
+  ("Artist - Song"; a video: its title; a playlist's file keeps its number, a fragment its times).
+  The owner: YouTube's names are often wrong, and the automatic clean-up (the real album, the
+  real artist) can't always guess; the pencil is the correction by hand after it. The two fields
+  take the place of the row's two lines, so the row and the window keep their height. Enter or
+  the tick saves, Esc or the cross leaves it as it was; what went wrong (the file is open in a
+  player, it was moved) is said under the row, which stays open. Only a download that is one
+  file: a playlist of separate files has no pencil (the owner: editing those one by one isn't
+  worth it). Rejected: an editor of every tag (album, year, cover) in a window of its own (a
+  tagger, not a downloader); saving when the field loses focus (a stray click would rewrite the
+  file).
 - **Clear finished shows its confirmation inside the window**, in the list header (or under the
   hook when the list is gone), with a tonal Undo. Its words are short ("Cleared 3. The files
   stay."): next to the header's buttons a longer line was cut off in a narrow window. Rejected: an "Undo · 7" countdown line (the

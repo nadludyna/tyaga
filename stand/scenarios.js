@@ -428,6 +428,46 @@ const S = {
       if (before && before.status === 'done') expect(before.s >= 99.5 && before.gone, `row ${id}: folds once the fish got to the end and swam off (${before.s.toFixed(1)} %, gone ${before.gone})`);
     }
   },
+  // The pencil on a finished row: the title and the author typed in go into the file (its tags:
+  // TestEditJob) and its name, and the row says them; the row keeps its height while it's edited;
+  // Esc changes nothing; a playlist of several files has no pencil; a file that's been moved
+  // away is said under the row, which stays open.
+  edit: async () => {
+    const pen = '.job [data-tip="Edit title and author"]';
+    const h = () => pg.$eval('.job', j => j.getBoundingClientRect().height);
+    const first = () => pg.evaluate(() => state.jobs[0]);
+    await paste(L('ed', 'TINY')); await go(); await idle();
+    expect((await pg.$$(pen)).length === 1, 'a finished file has a pencil');
+    const h0 = await h(), was = (await rows())[0].name;
+    await pg.click(pen); await sleep(400);
+    expect(await pg.evaluate(() => document.activeElement.className === 'ed' && document.activeElement.value) === was, 'the pencil opens the title, ready to type over');
+    expect(await h() === h0, `the row is as tall while edited (${h0} → ${await h()})`);
+    await pg.keyboard.type('Not this'); await pg.keyboard.press('Escape'); await sleep(500);
+    expect((await rows())[0].name === was && !(await pg.$('.job.editing')), 'Esc leaves the title as it was');
+    await pg.click(pen);
+    await pg.keyboard.type('Моя: песня'); await pg.keyboard.press('Tab'); await pg.keyboard.type('Я'); await pg.keyboard.press('Enter');
+    await sleep(1500);
+    let r = (await rows())[0], j = await first();
+    expect(r.name === 'Моя: песня' && / Я · /.test(r.text) && !(await pg.$('.job.editing')), `the row says the new title and author (${r.text})`);
+    expect(/^(Я - )?Моя_ песня\.\w+$/.test(j.files[0]), `the file is named after them (${j.files[0]})`);
+    expect(await h() === h0, 'the row is as tall after');
+    // The file is moved to another place by hand.
+    const fs = require('fs'), path = require('path');
+    const out = await pg.evaluate(() => state.out);
+    const hit = fs.readdirSync(out, { recursive: true }).find(f => path.basename(String(f)) === j.files[0]);
+    expect(!!hit, 'the renamed file is in the downloads folder');
+    if (hit) fs.renameSync(path.join(out, String(hit)), path.join(out, 'moved-' + R + path.extname(String(hit))));
+    await pg.click(pen); await pg.keyboard.type('Другая'); await pg.keyboard.press('Enter'); await sleep(1200);
+    r = (await rows())[0];
+    expect(/Файла уже нет на месте/.test(r.text) && !!(await pg.$('.job.editing')), `a file that's gone is said under the row, still open (${r.text})`);
+    await pg.keyboard.press('Escape'); await sleep(600);
+    r = (await rows())[0];
+    expect(r.name === 'Моя: песня' && !/Файла уже нет/.test(r.text), 'Esc takes the note away and keeps the title');
+    await clean();
+    await paste('https://www.youtube.com/playlist?list=PL' + R + 'ed'); await go(); await idle();
+    j = await first();
+    expect(j.files.length > 1 && !(await pg.$(pen)), `a playlist of ${j.files.length} files has no pencil`);
+  },
 };
 
 (async () => {
