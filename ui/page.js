@@ -1238,6 +1238,7 @@ function editRow(r) {
   r.editing = true;
   r.et.value = j.tags.title; r.ea.value = j.tags.artist;
   r.et.hidden = r.ea.hidden = false;
+  r.row.classList.remove('edited');
   r.row.classList.add('editing');
   updateRow(r, j);
   r.et.focus(); r.et.select();
@@ -1251,8 +1252,9 @@ function editOff(r) {
 function editDone(r) {
   var had = r.row.contains(document.activeElement);
   editOff(r);
-  r.row.classList.add('edited'); // its words fade back in
-  setTimeout(function () { r.row.classList.remove('edited'); }, 250);
+  // Its words fade back in. The class stays until the next edit: taken off, the words' and the
+  // buttons' own fade-in started over (a second blink).
+  r.row.classList.add('edited');
   if (r.j) updateRow(r, r.j);
   // The keyboard goes back to the pencil it came from, not to nowhere.
   var pen = had && r.acts.querySelector('[data-tip="Edit title and author"]');
