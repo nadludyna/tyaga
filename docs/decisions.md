@@ -124,7 +124,10 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   "Paste links any way you like" (a longer text was cut off in the narrow Russian window).
 - **The preview fills in each part as soon as it's available**: the thumbnail from the video id
   immediately, the title from YouTube's oEmbed (~0.25 s), the rest from yt-dlp, at most four in
-  parallel (yt-dlp takes 5–10 s per link, 2.5 s just to start).
+  parallel (yt-dlp takes 5–10 s per link, 2.5 s just to start). Download pressed before that:
+  links that went to download leave the queue of looks (ten links pressed at once ran ten yt-dlp
+  look-ups next to the downloads); a playlist stays, as only its look has its name. What wasn't
+  known yet goes as the defaults: one video, not the whole playlist; not split into tracks.
 - **Estimated file size** ("≈ 48 MB"), updated when options change. Calculated from the formats
   `-J` already returns, selected the same way yt-dlp selects them with ТЯГА's `-S` (`size.go`;
   the selection rule is shared with `buildArgs` through `videoCodec`). No estimate for a whole

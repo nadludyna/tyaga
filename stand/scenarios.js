@@ -301,6 +301,27 @@ const S = {
     }
     expect(seen > 0 && worst <= 1500, `the running download stays in sight (out of sight at most ${worst} ms at a time)`);
   },
+  // Download pressed while the previews are still looking the links up: the rows come at once,
+  // and the links that went to download aren't looked up any more (each look is a yt-dlp run
+  // and a request to YouTube, next to the downloads, for nothing).
+  early: async () => {
+    const ls = Array.from({ length: 10 }, (_, i) => L('e' + i, 'TINY'));
+    let t0 = 0, after = 0;
+    const count = r => { if (t0 && r.url().includes('/api/inspect')) after++; };
+    pg.on('request', count);
+    await paste(ls.join('\n'), 300);
+    t0 = Date.now(); await pg.click('.opts .go');
+    await pg.waitForFunction(n => document.querySelectorAll('.job').length >= n, 10, { timeout: 3000 }).catch(() => {});
+    const shown = Date.now() - t0;
+    await sleep(6000);
+    pg.off('request', count);
+    expect((await rows()).length === 10 && shown < 1500 && (await box()) === '', `the 10 rows come at once (${shown} ms), the box is cleared`);
+    expect(after === 0, `no link is looked up after it went to download (${after} looked up)`);
+    // One of them pasted again: its preview is looked up after all, not stuck on "Looking".
+    await paste(ls[9], 300);
+    const ok = await pg.waitForFunction(() => !/Смотрю, что за ссылка|Looking at the link/.test(document.getElementById('pv').textContent), null, { timeout: 20000 }).then(() => true, () => false);
+    expect(ok, 'a link pasted again after that is looked up, its preview not stuck');
+  },
   // Cancel the one that waits, then the one that runs.
   cancel: async () => {
     await paste(`${L('a1', 'LONG')}\n${L('a2', 'LONG')}`); await go(); await sleep(2500);
