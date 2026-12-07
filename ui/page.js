@@ -974,8 +974,11 @@ function cleanLink(u) {
   } catch (e) { return u; }
 }
 // Links in any text: with https:// or without it (youtube.com/…, youtu.be/…, as people write
-// them in chats), without the comma or full stop after them.
+// them in chats), without the comma or full stop after them. Links stuck together (one put at the
+// end or in the middle of another, or glued in a message) are split first: every http(s):// and
+// every YouTube address after a letter or digit starts a link of its own.
 function linksIn(text) {
+  text = text.replace(/(?<=\S)(?=https?:\/\/)/gi, ' ').replace(/(?<=[\w-])(?=(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\/)/gi, ' ');
   return (text.match(/(?:https?:\/\/|(?<![\w.\/-])(?=(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\/))[^\s<>"'«»]+/gi) || []).map(function (l) {
     l = l.replace(/[.,;:!?)\]]+$/, '');
     return cleanLink(/^https?:\/\//i.test(l) ? l : 'https://' + l);
