@@ -444,6 +444,19 @@ const S = {
     expect(await h() === h0, `the row is as tall while edited (${h0} → ${await h()})`);
     await pg.keyboard.type('Not this'); await pg.keyboard.press('Escape'); await sleep(500);
     expect((await rows())[0].name === was && !(await pg.$('.job.editing')), 'Esc leaves the title as it was');
+    // Opening and closing it never leaves the row empty for a moment: what takes the place of the
+    // words fades in from a third, not from nothing, and the words don't fade in a second time.
+    const low = sel => pg.evaluate(q => Math.min(...[...document.querySelectorAll(q)].filter(e => e.offsetParent).map(e => {
+      const a = e.getAnimations()[0];
+      if (!a) return +getComputedStyle(e).opacity;
+      a.pause(); a.currentTime = 0; const o = +getComputedStyle(e).opacity; a.play(); return o;
+    })), sel);
+    await pg.click(pen);
+    expect(await low('.job input.ed, .job .acts .ibtn') >= .3, 'the fields and their buttons come in from a third, not from nothing (' + await low('.job input.ed, .job .acts .ibtn') + ')');
+    await pg.keyboard.press('Escape');
+    expect(await low('.job .name, .job .kind, .job .acts .ibtn') >= .3, 'the words and buttons come back from a third');
+    await sleep(500);
+    expect(await pg.evaluate(() => [...document.querySelectorAll('.job .kind, .job .acts .ibtn')].every(e => !e.getAnimations().length)), 'and they don\'t fade in again after');
     await pg.click(pen);
     await pg.keyboard.type('Моя: песня'); await pg.keyboard.press('Tab'); await pg.keyboard.type('Я'); await pg.keyboard.press('Enter');
     await sleep(1500);
