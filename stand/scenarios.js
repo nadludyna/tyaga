@@ -306,6 +306,26 @@ const S = {
     const r = await rows();
     expect(r.length === 1 && /done/.test(r[0].cls) && /Пропущено|skipped/i.test(r[0].text), 'done, with the skipped video said');
   },
+  // The archive (archive.go): a song renamed by the pencil, its link pasted again, isn't
+  // downloaded a second time ("Song (2)"): the row is "Already there" with the renamed file.
+  // A playlist with a private video: Retry fetches only that one, the rest stay as they are.
+  archive: async () => {
+    await paste(L('ar', 'TINY')); await go(); await idle();
+    await pg.click('.job [data-tip="Edit title and author"]');
+    await pg.keyboard.type('Переименовано'); await pg.keyboard.press('Enter'); await sleep(1500);
+    const was = (await pg.evaluate(() => state.jobs[state.jobs.length - 1])).files[0];
+    await pg.evaluate(() => api('/api/clear', {})); await sleep(800);
+    await paste(L('ar', 'TINY')); await go(); await idle();
+    const j = await pg.evaluate(() => state.jobs[state.jobs.length - 1]);
+    expect(j.status === 'done' && j.already && j.files.length === 1 && j.files[0] === was, `pasted again: already there, the renamed file (${j.status}, ${j.files.join(', ')}; was ${was})`);
+    expect(/Already there|Уже есть/.test((await rows()).pop().text), 'the row says it was there already');
+    await clean();
+    await paste('https://www.youtube.com/playlist?list=PLSKIParch' + R, 4000); await go(); await idle(200000);
+    const before = await pg.evaluate(() => state.jobs[state.jobs.length - 1].files.slice());
+    await pg.click('.job .acts [data-tip="Retry"]'); await sleep(1500); await idle(200000);
+    const after = await pg.evaluate(() => state.jobs[state.jobs.length - 1]);
+    expect(after.status === 'done' && after.files.length === before.length && before.every(f => after.files.includes(f)), `Retry: the same ${before.length} files, none again (${after.files.join(', ')})`);
+  },
   // A playlist "as one file": its three videos glued into one file named after it, the pieces gone.
   onefile: async () => {
     await paste('https://www.youtube.com/playlist?list=PLonefile' + R, 4000);
@@ -323,6 +343,14 @@ const S = {
     const all = fs.readdirSync(out, { recursive: true }).map(f => path.basename(String(f)));
     const lost = sep.filter(f => !all.includes(f));
     expect(k.status === 'done' && k.files.length === 1 && sep.length === 3 && !lost.length, `separate files from before are glued and kept (${k.files.join(', ')}; lost: ${lost.join(', ') || 'none'})`);
+    // With a private video in it: Retry glues it again in the same file's place, no "(2)".
+    await clean();
+    await paste('https://www.youtube.com/playlist?list=PLSKIPone' + R, 4000);
+    await oneFile(); await go(); await idle(200000);
+    const a = (await pg.evaluate(() => state.jobs[state.jobs.length - 1])).files[0];
+    await pg.click('.job .acts [data-tip="Retry"]'); await sleep(1500); await idle(200000);
+    const b = await pg.evaluate(() => state.jobs[state.jobs.length - 1]);
+    expect(b.status === 'done' && b.files.length === 1 && b.files[0] === a, `Retry of one file: the same file (${a} → ${b.files.join(', ')})`);
   },
   // Clear finished while something downloads: the running one stays; Undo brings the rest back.
   clear: async () => {

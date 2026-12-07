@@ -211,6 +211,18 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   one-time cookie export (it expires), a DevTools port (any program here could use it).
 - **A playlist with skipped videos counts as done**, named after the playlist, with a note and
   Retry for the missing ones. Rejected: failing the whole playlist over one private video.
+- **ТЯГА remembers what it downloaded** (`archive.go`, `tyaga-data\downloads.json`): each
+  finished file with its video and the way it was asked for (folder, a single video or which
+  playlist, format, quality, SponsorBlock). The same video asked for the same way is skipped
+  while its file is still there, under whatever name it has now, and the row shows that file:
+  `--no-overwrites` only knows names, so a file renamed after the download (the real album, the
+  real artist, the pencil) came again as "Song (2).mp3", and Retry of a playlist with a private
+  video fetched the rest again. Retry of a playlist joined into one file replaces that file
+  instead of adding "(2)". A file deleted or moved away is downloaded again; the oldest of 5000
+  are forgotten. Not for a cut piece, tracks split by chapters or "one file" (their files aren't
+  the videos'). Rejected: yt-dlp's own archive file alone (it doesn't know the file, so the row
+  would have nothing to open; it remembers a deleted file forever), one archive for every way
+  (an MP3 would have stopped the video of the same song).
 - **Cancel deletes partial files; finished files stay.** Quit keeps everything so it can resume.
   Rejected (tried 2026-11-29): deleting finished files too; one misclick on ✕ near the end of a
   long playlist would have thrown everything away.

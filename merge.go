@@ -297,7 +297,14 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 	// the name is taken at once with an empty file (gone again if the gluing fails), and the
 	// working files carry the download's number, so neither picks up the other's.
 	out := freeName(filepath.Join(filepath.Dir(dir), base), ext)
-	for i := 0; i < 20; i++ {
+	// Retry of a playlist glued before: the new file takes the old one's place, not "Name (2)".
+	mu.Lock()
+	redo := j.redo
+	mu.Unlock()
+	if redo != "" && filepath.Dir(redo) == filepath.Dir(dir) && strings.EqualFold(filepath.Ext(redo), ext) && fileExists(redo) {
+		out = redo
+	}
+	for i := 0; i < 20 && out != redo; i++ {
 		f, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 		if err == nil {
 			f.Close()

@@ -116,6 +116,7 @@ func editJob(id int, title, artist string) string {
 		j.songs[to] = s
 	}
 	j.paths[0], j.Files[0] = to, filepath.Base(to)
+	archiveMoved(path, to)
 	j.Tags = &fileTag{Artist: artist, Title: title}
 	j.Title = title
 	if artist != "" {

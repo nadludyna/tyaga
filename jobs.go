@@ -164,27 +164,33 @@ type Job struct {
 	Stopped  bool     `json:"stopped"`  // left unfinished when ТЯГА closed (queue.go): Retry resumes it
 	Tags     *fileTag `json:"tags"`     // done, one file: the author and the title in it, for the pencil (edit.go)
 
-	dir      string          // the folder it downloads into (typeDir), fixed when it starts
-	mix      bool            // a YouTube Mix: only the first mixLimit videos
-	listName string          // the playlist's own name, for the finished row
-	failed   int             // how many errors yt-dlp reported (in a playlist: videos it skipped)
-	part     int             // video: 0 = the picture is downloading, 1 = the sound (a separate file)
-	lastB    float64         // bytes downloaded at the last progress line, to notice a new file starting
-	paths    []string        // full paths of finished files
-	songs    map[string]song // audio: artist / title / album of each finished file, by path
-	cover    []byte          // the picture inside the finished file
-	splits   []splitInfo     // videos that were split by chapters
-	tracks   []track         // playlist items to glue into one file (Merge)
-	had, got bool            // yt-dlp found a file already there / downloaded something itself
-	there    map[string]bool // files that were in the folder before this run: "one file" keeps them
-	avgV     float64         // the speed, averaged over the last several seconds (bytes/s)
-	avgAt    time.Time       // when avgV was last updated
-	temps    []string        // files written on the way to the finished one (noteTemp), for a cancel to clean up
-	cookies  string          // its own copy of the sign-in while it runs (cookieRun in login.go)
-	goNo     int             // which go it was queued in (joinGo): the tray's overall line
-	editing  bool            // the pencil's change is being written into the file (editJob)
-	mark     string          // this run's mark in front of its service lines (buildArgs, onLine)
-	began    time.Time       // when this run started: Cancel removes only files written since (leftovers)
+	dir      string            // the folder it downloads into (typeDir), fixed when it starts
+	mix      bool              // a YouTube Mix: only the first mixLimit videos
+	listName string            // the playlist's own name, for the finished row
+	failed   int               // how many errors yt-dlp reported (in a playlist: videos it skipped)
+	part     int               // video: 0 = the picture is downloading, 1 = the sound (a separate file)
+	lastB    float64           // bytes downloaded at the last progress line, to notice a new file starting
+	paths    []string          // full paths of finished files
+	songs    map[string]song   // audio: artist / title / album of each finished file, by path
+	cover    []byte            // the picture inside the finished file
+	splits   []splitInfo       // videos that were split by chapters
+	tracks   []track           // playlist items to glue into one file (Merge)
+	had, got bool              // yt-dlp found a file already there / downloaded something itself
+	there    map[string]bool   // files that were in the folder before this run: "one file" keeps them
+	avgV     float64           // the speed, averaged over the last several seconds (bytes/s)
+	avgAt    time.Time         // when avgV was last updated
+	temps    []string          // files written on the way to the finished one (noteTemp), for a cancel to clean up
+	cookies  string            // its own copy of the sign-in while it runs (cookieRun in login.go)
+	goNo     int               // which go it was queued in (joinGo): the tray's overall line
+	editing  bool              // the pencil's change is being written into the file (editJob)
+	mark     string            // this run's mark in front of its service lines (buildArgs, onLine)
+	began    time.Time         // when this run started: Cancel removes only files written since (leftovers)
+	way      string            // how it's downloaded, for the archive (archiveWay); "" = not archived
+	archive  string            // this run's --download-archive file (archiveRun)
+	archived map[string]string // video id → its file, for what the archive skips
+	ids      map[string]string // file → yt-dlp's archive id of its video (GOT lines)
+	kept     map[string]bool   // files the archive skipped: finished before, not touched again
+	redo     string            // Retry of a playlist as one file: the file it replaces
 }
 
 // trackRe: the "[2/12] " in front of a playlist video's title.
@@ -332,6 +338,7 @@ func buildArgs(j *Job) []string {
 		"--print", "before_dl:" + j.mark + "THUMB|%(extractor_key)s|%(id)s|%(thumbnail|)s",
 		"--print", "before_dl:" + j.mark + "CHAN|%(channel,uploader|)s",
 		"--print", "after_move:" + j.mark + "FILE|%(filepath)s",
+		"--print", "after_move:" + j.mark + "GOT|%(extractor_key)s %(id)s|%(filepath)s", // for the archive (archive.go)
 		"--progress-template",
 		// done | exact size | size estimate | speed | eta | fragment | of fragments
 		"download:" + j.mark + "PROG|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(progress.fragment_index)s|%(progress.fragment_count)s",
@@ -339,6 +346,10 @@ func buildArgs(j *Job) []string {
 		// "[download] Destination: …"). The page shows those lines as a log, so back on.
 		"--no-quiet",
 		"-P", j.folder(),
+	}
+	// Videos downloaded this way before, whose files are still there (archive.go): skipped.
+	if j.archive != "" {
+		args = append(args, "--download-archive", j.archive)
 	}
 	// YouTube requires running its JavaScript; yt-dlp needs Deno for that.
 	if tools.deno != "" {
@@ -559,7 +570,7 @@ func (j *Job) overall(frac float64) float64 {
 }
 
 // serviceRe: the start of a line onLine reads as one of buildArgs' own (--print).
-var serviceRe = regexp.MustCompile(`^(POS|ITEM|THUMB|CHAN|FILE|PROG|TRACK|SONG|DONE)\|`)
+var serviceRe = regexp.MustCompile(`^(POS|ITEM|THUMB|CHAN|FILE|GOT|PROG|TRACK|SONG|DONE)\|`)
 
 // onLine parses one line of yt-dlp output and updates the download. Call with mu held.
 func onLine(j *Job, line string) {
@@ -690,6 +701,13 @@ func onLine(j *Job, line string) {
 		path := line[5:]
 		j.paths = append(j.paths, path)
 		j.Files = append(j.Files, filepath.Base(path))
+	case strings.HasPrefix(line, "GOT|"):
+		if id, path, ok := strings.Cut(line[4:], "|"); ok && archiveID(id) != "" && path != "" {
+			if j.ids == nil {
+				j.ids = map[string]string{}
+			}
+			j.ids[path] = archiveID(id)
+		}
 	case strings.HasPrefix(line, "SONG|"):
 		var s song
 		if json.Unmarshal([]byte(line[5:]), &s) == nil && s.Filepath != "" {
@@ -725,6 +743,23 @@ func onLine(j *Job, line string) {
 			j.part, j.lastB, j.avgV = 0, 0, 0
 			j.Progress = math.Max(j.Progress, j.overall(0))
 		}
+	case strings.HasPrefix(line, "[download] ") && strings.HasSuffix(line, "has already been recorded in the archive"):
+		// Downloaded before this way and still there (archive.go), maybe under another name:
+		// the row shows that file, and nothing touches it again.
+		id, _, _ := strings.Cut(strings.TrimPrefix(line, "[download] "), ":")
+		if p, ok := j.archived[id]; ok && !slices.Contains(j.paths, p) {
+			j.paths = append(j.paths, p)
+			j.Files = append(j.Files, filepath.Base(p))
+			if j.kept == nil {
+				j.kept = map[string]bool{}
+			}
+			j.kept[p] = true
+			if j.Title == "" {
+				j.Title = strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
+			}
+		}
+		j.had = true
+		j.addLog(line)
 	case strings.HasPrefix(line, "[download] ") && strings.HasSuffix(line, "has already been downloaded"):
 		j.had = true // --no-overwrites: the file is in the folder from an earlier download
 		if j.there == nil {
@@ -797,7 +832,7 @@ func logLine(line string) string {
 	case tag == "download" && strings.HasPrefix(line, "Destination: "):
 		return fileStep // which file it is (the picture or the sound) only the job knows: addLog
 
-	case tag == "download" && strings.HasSuffix(line, "has already been downloaded"):
+	case tag == "download" && (strings.HasSuffix(line, "has already been downloaded") || strings.HasSuffix(line, "has already been recorded in the archive")):
 		return "Already in the folder"
 	case tag == "download" && has("Sleeping"):
 		return "" // shown as "waiting" with the seconds, not as a log line
@@ -942,6 +977,8 @@ func start(j *Job) {
 	os.MkdirAll(j.dir, 0o755)
 	j.Status = "running"
 	j.mark, j.began = "~"+randomToken()[:12]+"~", time.Now()
+	j.way = j.archiveWay()
+	j.archive, j.archived = archiveRun(j.way)
 	var cookiesBack func()
 	j.cookies = ""
 	if browserSource() == "" {
@@ -1005,7 +1042,11 @@ func start(j *Job) {
 		songs := j.songs
 		var covers []string
 		if j.Mode == "audio" {
-			covers = append(covers, j.paths...)
+			for _, p := range j.paths {
+				if !j.kept[p] { // finished before: its cover and tags are done
+					covers = append(covers, p)
+				}
+			}
 			for _, t := range j.tracks {
 				covers = append(covers, t.Filepath)
 			}
@@ -1098,6 +1139,12 @@ func start(j *Job) {
 		// Renamed and retitled: the page's file names, and the pieces "one file" glues (its
 		// artist and chapter names come from them).
 		mu.Lock()
+		for p, id := range j.ids {
+			if s, ok := now[p]; ok && s.Filepath != p {
+				delete(j.ids, p)
+				j.ids[s.Filepath] = id
+			}
+		}
 		for i, p := range j.paths {
 			if s, ok := now[p]; ok && s.Filepath != p {
 				j.paths[i] = s.Filepath
@@ -1196,7 +1243,18 @@ func start(j *Job) {
 		}
 		delete(ended, procs[j])
 		delete(procs, j)
+		way, got, runFile := j.way, map[string]string{}, j.archive
+		for p, id := range j.ids {
+			if !j.kept[p] {
+				got[p] = id
+			}
+		}
+		j.archive = ""
 		mu.Unlock()
+		if runFile != "" {
+			os.Remove(runFile)
+		}
+		archiveAdd(way, got) // finished files stay even when cancelled: Retry won't fetch them again
 		for _, p := range drop {
 			os.Remove(p)
 		}
@@ -1286,7 +1344,12 @@ func retryJob(id int) {
 			j.Status, j.Error, j.ErrorRaw, j.Now = "queued", "", "", ""
 			j.Progress, j.Speed, j.ETA, j.Size, j.Wait = 0, "", "", "", 0
 			j.Thumb, j.cover = "", nil // Cover (the counter) stays: the page asks for a new picture by it
+			j.redo = ""
+			if j.List && j.Merge && len(j.paths) == 1 {
+				j.redo = j.paths[0] // the glued file: the new one, with what was missing, replaces it
+			}
 			j.Files, j.paths, j.tracks, j.splits, j.Tags = []string{}, nil, nil, nil, nil
+			j.ids, j.kept, j.archived = nil, nil, nil
 			j.Pos, j.Of, j.part, j.lastB, j.failed = 0, 0, 0, 0, 0
 			j.songs = nil
 			j.Log = nil
