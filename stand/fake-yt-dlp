@@ -79,6 +79,9 @@ MARK = next((x.split(':', 1)[1].split('POS|')[0] for x in a if x.startswith('bef
 def say(s, err=False):
     if s.split('|')[0] in ('POS', 'ITEM', 'THUMB', 'CHAN', 'FILE', 'PROG', 'TRACK', 'SONG', 'DONE'): s = MARK + s
     print(s, file=sys.stderr if err else sys.stdout, flush=True)
+def track(final, title, artist, i):  # "one file": --print after_move:TRACK|… (after ТЯГА's mark)
+    if any(x.startswith('after_move:') and 'TRACK|' in x for x in a):
+        say('TRACK|' + json.dumps({'filepath': final, 'title': title, 'artist': artist, 'uploader': artist, 'playlist_title': listname, 'playlist_index': i}))
 ost = playlist and any('OST' in x for x in a)
 items = OST if ost else SONGS if playlist else [('Pilotredsky', own(a[-1]), vid_of(a[-1]))] if own(a[-1]) else [song(a[-1]) or SONGS[0]]
 n = len(items)
@@ -120,6 +123,7 @@ for i, (artist, title, vid) in enumerate(items, 1):
         say(f'FILE|{final}')
         if audio:
             say('SONG|' + json.dumps({'filepath': final, 'artist': artist, 'title': title, 'album': None, 'uploader': 'VideoGameGut5' if ost else f'{artist} - Topic', 'playlist_title': listname if playlist else None, 'duration': 301 if title == 'Digital Love' else 200}))
+        track(final, title, artist, i)  # after_move runs for a file that was there too
         continue
     say('[download] Sleeping 5.00 seconds as required by the site...'); time.sleep(5)
     scale = 0.06 if any('TINY' in x for x in a) else 5 if any('LONG' in x for x in a) else 1
@@ -190,7 +194,6 @@ for i, (artist, title, vid) in enumerate(items, 1):
     say(f'FILE|{final}')
     if audio:
         say('SONG|' + json.dumps({'filepath': final, 'artist': artist, 'title': title, 'album': None, 'uploader': 'VideoGameGut5' if ost else f'{artist} - Topic', 'playlist_title': listname if playlist else None, 'duration': 301 if title == 'Digital Love' else 200}))
-    if any(x.startswith('after_move:') and 'TRACK|' in x for x in a):  # (after ТЯГА's mark)
-        say('TRACK|' + json.dumps({'filepath': final, 'title': title, 'artist': artist, 'uploader': artist, 'playlist_title': listname, 'playlist_index': i}))
+    track(final, title, artist, i)
 if playlist: say(f'[download] Finished downloading playlist: {listname}')
 if skip: sys.exit(1)
