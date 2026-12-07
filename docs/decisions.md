@@ -113,7 +113,10 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 
 - **Any paste works**: links without `https://` are detected, a trailing comma is dropped, every
   form of the same video (youtu.be, watch?v=, shorts, music.) counts as one link, and a link
-  already in the list isn't added again ("Already in the list"). The box placeholder is only
+  already in the list isn't added again ("Already in the list"). Links stuck together (glued in a
+  chat message, or one typed right after another) are split at every `http(s)://` and every
+  YouTube address after a letter or digit. A link pasted or dragged into the middle of another
+  never lands there: the box is rebuilt one link per line. The box placeholder is only
   "Paste links any way you like" (a longer text was cut off in the narrow Russian window).
 - **The preview fills in each part as soon as it's available**: the thumbnail from the video id
   immediately, the title from YouTube's oEmbed (~0.25 s), the rest from yt-dlp, at most four in

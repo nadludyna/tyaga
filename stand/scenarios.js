@@ -91,6 +91,25 @@ const S = {
     expect(b.length === 2, 'both links found in the text (' + b.length + ')');
     expect(b.every(l => /^https:\/\//.test(l) && !/,$/.test(l)), 'links get https:// and lose the comma');
   },
+  // A link put into the middle of another one, or links stuck together: each its own, whole.
+  // Ctrl+V goes through the page's paste handling; a link dragged in with the mouse doesn't
+  // (a real drop, through Chromium's own drag and drop); a chat message can have them glued.
+  glued: async () => {
+    const A = 'https://youtu.be/TINYga' + R + 'aa', B = 'https://www.youtube.com/watch?v=TINYgb' + R + 'bb', C = 'youtu.be/TINYgc' + R + 'cc';
+    const want = [A, B].join('\n');
+    const caret = async (text, at) => { await pg.fill('#links', text); await pg.$eval('#links', (e, c) => { e.focus(); e.selectionStart = e.selectionEnd = c; }, at); };
+    await caret(A, 22); await paste(B, 600);
+    expect((await box()).trim() === want, `Ctrl+V into the middle of a link: both whole (${JSON.stringify(await box())})`);
+    await caret(A, 22);
+    const r = await pg.$eval('#links', e => { const b = e.getBoundingClientRect(); return { x: b.left + 30, y: b.top + 12 }; });
+    const cdp = await pg.context().newCDPSession(pg);
+    const data = { items: [{ mimeType: 'text/plain', data: B }], dragOperationsMask: 1 };
+    for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x: r.x, y: r.y, data });
+    await sleep(600);
+    expect((await box()).trim() === want, `a link dragged into the middle of another: both whole (${JSON.stringify(await box())})`);
+    await pg.fill('#links', ''); await paste('вот ' + A + B + C + ' и всё', 600);
+    expect((await box()).trim() === [A, B, 'https://' + C].join('\n'), `links glued together in a message: split (${JSON.stringify(await box())})`);
+  },
   // Plain words: said that it's not a link; the message goes once the box changes.
   words: async () => {
     await pg.fill('#links', 'привет'); await go();
