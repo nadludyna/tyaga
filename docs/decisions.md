@@ -116,7 +116,11 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   already in the list isn't added again ("Already in the list"). Links stuck together (glued in a
   chat message, or one typed right after another) are split at every `http(s)://` and every
   YouTube address after a letter or digit. A link pasted or dragged into the middle of another
-  never lands there: the box is rebuilt one link per line. The box placeholder is only
+  never lands there: the box is rebuilt one link per line. That rebuild sets the box's text,
+  which wiped its undo (Ctrl+Z did nothing, or put a link in twice), so a paste keeps its own
+  undo step (`boxStep`): Ctrl+Z takes it back, Ctrl+Y puts it again. Rejected: the browser's own
+  replace (`execCommand('insertText')`), whose redo came back with a stray line break in the
+  window's width. The box placeholder is only
   "Paste links any way you like" (a longer text was cut off in the narrow Russian window).
 - **The preview fills in each part as soon as it's available**: the thumbnail from the video id
   immediately, the title from YouTube's oEmbed (~0.25 s), the rest from yt-dlp, at most four in

@@ -89,7 +89,7 @@ starts in the input field, windows open centred on the screen. Nothing disappear
 5. **Error prevention.** Options that make no sense together are hidden or disabled ("as one
    file" only for a playlist). An invalid link is rejected when it's added, not later.
 6. **Recognition over recall.** All options are visible on screen; selected ones are remembered.
-7. **Shortcuts for frequent users.** Enter, dragging a link anywhere onto the window, Ctrl+A.
+7. **Shortcuts for frequent users.** Enter, dragging a link anywhere onto the window, Ctrl+V anywhere in it, Ctrl+A.
 8. **Minimalism.** Every extra element on screen takes attention away from the important one.
 9. **Plain-language errors.** What happened and what to do; technical details only behind
    "Copy error".
