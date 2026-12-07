@@ -31,6 +31,7 @@ type track struct {
 	Uploader      string `json:"uploader"`
 	PlaylistTitle string `json:"playlist_title"`
 	Index         int    `json:"playlist_index"`
+	keep          bool   // it was in the folder before (downloaded as separate files): not deleted once glued
 }
 
 // who is the track's artist: the artist tag, otherwise the channel.
@@ -233,7 +234,8 @@ func freeName(base, ext string) string {
 	return p
 }
 
-// mergePlaylist glues the downloaded items of job j into one file and deletes the pieces.
+// mergePlaylist glues the downloaded items of job j into one file and deletes the pieces it
+// downloaded (the ones that were in the folder before stay).
 // Returns the path of the new file.
 func mergePlaylist(j *Job, tracks []track) (string, error) {
 	ffprobe := ffprobePath()
@@ -526,6 +528,9 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 	}
 	os.Remove(meta)
 	for _, t := range tracks {
+		if t.keep {
+			continue
+		}
 		os.Remove(t.Filepath)
 		os.Remove(filepath.Dir(t.Filepath))
 	}

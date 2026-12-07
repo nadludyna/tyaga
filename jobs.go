@@ -176,6 +176,7 @@ type Job struct {
 	splits   []splitInfo     // videos that were split by chapters
 	tracks   []track         // playlist items to glue into one file (Merge)
 	had, got bool            // yt-dlp found a file already there / downloaded something itself
+	there    map[string]bool // files that were in the folder before this run: "one file" keeps them
 	avgV     float64         // the speed, averaged over the last several seconds (bytes/s)
 	avgAt    time.Time       // when avgV was last updated
 	temps    []string        // files written on the way to the finished one (noteTemp), for a cancel to clean up
@@ -700,6 +701,7 @@ func onLine(j *Job, line string) {
 	case strings.HasPrefix(line, "TRACK|"):
 		var t track
 		if json.Unmarshal([]byte(line[6:]), &t) == nil && t.Filepath != "" {
+			t.keep = j.there[filepath.Clean(t.Filepath)]
 			j.tracks = append(j.tracks, t)
 		}
 	case strings.HasPrefix(line, "DONE|"):
@@ -725,6 +727,10 @@ func onLine(j *Job, line string) {
 		}
 	case strings.HasPrefix(line, "[download] ") && strings.HasSuffix(line, "has already been downloaded"):
 		j.had = true // --no-overwrites: the file is in the folder from an earlier download
+		if j.there == nil {
+			j.there = map[string]bool{}
+		}
+		j.there[filepath.Clean(strings.TrimSuffix(strings.TrimPrefix(line, "[download] "), " has already been downloaded"))] = true
 		j.addLog(line)
 	case strings.HasPrefix(line, "[") || strings.HasPrefix(line, "WARNING:"):
 		if m := sleepRe.FindStringSubmatch(line); m != nil && strings.HasPrefix(line, "[download]") {
@@ -1285,6 +1291,7 @@ func retryJob(id int) {
 			j.songs = nil
 			j.Log = nil
 			j.had, j.got, j.Already, j.Stopped = false, false, false, false
+			j.there = nil
 			j.temps = nil
 		}
 	}
