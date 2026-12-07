@@ -74,7 +74,10 @@ if '-J' in a:
 audio = '-x' in a
 fmt = a[a.index('--audio-format') + 1] if '--audio-format' in a else 'mp4'
 playlist = '--yes-playlist' in a
+# ТЯГА marks its own service lines with a mark of each run (in front of POS| in its --print).
+MARK = next((x.split(':', 1)[1].split('POS|')[0] for x in a if x.startswith('before_dl:') and 'POS|' in x), '')
 def say(s, err=False):
+    if s.split('|')[0] in ('POS', 'ITEM', 'THUMB', 'CHAN', 'FILE', 'PROG', 'TRACK', 'SONG', 'DONE'): s = MARK + s
     print(s, file=sys.stderr if err else sys.stdout, flush=True)
 ost = playlist and any('OST' in x for x in a)
 items = OST if ost else SONGS if playlist else [('Pilotredsky', own(a[-1]), vid_of(a[-1]))] if own(a[-1]) else [song(a[-1]) or SONGS[0]]

@@ -150,7 +150,12 @@ func leftovers(j *Job) []string {
 			continue
 		}
 		frags, _ := filepath.Glob(globEscape(p) + ".part-Frag*")
-		for _, f := range append([]string{p, p + ".part", p + ".ytdl"}, frags...) {
+		// The named file itself only if this run wrote it: an older one (a finished song in the
+		// same folder that a forged line named) is not a leftover. yt-dlp's own pieces go anyway.
+		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() && (j.began.IsZero() || !st.ModTime().Before(j.began.Add(-2*time.Second))) {
+			out = append(out, p)
+		}
+		for _, f := range append([]string{p + ".part", p + ".ytdl"}, frags...) {
 			if fileExists(f) {
 				out = append(out, f)
 			}

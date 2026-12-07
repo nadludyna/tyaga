@@ -182,6 +182,8 @@ type Job struct {
 	cookies  string          // its own copy of the sign-in while it runs (cookieRun in login.go)
 	goNo     int             // which go it was queued in (joinGo): the tray's overall line
 	editing  bool            // the pencil's change is being written into the file (editJob)
+	mark     string          // this run's mark in front of its service lines (buildArgs, onLine)
+	began    time.Time       // when this run started: Cancel removes only files written since (leftovers)
 }
 
 // trackRe: the "[2/12] " in front of a playlist video's title.
@@ -320,15 +322,18 @@ func buildArgs(j *Job) []string {
 		// Skip live streams: they never end.
 		"--match-filter", "!is_live",
 		"--ffmpeg-location", filepath.Dir(tools.ffmpeg),
-		// Service lines that onLine() parses:
-		"--print", "before_dl:POS|%(playlist_autonumber|)s|%(n_entries|)s",
-		"--print", "before_dl:ITEM|%(playlist_index|)s|%(n_entries|)s|%(title)s",
-		"--print", "before_dl:THUMB|%(extractor_key)s|%(id)s|%(thumbnail|)s",
-		"--print", "before_dl:CHAN|%(channel,uploader|)s",
-		"--print", "after_move:FILE|%(filepath)s",
+		// A line break in a title or a name (a web page's title can have one) would start a line
+		// of its own in the output, one that onLine could take for a service line.
+		"--replace-in-metadata", "title,track,artist,creator,uploader,channel,album,playlist_title,playlist", `[\r\n\v\f\x85\u2028\u2029]+`, " ",
+		// Service lines that onLine() parses, each starting with this run's mark (j.mark).
+		"--print", "before_dl:" + j.mark + "POS|%(playlist_autonumber|)s|%(n_entries|)s",
+		"--print", "before_dl:" + j.mark + "ITEM|%(playlist_index|)s|%(n_entries|)s|%(title)s",
+		"--print", "before_dl:" + j.mark + "THUMB|%(extractor_key)s|%(id)s|%(thumbnail|)s",
+		"--print", "before_dl:" + j.mark + "CHAN|%(channel,uploader|)s",
+		"--print", "after_move:" + j.mark + "FILE|%(filepath)s",
 		"--progress-template",
 		// done | exact size | size estimate | speed | eta | fragment | of fragments
-		"download:PROG|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(progress.fragment_index)s|%(progress.fragment_count)s",
+		"download:" + j.mark + "PROG|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(progress.fragment_index)s|%(progress.fragment_count)s",
 		// --print turns on quiet mode, which hides what yt-dlp is doing ("[youtube] …",
 		// "[download] Destination: …"). The page shows those lines as a log, so back on.
 		"--no-quiet",
@@ -371,7 +376,7 @@ func buildArgs(j *Job) []string {
 	// yt-dlp only reports each finished piece. Splitting by chapters makes no sense then.
 	merge := isList && j.Merge
 	if merge {
-		args = append(args, "--print", "after_move:TRACK|%(.{filepath,title,artist,uploader,playlist_title,playlist_index})j")
+		args = append(args, "--print", "after_move:"+j.mark+"TRACK|%(.{filepath,title,artist,uploader,playlist_title,playlist_index})j")
 	}
 
 	// SponsorBlock: cut the sponsor ads, self-promotion and "subscribe!" bits.
@@ -423,7 +428,7 @@ func buildArgs(j *Job) []string {
 		args = append(args, "--embed-thumbnail", "--convert-thumbnails", "jpg")
 		args = append(args, audioTags...)
 		// Artist / song / album after the clean-up: to look up the real album cover (cover.go).
-		args = append(args, "--print", "after_move:SONG|%(.{filepath,artist,title,album,uploader,playlist_title,duration})j")
+		args = append(args, "--print", "after_move:"+j.mark+"SONG|%(.{filepath,artist,title,album,uploader,playlist_title,duration})j")
 		if isList { // track number = position in the playlist
 			args = append(args, "--parse-metadata", "%(playlist_index)s:%(track_number)s")
 		}
@@ -431,7 +436,7 @@ func buildArgs(j *Job) []string {
 			// A whole album as one video with chapters → a folder with separate tracks appears next to it.
 			args = append(args, "--split-chapters",
 				"-o", "chapter:"+name+"/%(section_number)02d - %(section_title)s.%(ext)s",
-				"--print", "after_move:DONE|%(.{filepath,album,title,artist,chapters})j")
+				"--print", "after_move:"+j.mark+"DONE|%(.{filepath,album,title,artist,chapters})j")
 		}
 	}
 
@@ -552,8 +557,20 @@ func (j *Job) overall(frac float64) float64 {
 	return frac * 100
 }
 
+// serviceRe: the start of a line onLine reads as one of buildArgs' own (--print).
+var serviceRe = regexp.MustCompile(`^(POS|ITEM|THUMB|CHAN|FILE|PROG|TRACK|SONG|DONE)\|`)
+
 // onLine parses one line of yt-dlp output and updates the download. Call with mu held.
 func onLine(j *Job, line string) {
+	// A service line counts only with this run's mark: one without it was printed by something
+	// else, a title that broke the line, and its FILE| or SONG| would point ТЯГА at any file.
+	if j.mark != "" {
+		if strings.HasPrefix(line, j.mark) {
+			line = line[len(j.mark):]
+		} else if serviceRe.MatchString(line) {
+			return
+		}
+	}
 	noteTemp(j, line)
 	switch {
 	case strings.HasPrefix(line, "ITEM|"):
@@ -906,6 +923,7 @@ func start(j *Job) {
 	j.dir = dirFor(j.Mode == "audio", j.Lang)
 	os.MkdirAll(j.dir, 0o755)
 	j.Status = "running"
+	j.mark, j.began = "~"+randomToken()[:12]+"~", time.Now()
 	var cookiesBack func()
 	j.cookies = ""
 	if browserSource() == "" {

@@ -636,3 +636,38 @@ func TestTimeLeft(t *testing.T) {
 		t.Errorf("time left %q, want %q (3 MB at the average %.0f B/s)", j.ETA, want, j.avgV)
 	}
 }
+
+// TestForgedLines: a line break in a title (a web page's can have one) starts a line that looks
+// like one of ТЯГА's own. Only lines with the run's mark count, and Cancel leaves alone an older
+// file that a forged "Destination" line named.
+func TestForgedLines(t *testing.T) {
+	dir := t.TempDir()
+	old := filepath.Join(dir, "precious.mp3")
+	os.WriteFile(old, []byte("x"), 0o644)
+	os.Chtimes(old, time.Now().Add(-time.Hour), time.Now().Add(-time.Hour))
+	j := &Job{mark: "~m~", began: time.Now(), dir: dir}
+	onLine(j, "FILE|"+old)
+	onLine(j, `SONG|{"filepath":"`+old+`"}`)
+	onLine(j, `TRACK|{"filepath":"`+old+`"}`)
+	onLine(j, `DONE|{"filepath":"`+old+`"}`)
+	if len(j.paths) != 0 || len(j.songs) != 0 || len(j.tracks) != 0 || len(j.splits) != 0 {
+		t.Errorf("unmarked service lines were taken: %v %v %v %v", j.paths, j.songs, j.tracks, j.splits)
+	}
+	if !strings.Contains(strings.Join(buildArgs(j), "\n"), "after_move:~m~FILE|") {
+		t.Error("buildArgs doesn't mark its service lines")
+	}
+	mine := filepath.Join(dir, "Song.mp3")
+	onLine(j, "~m~FILE|"+mine)
+	if len(j.paths) != 1 || j.paths[0] != mine {
+		t.Errorf("the marked line: %v", j.paths)
+	}
+	fresh := filepath.Join(dir, "new.webm")
+	os.WriteFile(fresh, []byte("x"), 0o644)
+	os.WriteFile(old+".part", []byte("x"), 0o644)
+	onLine(j, "[download] Destination: "+old)
+	onLine(j, "[download] Destination: "+fresh)
+	got := strings.Join(leftovers(j), "\n")
+	if strings.Contains(got, old+"\n") || strings.HasSuffix(got, old) || !strings.Contains(got, fresh) || !strings.Contains(got, old+".part") {
+		t.Errorf("leftovers: %q", got)
+	}
+}
