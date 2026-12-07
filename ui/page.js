@@ -304,7 +304,9 @@ function isListLink(l) { return /youtube\.com\/(playlist\?|@|channel\/|c\/|user\
 // made each slower and took every connection the page has to ТЯГА (the owner: it choked).
 var LOOKS = 4, looking = 0, toLook = [];
 function look(link) {
-  if (facts[link]) return;
+  var was = facts[link];
+  if (was && was.dropped) { delete was.dropped; toLook.push(link); nextLook(); return; } // pasted again: looked up after all
+  if (was) return;
   facts[link] = { looking: true, id: ytIds(link).v };
   api('/api/peek', { text: link }).then(function (p) {
     var f = facts[link];
@@ -840,6 +842,14 @@ function add() {
   go.then(function (r) {
     addMsg(T(r.error) || dupText);
     if (!r.error) { // a fragment is a one-off: the next link is whole again
+      // The links that went to download aren't looked up any more: each look is a yt-dlp run
+      // and a request to YouTube, next to the downloads, for nothing (the quick peek still
+      // names a queued row). A playlist still is: only the look has its name, for its row.
+      toLook = toLook.filter(function (l) {
+        if (links.indexOf(l) < 0 || isListLink(l)) return true;
+        facts[l].dropped = true;
+        return false;
+      });
       // The first download: the preview stays until the list takes its place (setGone), in the
       // same frame, so the window never shows an empty bottom in between.
       if (fold.gone) { handOver = clearForm; setTimeout(function () { if (handOver === clearForm) { handOver = null; clearForm(); } }, 3000); }
