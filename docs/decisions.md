@@ -332,6 +332,19 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   water at the bottom blink out and back). A row's note line (an error, skipped videos) opens and closes by its own height
   (0.3 s), not the row's: the row's fishing line may open at the same moment (Retry), and a fixed
   row height cut it off. Shown in one frame, a failure made the rows below jump 17 px.
+- **Clicks during animations (rule 1c).** Leaving elements take no clicks (`pointer-events:none`
+  on a cleared row, the fading list, a going note): Show file clicked just after Clear opened the
+  folder. The rest of a double-click is dropped when its first click's button went away (the
+  editor's × became Copy file under the second click and copied the file). A press during the
+  theme's circle skips the circle and the click is replayed on what's under the pointer: the
+  snapshot took the click (Download did nothing) and the page's root started a window drag;
+  `pointer-events:none` on `::view-transition` didn't let it through in Chromium. While the
+  pointer moves over the list, fishing lines don't open or fold and the list doesn't scroll by
+  itself, up to 5 s (after a cancel the next row's ✕ slid 46 px under the pointer); holding only
+  the fold was rejected: the next row's line opens at the same time and the two cancel out. With
+  the list on screen, Download folds the previews away in 0.24 s (a copy of them; the box is
+  already clear for the next link) instead of the list jumping up by their height. The logo's
+  "click again to sign out" takes a click only 0.4 s after the first: a double-click signed out.
 - **No idle animation.** The window is transparent: every moving pixel makes Windows redraw
   what's behind it, 5–17 % CPU at idle on the owner's PC. Animate only during downloads and in
   response to a click.
