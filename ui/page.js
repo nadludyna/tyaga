@@ -226,7 +226,7 @@ addEventListener('pointerdown', function (e) {
   function show(t) {
     if (t.getAttribute('aria-expanded') === 'true') return; // its drop-down is open: the hint would cover it
     var text = (t.dataset.tip || '').split('\n').map(T).join('\n');
-    if (!text || !t.isConnected) return;
+    if (!text || !t.isConnected || !t.getClientRects().length || getComputedStyle(t).pointerEvents === 'none') return; // gone meanwhile (✕ of a row that finished)
     tip.textContent = text;
     var r = t.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 8;
     var below = r.bottom + gap + h <= innerHeight - 4;
@@ -252,6 +252,21 @@ addEventListener('pointerdown', function (e) {
   addEventListener('keydown', hide, true);
   addEventListener('wheel', hide, { passive: true });
   document.documentElement.addEventListener('mouseleave', hide);
+})();
+
+// A double-click on a button that goes away at the first click (the editor's ×, a drop-down's
+// item, ✕ on a row): the second click fell on whatever took its place (Copy file, the row under
+// the drop-down, Retry) and did that too. The rest of a double-click counts only where its first
+// click was (rule 1c).
+(function () {
+  var first = null;
+  function gone(e) { return !e.isConnected || !e.getClientRects().length || getComputedStyle(e).pointerEvents === 'none'; }
+  ['click', 'dblclick'].forEach(function (type) {
+    addEventListener(type, function (e) {
+      if (type === 'click' && e.detail <= 1) { first = e.target; return; }
+      if (e.detail > 1 && first && first !== e.target && gone(first)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+  });
 })();
 
 // Elements with data-for="audio" / "video" are visible only in their mode.
@@ -479,6 +494,7 @@ function renderPv() {
   });
   Object.keys(pvRows).forEach(function (l) { if (!seen[l]) { pvRows[l].el.remove(); delete pvRows[l]; } });
   box.hidden = !links.length;
+  if (links.length) endFoldPv();
   capPv();
   $('empty').hidden = !!links.length || !document.body.classList.contains('solo');
 }
@@ -853,7 +869,7 @@ function add() {
       // The first download: the preview stays until the list takes its place (setGone), in the
       // same frame, so the window never shows an empty bottom in between.
       if (fold.gone) { handOver = clearForm; setTimeout(function () { if (handOver === clearForm) { handOver = null; clearForm(); } }, 3000); }
-      else clearForm();
+      else { foldPv(); clearForm(); }
     }
     return refresh();
   }).then(done, function () { done(); $('msg').textContent = T(OFFLINE); });
@@ -879,6 +895,35 @@ function clearForm() {
   syncBoxes();
 }
 var handOver = null;
+// The list on screen and the links gone to download: their previews fold up and fade, and the list
+// slides up after them (it jumped up by their height in one frame, under the pointer). A copy of
+// them folds; the box and the real previews are already clear for the next link. A link pasted
+// meanwhile ends the fold at once (renderPv).
+var pvFold = null;
+function foldPv() {
+  var a = $('area'), pv = $('pv');
+  if (still() || pv.hidden || pvFold || document.body.classList.contains('solo')) return;
+  var h = a.offsetHeight, g = pv.cloneNode(true);
+  g.removeAttribute('id');
+  g.classList.add('pvgo');
+  a.insertBefore(g, pv);
+  g.scrollTop = pv.scrollTop;
+  a.style.height = h + 'px';
+  a.classList.add('folding');
+  void a.offsetHeight;
+  a.classList.add('fold');
+  pvFold = { g: g, t: setTimeout(endFoldPv, 260) };
+}
+function endFoldPv() {
+  if (!pvFold) return;
+  clearTimeout(pvFold.t);
+  pvFold.g.remove();
+  pvFold = null;
+  var a = $('area');
+  a.classList.remove('folding', 'fold');
+  a.style.height = '';
+  fitLater();
+}
 $('go').onclick = function () { askNotify(); add(); };
 // The links box: as tall as its links (two lines at least, about five at most, then it scrolls).
 function fitBox() {
@@ -911,8 +956,34 @@ $('theme').onclick = function () {
   var x = b.left + b.width / 2, y = b.top + b.height / 2;
   root.style.setProperty('--tx', x + 'px'); root.style.setProperty('--ty', y + 'px');
   root.style.setProperty('--tr', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 'px');
-  document.startViewTransition(apply);
+  var vt = themeVT = document.startViewTransition(apply);
+  vt.finished.finally(function () { if (themeVT === vt) themeVT = null; });
 };
+// A press while the new theme spreads (0.35 s) fell on the snapshot over the page: it went to the
+// page's root and did nothing (Download clicked then didn't download), and a press on the root
+// starts dragging the window. The circle finishes at once instead and the click goes to what's
+// under the pointer (rule 1c).
+var themeVT = null, vtPress = null;
+addEventListener('mousedown', function (e) {
+  if (!themeVT) return;
+  e.stopImmediatePropagation();
+  vtPress = { at: Date.now(), done: themeVT.finished };
+  themeVT.skipTransition();
+}, true);
+addEventListener('click', function (e) {
+  if (!vtPress || e.target !== document.documentElement) return;
+  var p = vtPress, x = e.clientX, y = e.clientY;
+  vtPress = null;
+  if (Date.now() - p.at > 1500) return;
+  e.stopImmediatePropagation();
+  p.done.finally(function () {
+    var t = document.elementFromPoint(x, y);
+    if (!t || t === document.documentElement) return;
+    var b = t.closest('button,a,label,[role=menuitem],[role=button],[data-tip]');
+    if (b) b.click();
+    else if (t.closest('textarea,input')) t.closest('textarea,input').focus();
+  });
+}, true);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
   syncThemeBtn(); themeHooks.forEach(function (f) { f(); });
 });
@@ -1094,7 +1165,8 @@ $('clear').onclick = function () {
 function flashCopied(b, ok, okTip, failTip, idleTip) {
   b.innerHTML = ok ? ICON.check : ICON.copy;
   b.dataset.tip = ok ? okTip : failTip;
-  setTimeout(function () { b.innerHTML = ICON.copy; b.dataset.tip = idleTip; }, 1800);
+  clearTimeout(b.flashT); // copied again meanwhile: the tick stays its full time
+  b.flashT = setTimeout(function () { b.innerHTML = ICON.copy; b.dataset.tip = idleTip; }, 1800);
 }
 // Every finished file onto the clipboard at once (Ctrl+V in a chat attaches them all).
 $('copyall').onclick = function () {
@@ -1419,7 +1491,12 @@ function updateRow(r, j) {
   t.status = j.status; t.wait = waiting ? j.wait : 0; t.speed = j.speed;
   t.ind = ind; t.conv = conv; t.pos = j.pos; t.of = j.of; t.list = perTrack;
   var open = running || now < (t.until || 0);
-  if (r.laneOpen !== open) {
+  // Held while someone aims at the rows (aiming), 5 s at most.
+  var held = r.laneOpen !== undefined && r.laneOpen !== open && !still() && aiming();
+  if (!held) r.heldAt = 0;
+  else if (!r.heldAt) r.heldAt = now;
+  if (held && now - r.heldAt < 5000) { clearTimeout(r.untilT); r.untilT = setTimeout(function () { if (r.j) updateRow(r, r.j); }, 300); }
+  else if (r.laneOpen !== open) {
     var animate = r.laneOpen !== undefined && !still();
     r.laneOpen = open;
     r.lane.classList.toggle('shut', !open);
@@ -1484,6 +1561,7 @@ function updateRow(r, j) {
       r.eok = ibtn('acc', ICON.check, 'Save', function () { editSave(r); });
       r.eno = ibtn('', ICON.cancel, 'Cancel', function () { editDone(r); });
       r.acts.append(r.eok, r.eno);
+      if (r.saving) editBusy(r, true); // rebuilt while it saves: still not clickable
     } else if (j.status === 'done' && j.files.length) {
       // One file: its title and author can be put right (editRow).
       if (j.tags) r.acts.append(ibtn('', ICON.edit, 'Edit title and author', function () { editRow(r); }));
@@ -1574,6 +1652,8 @@ $('acct').onclick = function () {
   // never opens YouTube a second time.
   if (L.open) { signIn(); tipNow($('acct')); return; }
   if (!L.in) { $('msg').textContent = ''; signIn(); return; }
+  // The second click of a double-click isn't the "yes": it signed out at once. It only keeps the hint.
+  if (Date.now() < acctArm - 2600) { tipNow($('acct')); return; }
   if (Date.now() < acctArm) { acctArm = 0; act('/api/logout', {}).then(refresh); return; }
   acctArm = Date.now() + 3000;
   renderAcct();
@@ -1690,14 +1770,26 @@ function render() {
 // When the next download starts and its row is out of sight in a long list, the list scrolls
 // to it, gently, unless the list was just scrolled by hand (then it stays where it was put).
 var inView = { id: 0, user: 0 };
-['wheel', 'touchmove', 'keydown'].forEach(function (e) { $('list').addEventListener(e, function () { inView.user = Date.now(); }, { passive: true }); });
+// (a press on the list's scroll bar is scrolling by hand too)
+['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(function (e) { $('list').addEventListener(e, function () { inView.user = Date.now(); }, { passive: true }); });
+// The pointer moving over the list: someone is aiming at a row's button. What would move the rows
+// under it (a fishing line opening or folding, the list scrolling to the next download) waits
+// until the pointer rests or leaves the list, as a browser's tabs keep their width until the
+// pointer leaves the tab strip (rule 1c). After a cancel the rows below slid up 46 px under the
+// pointer on its way to the next ✕.
+var aimAt = 0;
+$('list').addEventListener('pointermove', function () { aimAt = Date.now(); }, { passive: true });
+$('list').addEventListener('pointerleave', function () { aimAt = 0; });
+function aiming() { return Date.now() - aimAt < 1500; }
 function keepInView(row, wait) {
   // Looked at once the row is in, and again once its fishing line has opened under it (the
   // list can't scroll to a bottom that isn't there yet).
   var d = wait ? 380 : 120;
   setTimeout(pass, d); setTimeout(pass, d + 420);
+  var by = Date.now() + 5000;
   function pass() {
     var l = $('list');
+    if (aiming() && Date.now() < by) return setTimeout(pass, 300);
     if (!row.isConnected || Date.now() - inView.user < 4000 || l.scrollHeight <= l.clientHeight + 1) return;
     // Its bottom as it will be: the fishing line opening under it adds its 46 px.
     var lane = row.querySelector('.lane'), grow = lane ? Math.max(0, 46 - lane.offsetHeight) : 0;
@@ -1974,7 +2066,7 @@ function windowFit() {
   // below the cards, so that's invisible) but shrinks only once it's all settled (each part
   // fits it again at its end): resizing the window every frame is what made it stutter.
   // (Also not while the list card is coming in: the room made ahead is given back after.)
-  if (n < innerHeight - 1 && ($('list').querySelector('.job.grow,.job.bye,.job.lining,.job.notemove') || $('area').classList.contains('settle') || Date.now() - comeAt < 600)) {
+  if (n < innerHeight - 1 && ($('list').querySelector('.job.grow,.job.bye,.job.lining,.job.notemove') || /settle|folding/.test($('area').className) || Date.now() - comeAt < 600)) {
     if (Date.now() - comeAt < 600) setTimeout(fitLater, 650);
     return;
   }

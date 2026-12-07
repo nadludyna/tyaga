@@ -550,6 +550,61 @@ const S = {
       if (before && before.status === 'done') expect(before.s >= 99.5 && before.gone, `row ${id}: folds once the fish got to the end and swam off (${before.s.toFixed(1)} %, gone ${before.gone})`);
     }
   },
+  // Someone who doesn't wait for the page (docs/ui-principles.md, rule 1c): clicks while something
+  // fades out, double-clicks a button that goes away at the first click, clicks during the theme's
+  // switch, aims at a row's button while the rows would move.
+  impatient: async () => {
+    const called = {};
+    for (const a of ['reveal', 'copyfile', 'logout']) await pg.route('**/api/' + a, r => { called[a] = (called[a] || 0) + 1; r.fulfill({ body: '{}' }); });
+    const mid = async sel => { const b = await (await pg.$(sel)).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    // Show file clicked just after Clear, on the row that's fading out: nothing opens.
+    await paste([L('i1', 'TINY'), L('i2', 'TINY')].join('\n')); await go(); await idle();
+    const [sx, sy] = await mid('.job [data-tip="Show file"]');
+    await pg.click('#clear'); await sleep(60); await pg.mouse.click(sx, sy); await sleep(500);
+    expect(!called.reveal, 'a click on a row that is being cleared does nothing');
+    // A double-click on the pencil editor's cross: the second click doesn't copy the file whose
+    // Copy button takes the cross's place.
+    await clean(); await paste(L('i3', 'TINY')); await go(); await idle();
+    await pg.click('.job [data-tip="Edit title and author"]'); await sleep(400);
+    const [cx, cy] = await mid('.job .acts .ibtn:last-child');
+    await pg.mouse.dblclick(cx, cy); await sleep(500);
+    expect(!called.copyfile && !(await pg.$('.job.editing')), 'a double-click on the editor\'s cross only closes the editor');
+    // Download clicked while the new theme spreads over the window: it downloads.
+    await clean(); await paste(L('i4', 'TINY'), 1500);
+    await pg.click('#theme'); await sleep(100); await pg.click('.opts .go', { force: true }); await sleep(1500);
+    expect((await rows()).length === 1, 'Download clicked during the theme switch downloads');
+    await pg.click('#theme'); await sleep(600);
+    // The list on screen, the next link's preview above it: Download takes the preview away and
+    // the list moves up smoothly, not by the preview's height in one frame.
+    if (!(await rows()).length) { await paste(L('i4b', 'TINY')); await go(); }
+    await idle(); await paste(L('i5', 'TINY'));
+    await pg.evaluate(() => { window.__ys = []; const t0 = performance.now(); const f = () => { window.__ys.push(document.getElementById('jobsCard').getBoundingClientRect().top); if (performance.now() - t0 < 900) requestAnimationFrame(f); }; f(); });
+    await pg.click('.opts .go'); await sleep(1000);
+    const ys = await pg.evaluate(() => window.__ys), step = Math.max(...ys.slice(1).map((y, i) => Math.abs(y - ys[i])));
+    expect(ys[ys.length - 1] < ys[0] - 40 && step <= 30, `the list moves up smoothly when the preview goes (${Math.round(ys[0])} → ${Math.round(ys[ys.length - 1])} px, at most ${Math.round(step)} px a frame)`);
+    // Cancel the running download and aim at the next row's ×: while the pointer moves over the
+    // list, the rows stay where they are; once it leaves, the cancelled row's line folds.
+    await clean(); await paste([L('i6', 'LONG'), L('i7', 'LONG'), L('i8', 'LONG')].join('\n')); await go();
+    await pg.waitForSelector('.job.running', { timeout: 15000 }); await sleep(1500);
+    const xy = () => pg.$$eval('.job .x', xs => xs.slice(1).map(x => Math.round(x.getBoundingClientRect().y)).join('/'));
+    const y0 = await xy(), [ax, ay] = await mid('.job .x');
+    await pg.mouse.click(ax, ay);
+    const seen = new Set([y0]);
+    for (let i = 0; i < 16; i++) { await pg.mouse.move(ax - 30 + (i % 4) * 12, ay + 60 + (i % 3) * 8, { steps: 3 }); await sleep(200); seen.add(await xy()); }
+    expect(seen.size === 1, `the rows under a moving pointer stay put for 3 s after a cancel (× at ${[...seen].join(', ')})`);
+    await pg.mouse.move(4, 4); await sleep(2000);
+    expect((await xy()) !== y0 || !(await busy()), `once the pointer leaves the list, the cancelled row's line folds (× at ${await xy()})`);
+    await pg.evaluate(() => Promise.all(state.jobs.map(j => api('/api/cancel', { id: j.id }))));
+    // The logo double-clicked while signed in: the first click asks "click again to sign out", the
+    // second one, at once, doesn't sign out. A click a moment later does.
+    await pg.evaluate(() => { state.login = { can: true, in: true }; $('acct').click(); $('acct').click(); });
+    await sleep(300);
+    expect(!called.logout, 'a double-click on the logo doesn\'t sign out');
+    await sleep(400); await pg.evaluate(() => { state.login = { can: true, in: true }; $('acct').click(); });
+    await sleep(300);
+    expect(called.logout === 1, 'a second click a moment later does');
+    for (const a of ['reveal', 'copyfile', 'logout']) await pg.unroute('**/api/' + a);
+  },
   // The pencil on a finished row: the title and the author typed in go into the file (its tags:
   // TestEditJob) and its name, and the row says them; the row keeps its height while it's edited;
   // Esc changes nothing; a playlist of several files has no pencil; a file that's been moved

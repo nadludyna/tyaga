@@ -55,6 +55,24 @@ exist only while the card does, and the card is taller than them). Every grow an
 exact reverse of its shrink: same duration, same easing. The transparent part of the window never
 receives clicks.
 
+**1c. Animations never get in the way of a click.** People click while things move: right after
+Clear, twice where once would do, during the theme's switch, on the next row while the last one
+folds. Every such click does what its target promises, or nothing, never something else:
+- What is on its way out (a row being cleared, the list fading away, a note going) takes no clicks.
+- A double-click counts where its first click was: when that button goes away at the first click
+  (the editor's ×, a drop-down item, ✕), the second click doesn't land on what took its place.
+- Nothing waits for an animation to end: a click during the theme's switch finishes the switch at
+  once and reaches its button.
+- Nothing moves under a moving pointer on its own: while the pointer moves over the list, a
+  fishing line doesn't open or fold and the list doesn't scroll by itself (up to 5 s; then, or
+  once the pointer rests or leaves, it catches up), the way a browser's tabs keep their width
+  until the pointer leaves the tab strip.
+- A confirming click ("click again to sign out") counts only a moment after the first one, never
+  as the second half of a double-click.
+- What moves because the user asked for it slides, it doesn't jump (Download with the list on
+  screen: the previews fold away and the list slides up after them).
+`stand/scenarios.js impatient` clicks the way an impatient person does; add any new case you find.
+
 **2. The UI never freezes and no work is lost.** Every click gets an immediate response (at least
 a visible change), work runs in the background, and closing the window or the program doesn't
 discard finished work: unfinished files resume, finished ones stay.

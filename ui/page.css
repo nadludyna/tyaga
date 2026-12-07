@@ -272,7 +272,7 @@ html.app .lhead{display:flex;align-items:center;gap:10px;margin:0;padding:2px 0;
 .lhead .bad{color:var(--err)}
 html.app #jobsCard.folded{flex:none}
 html.app #jobsCard #list{transition:opacity .2s}
-html.app #jobsCard.folded #list{opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s}
+html.app #jobsCard.folded #list{opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s;pointer-events:none}
 html.app #jobsCard.anim{transition:height .25s cubic-bezier(.2,.8,.2,1)}
 html.app #jobsCard.come{animation:none}
 /* What takes another's place in the same frame shows from the first frame and settles (the
@@ -283,6 +283,8 @@ html.app #jobsCard.come>*{animation:comein .25s cubic-bezier(.2,.8,.2,1) both}
 /* An animation, not a transition: the card's coming-in animation, held at its end (.come>*),
    outranks a plain opacity, and the words stayed at full opacity until they vanished in one frame. */
 html.app #jobsCard.going>*,html.app #jobsCard.going #list{animation:going .15s cubic-bezier(.4,0,1,1) forwards}
+/* What is on its way out takes no clicks (rule 1c): Show file on a row that Clear was fading out opened its folder. */
+html.app #jobsCard.going,.job.bye,.inote.out,#area.folding{pointer-events:none}
 @keyframes going{to{opacity:0}}
 /* The empty area taking over from the cleared list: from the list's height to its own (setGone). */
 .area.settle{transition:min-height .3s cubic-bezier(.3,0,.2,1)}
@@ -460,6 +462,11 @@ textarea{resize:none;min-height:68px;height:68px;max-height:150px;padding:10px 1
    shorter than the tallest flyout, so the window keeps one size from empty to a link pasted. */
 .area{margin:14px -18px -18px;padding:0 18px;border-top:1px solid var(--line);position:relative}
 .area:has(>#empty[hidden]):has(>#pv[hidden]){display:none}
+/* The list on screen and the links gone to download: their previews fold up and fade (foldPv),
+   the list slides up after them instead of jumping up by their height in one frame. */
+#area.folding{display:block!important;overflow:hidden;transition:height .24s cubic-bezier(.4,0,.2,1),margin .24s cubic-bezier(.4,0,.2,1),border-color .24s,opacity .18s}
+#area.folding.fold{height:0!important;margin-top:0;margin-bottom:0;border-top-color:transparent;opacity:0}
+#area .pvgo{animation:none}
 body.solo .area{display:flex;flex-direction:column;justify-content:center}
 .hook0{display:flex;flex-direction:column;align-items:center;color:var(--dim);font-size:14px;animation:comein .25s cubic-bezier(.2,.8,.2,1) both}
 .hook0 svg{width:40px;height:40px;color:color-mix(in srgb,var(--acc) 55%,var(--dim))}
