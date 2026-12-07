@@ -2090,7 +2090,7 @@ var waveTarget = {}, waveState = {};
   }
 
   // One row's bar. Returns whether it's still moving (false: drawn for good, no need to redraw).
-  function draw(cv, now, dt) {
+  function draw(cv, now, dt, w, h) {
     var id = cv.dataset.id, t = waveTarget[id] || { p: 0, status: 'running' };
     var st = waveState[id];
     if (!st) {
@@ -2171,7 +2171,7 @@ var waveTarget = {}, waveState = {};
     }
     if (!finishing) st.finAt = null;
 
-    var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    var dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     var cx = cv.getContext('2d');
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2352,10 +2352,13 @@ var waveTarget = {}, waveState = {};
     raf = 0;
     var dt = Math.min(.5, (now - last) / 1000), moving = false;
     last = now;
-    document.querySelectorAll('canvas.wave').forEach(function (cv) {
+    // Every line's size first, then the drawing: a drawing writes the row's numbers, and reading
+    // the next canvas's size after that made the browser lay the page out again, once a row.
+    var cvs = [].map.call(document.querySelectorAll('canvas.wave'), function (cv) { return [cv, cv.clientWidth, cv.clientHeight]; });
+    cvs.forEach(function (c) {
       // A folded line (a finished, waiting or failed row) isn't drawn: nothing of it shows, and
       // drawing every row's canvas every frame cost the most while downloading.
-      if (cv.clientWidth && cv.clientHeight && draw(cv, now, dt)) moving = true;
+      if (c[1] && c[2] && draw(c[0], now, dt, c[1], c[2])) moving = true;
     });
     // Nothing moves any more, or the window is hidden: sleep (render() wakes it).
     if (moving && !state.hidden) raf = requestAnimationFrame(frame);
