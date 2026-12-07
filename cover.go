@@ -105,7 +105,7 @@ func coverOf(path string) []byte {
 	defer os.Remove(pic)
 	// "-map 0:v -map -0:V": video streams minus real video = only the attached picture.
 	cmd := exec.Command(tools.ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path,
-		"-map", "0:v", "-map", "-0:V", "-frames:v", "1", "-c", "copy", "-f", "image2", pic)
+		"-map", "0:v", "-map", "-0:V", "-frames:v", "1", "-c", "copy", "-f", "image2", "-update", "1", pic) // (-update: a "%d" in the name is just letters)
 	hideWindow(cmd)
 	if cmd.Run() != nil {
 		return nil
@@ -133,7 +133,7 @@ func squareCover(path string) {
 		return cmd.Run()
 	}
 	// No cover (the thumbnail failed) → ffmpeg fails here, and that's the end of it.
-	if run("-i", path, "-map", "0:v:0", "-c", "copy", "-f", "image2", pic) != nil {
+	if run("-i", path, "-map", "0:v:0", "-c", "copy", "-f", "image2", "-update", "1", pic) != nil {
 		return
 	}
 	data, err := os.ReadFile(pic)

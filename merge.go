@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // track is one downloaded playlist item, as yt-dlp reports it (the TRACK| line).
@@ -105,7 +106,10 @@ func albumName(title string) (name, kind string) {
 
 var albumKindRe = regexp.MustCompile(`(?i)^(Album|EP|Single|Mixtape|Compilation|Альбом|Сингл|Мини-альбом)\s+[-–—]\s+(.+)$`)
 
-// fileSafe makes a name usable as a Windows file name.
+// fileSafe makes a name usable as a file name on Windows and Linux: no characters Windows
+// refuses, no name it keeps for a device (CON, NUL, COM1…, also as "CON.mp3"), and at most 150
+// characters and 180 bytes, so that with " (2)", the extension and a "~show-…" temporary name it
+// stays under the 255 bytes a Linux disk allows (150 Cyrillic letters are 300).
 func fileSafe(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if strings.ContainsRune(`<>:"/\|?*`, r) || r < 32 {
@@ -117,8 +121,19 @@ func fileSafe(s string) string {
 	if r := []rune(s); len(r) > 150 {
 		s = string(r[:150])
 	}
+	for len(s) > 180 {
+		_, n := utf8.DecodeLastRuneInString(s)
+		s = s[:len(s)-n]
+	}
+	s = strings.TrimRight(s, ". ")
+	stem, _, _ := strings.Cut(s, ".")
+	if reservedName.MatchString(strings.TrimSpace(stem)) {
+		s = strings.TrimSpace(stem) + "_" + s[len(stem):]
+	}
 	return s
 }
+
+var reservedName = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$`)
 
 // probeInfo is the part of ffprobe's answer that matters here.
 type probeInfo struct {

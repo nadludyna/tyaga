@@ -171,7 +171,13 @@ func main() {
 	os.WriteFile(instanceFile(), []byte(address), 0o600)
 
 	logf("ТЯГА %s is running. Files go to %s", version, filesGoTo())
-	logf("The page: %s", address)
+	// The token stays out of the log, which other people on the computer may read: only with
+	// -no-browser (the stand), where the address in the log is how the page is found.
+	if *noBrowser {
+		logf("The page: %s", address)
+	} else {
+		logf("The page: http://%s/", ln.Addr())
+	}
 
 	loadQueue()
 	go keepQueue()

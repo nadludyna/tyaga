@@ -138,9 +138,13 @@ func browserReadable(b string) bool { return b != "chrome" && b != "edge" }
 
 // browserSignedIn reads the browser's cookies with yt-dlp (into a temporary file, removed
 // right away) and says whether YouTube is signed in there. ok is false when they couldn't
-// be read at all.
+// be read at all. The file holds every cookie of the browser: it's made in tyaga-data, for this
+// user only (yt-dlp keeps the mode of a file that is there), not in the shared temp folder.
 func browserSignedIn(b string) (in, ok bool) {
-	tmp := filepath.Join(os.TempDir(), "tyaga-signin-check.txt")
+	tmp, err := privateFile("signin-check")
+	if err != nil {
+		return false, false
+	}
 	defer os.Remove(tmp)
 	// No link: yt-dlp complains that a link is missing, but it still reads the cookies and
 	// saves them to the --cookies file on the way out.
@@ -185,6 +189,11 @@ func takeCookies() string {
 	}
 	tmp := cookiesFile + ".new"
 	os.Remove(tmp)
+	// Made first, for this user only: yt-dlp writes into it and keeps its mode (it made its own
+	// readable by everyone).
+	if f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600); err == nil {
+		f.Close()
+	}
 	// No link: yt-dlp complains that a link is missing, but it still reads the cookies and
 	// saves them to the --cookies file on the way out.
 	cmd := exec.Command(tools.ytdlp, append(cacheArgs(), "--cookies-from-browser", loginCookies(), "--cookies", tmp)...)
@@ -286,6 +295,22 @@ var (
 	cookieMu   sync.Mutex
 	cookieDir  sync.Once
 )
+
+// privateFile makes an empty file only this user can read, in tyaga-data's cookies-runs folder
+// (cleaned at start, see cookieRun), and returns its path.
+func privateFile(name string) (string, error) {
+	dir := filepath.Join(dataDir, "cookies-runs")
+	cookieDir.Do(func() { os.RemoveAll(dir) })
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(dir, name+"-*.txt")
+	if err != nil {
+		return "", err
+	}
+	f.Chmod(0o600)
+	return f.Name(), f.Close()
+}
 
 // cookieRun: the copy of the cookies file for one yt-dlp run, and what to call when it has
 // ended. "" when there's no cookies file.
