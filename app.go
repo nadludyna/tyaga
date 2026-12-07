@@ -32,7 +32,8 @@ func logf(format string, a ...any) {
 }
 
 func openLog() {
-	logFile, _ = os.Create(filepath.Join(dataDir, "tyaga.log")) // read-only folder: just no log
+	// Only for this user (it names their files and folders); a read-only folder: just no log.
+	logFile, _ = os.OpenFile(filepath.Join(dataDir, "tyaga.log"), os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o600)
 }
 
 // instanceFile holds the address of the running ТЯГА, so a second launch can find it.
@@ -142,11 +143,13 @@ func quit() {
 		}
 	}
 	for _, cmd := range procs {
-		killTree(cmd)
+		stopRun(cmd)
 	}
 	mu.Unlock()
 	last := ""
+	queueMu.Lock()
 	writeQueue(left, &last)
+	queueMu.Unlock()
 	os.Remove(instanceFile())
 	if logFile != nil {
 		logFile.Close()

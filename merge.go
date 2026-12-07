@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // track is one downloaded playlist item, as yt-dlp reports it (the TRACK| line).
@@ -30,6 +31,7 @@ type track struct {
 	Uploader      string `json:"uploader"`
 	PlaylistTitle string `json:"playlist_title"`
 	Index         int    `json:"playlist_index"`
+	keep          bool   // it was in the folder before (downloaded as separate files): not deleted once glued
 }
 
 // who is the track's artist: the artist tag, otherwise the channel.
@@ -105,7 +107,10 @@ func albumName(title string) (name, kind string) {
 
 var albumKindRe = regexp.MustCompile(`(?i)^(Album|EP|Single|Mixtape|Compilation|Альбом|Сингл|Мини-альбом)\s+[-–—]\s+(.+)$`)
 
-// fileSafe makes a name usable as a Windows file name.
+// fileSafe makes a name usable as a file name on Windows and Linux: no characters Windows
+// refuses, no name it keeps for a device (CON, NUL, COM1…, also as "CON.mp3"), and at most 150
+// characters and 180 bytes, so that with " (2)", the extension and a "~show-…" temporary name it
+// stays under the 255 bytes a Linux disk allows (150 Cyrillic letters are 300).
 func fileSafe(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if strings.ContainsRune(`<>:"/\|?*`, r) || r < 32 {
@@ -117,8 +122,19 @@ func fileSafe(s string) string {
 	if r := []rune(s); len(r) > 150 {
 		s = string(r[:150])
 	}
+	for len(s) > 180 {
+		_, n := utf8.DecodeLastRuneInString(s)
+		s = s[:len(s)-n]
+	}
+	s = strings.TrimRight(s, ". ")
+	stem, _, _ := strings.Cut(s, ".")
+	if reservedName.MatchString(strings.TrimSpace(stem)) {
+		s = strings.TrimSpace(stem) + "_" + s[len(stem):]
+	}
 	return s
 }
+
+var reservedName = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$`)
 
 // probeInfo is the part of ffprobe's answer that matters here.
 type probeInfo struct {
@@ -218,7 +234,8 @@ func freeName(base, ext string) string {
 	return p
 }
 
-// mergePlaylist glues the downloaded items of job j into one file and deletes the pieces.
+// mergePlaylist glues the downloaded items of job j into one file and deletes the pieces it
+// downloaded (the ones that were in the folder before stay).
 // Returns the path of the new file.
 func mergePlaylist(j *Job, tracks []track) (string, error) {
 	ffprobe := ffprobePath()
@@ -276,8 +293,25 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 	if base = fileSafe(base); base == "" {
 		base = filepath.Base(dir)
 	}
+	// Two playlists of the same name can be glued at the same time (two downloads run at once):
+	// the name is taken at once with an empty file (gone again if the gluing fails), and the
+	// working files carry the download's number, so neither picks up the other's.
 	out := freeName(filepath.Join(filepath.Dir(dir), base), ext)
-	tmp := filepath.Join(filepath.Dir(dir), "~"+filepath.Base(out)) // same extension: ffmpeg picks the format by it
+	for i := 0; i < 20; i++ {
+		f, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if err == nil {
+			f.Close()
+			break
+		}
+		out = freeName(filepath.Join(filepath.Dir(dir), base), ext)
+	}
+	defer func() {
+		if st, err := os.Stat(out); err == nil && st.Size() == 0 {
+			os.Remove(out)
+		}
+	}()
+	work := fmt.Sprintf("~%d-", j.ID)
+	tmp := filepath.Join(filepath.Dir(dir), work+filepath.Base(out)) // same extension: ffmpeg picks the format by it
 	title = full
 	// Cover: from the first track that has one (a track whose thumbnail failed has none).
 	cover := ""
@@ -287,7 +321,7 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 			break
 		}
 	}
-	meta := filepath.Join(dir, "~chapters.txt")
+	meta := filepath.Join(dir, work+"chapters.txt")
 	var b strings.Builder
 	b.WriteString(";FFMETADATA1\n")
 	b.WriteString("title=" + metaEscape(title) + "\n")
@@ -331,6 +365,7 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 			mu.Unlock()
 			return err
 		}
+		delete(ended, procs[j])
 		procs[j] = cmd // so the × button can stop the gluing too
 		j.Title, j.Speed, j.ETA = label, "", ""
 		j.Progress = math.Min(99.9, done/total*100)
@@ -348,8 +383,8 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 			}
 		}
 		err := cmd.Wait()
-
 		mu.Lock()
+		ended[cmd] = true
 		cancelled := j.Status != "running"
 		mu.Unlock()
 		if cancelled {
@@ -368,7 +403,7 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 	// glue sticks the pieces together as they are (they must all have the same format)
 	// and adds the tags, the chapters and, for audio, the cover of the first track.
 	glue := func(pieces []string, label string, done float64) error {
-		list := filepath.Join(dir, "~concat.txt")
+		list := filepath.Join(dir, work+"concat.txt")
 		var b strings.Builder
 		b.WriteString("ffconcat version 1.0\n")
 		for _, p := range pieces {
@@ -462,7 +497,7 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 		var done float64
 		err = nil
 		for i, t := range tracks {
-			p := filepath.Join(dir, fmt.Sprintf("~%04d%s", i+1, ext))
+			p := filepath.Join(dir, fmt.Sprintf("%s%04d%s", work, i+1, ext))
 			pieces = append(pieces, p)
 			args := []string{"-i", t.Filepath, "-map", "0:a:0"}
 			if j.Mode == "video" {
@@ -493,6 +528,9 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 	}
 	os.Remove(meta)
 	for _, t := range tracks {
+		if t.keep {
+			continue
+		}
 		os.Remove(t.Filepath)
 		os.Remove(filepath.Dir(t.Filepath))
 	}

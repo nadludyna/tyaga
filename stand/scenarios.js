@@ -27,6 +27,13 @@ async function paste(text, wait = 2500) { // as Ctrl+V does it: through the page
   }, text);
   await sleep(wait);
 }
+// "As one file" on a playlist's preview, once the preview has looked the playlist up, and
+// checked to be on.
+async function oneFile() {
+  await pg.waitForFunction(() => !/Looking at the link|Смотрю, что за ссылка/.test(document.getElementById('pv').textContent), null, { timeout: 30000 });
+  await pg.click('.pv .chip[data-tip="Join into one file with chapters"]');
+  await pg.waitForSelector('.pv .chip.on[data-tip="Join into one file with chapters"]', { timeout: 5000 });
+}
 async function go() { await pg.click('.opts .go'); await sleep(700); }
 const busy = () => pg.evaluate(() => [...document.querySelectorAll('.job .lane')].some(l => !l.classList.contains('shut')));
 async function idle(ms = 120000) {
@@ -299,6 +306,24 @@ const S = {
     const r = await rows();
     expect(r.length === 1 && /done/.test(r[0].cls) && /Пропущено|skipped/i.test(r[0].text), 'done, with the skipped video said');
   },
+  // A playlist "as one file": its three videos glued into one file named after it, the pieces gone.
+  onefile: async () => {
+    await paste('https://www.youtube.com/playlist?list=PLonefile' + R, 4000);
+    await oneFile(); await go(); await idle(200000);
+    const j = await pg.evaluate(() => state.jobs[state.jobs.length - 1]);
+    expect(j.status === 'done' && j.files.length === 1 && /My Wife Is Drink Paint/.test(j.files[0]), `one file, named after the playlist (${j.status}: ${j.files.join(', ')})`);
+    // Downloaded as separate files before, into the same folder: they're glued, and they stay.
+    await clean();
+    await paste('https://www.youtube.com/playlist?list=PLkeep' + R, 4000); await go(); await idle(200000);
+    const sep = (await pg.evaluate(() => state.jobs[state.jobs.length - 1])).files.slice();
+    await clean();
+    await paste('https://www.youtube.com/playlist?list=PLkeep' + R, 4000); await oneFile(); await go(); await idle(200000);
+    const k = await pg.evaluate(() => state.jobs[state.jobs.length - 1]);
+    const fs = require('fs'), path = require('path'), out = await pg.evaluate(() => state.out);
+    const all = fs.readdirSync(out, { recursive: true }).map(f => path.basename(String(f)));
+    const lost = sep.filter(f => !all.includes(f));
+    expect(k.status === 'done' && k.files.length === 1 && sep.length === 3 && !lost.length, `separate files from before are glued and kept (${k.files.join(', ')}; lost: ${lost.join(', ') || 'none'})`);
+  },
   // Clear finished while something downloads: the running one stays; Undo brings the rest back.
   clear: async () => {
     await paste(L('k1', 'TINY')); await go(); await idle();
@@ -444,6 +469,19 @@ const S = {
     expect(await h() === h0, `the row is as tall while edited (${h0} → ${await h()})`);
     await pg.keyboard.type('Not this'); await pg.keyboard.press('Escape'); await sleep(500);
     expect((await rows())[0].name === was && !(await pg.$('.job.editing')), 'Esc leaves the title as it was');
+    // Opening and closing it never leaves the row empty for a moment: what takes the place of the
+    // words fades in from a third, not from nothing, and the words don't fade in a second time.
+    const low = sel => pg.evaluate(q => Math.min(...[...document.querySelectorAll(q)].filter(e => e.offsetParent).map(e => {
+      const a = e.getAnimations()[0];
+      if (!a) return +getComputedStyle(e).opacity;
+      a.pause(); a.currentTime = 0; const o = +getComputedStyle(e).opacity; a.play(); return o;
+    })), sel);
+    await pg.click(pen);
+    expect(await low('.job input.ed, .job .acts .ibtn') >= .3, 'the fields and their buttons come in from a third, not from nothing (' + await low('.job input.ed, .job .acts .ibtn') + ')');
+    await pg.keyboard.press('Escape');
+    expect(await low('.job .name, .job .kind, .job .acts .ibtn') >= .3, 'the words and buttons come back from a third');
+    await sleep(500);
+    expect(await pg.evaluate(() => [...document.querySelectorAll('.job .kind, .job .acts .ibtn')].every(e => !e.getAnimations().length)), 'and they don\'t fade in again after');
     await pg.click(pen);
     await pg.keyboard.type('Моя: песня'); await pg.keyboard.press('Tab'); await pg.keyboard.type('Я'); await pg.keyboard.press('Enter');
     await sleep(1500);

@@ -176,12 +176,15 @@ type Job struct {
 	splits   []splitInfo     // videos that were split by chapters
 	tracks   []track         // playlist items to glue into one file (Merge)
 	had, got bool            // yt-dlp found a file already there / downloaded something itself
+	there    map[string]bool // files that were in the folder before this run: "one file" keeps them
 	avgV     float64         // the speed, averaged over the last several seconds (bytes/s)
 	avgAt    time.Time       // when avgV was last updated
 	temps    []string        // files written on the way to the finished one (noteTemp), for a cancel to clean up
 	cookies  string          // its own copy of the sign-in while it runs (cookieRun in login.go)
 	goNo     int             // which go it was queued in (joinGo): the tray's overall line
 	editing  bool            // the pencil's change is being written into the file (editJob)
+	mark     string          // this run's mark in front of its service lines (buildArgs, onLine)
+	began    time.Time       // when this run started: Cancel removes only files written since (leftovers)
 }
 
 // trackRe: the "[2/12] " in front of a playlist video's title.
@@ -320,15 +323,18 @@ func buildArgs(j *Job) []string {
 		// Skip live streams: they never end.
 		"--match-filter", "!is_live",
 		"--ffmpeg-location", filepath.Dir(tools.ffmpeg),
-		// Service lines that onLine() parses:
-		"--print", "before_dl:POS|%(playlist_autonumber|)s|%(n_entries|)s",
-		"--print", "before_dl:ITEM|%(playlist_index|)s|%(n_entries|)s|%(title)s",
-		"--print", "before_dl:THUMB|%(extractor_key)s|%(id)s|%(thumbnail|)s",
-		"--print", "before_dl:CHAN|%(channel,uploader|)s",
-		"--print", "after_move:FILE|%(filepath)s",
+		// A line break in a title or a name (a web page's title can have one) would start a line
+		// of its own in the output, one that onLine could take for a service line.
+		"--replace-in-metadata", "title,track,artist,creator,uploader,channel,album,playlist_title,playlist", `[\r\n\v\f\x85\u2028\u2029]+`, " ",
+		// Service lines that onLine() parses, each starting with this run's mark (j.mark).
+		"--print", "before_dl:" + j.mark + "POS|%(playlist_autonumber|)s|%(n_entries|)s",
+		"--print", "before_dl:" + j.mark + "ITEM|%(playlist_index|)s|%(n_entries|)s|%(title)s",
+		"--print", "before_dl:" + j.mark + "THUMB|%(extractor_key)s|%(id)s|%(thumbnail|)s",
+		"--print", "before_dl:" + j.mark + "CHAN|%(channel,uploader|)s",
+		"--print", "after_move:" + j.mark + "FILE|%(filepath)s",
 		"--progress-template",
 		// done | exact size | size estimate | speed | eta | fragment | of fragments
-		"download:PROG|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(progress.fragment_index)s|%(progress.fragment_count)s",
+		"download:" + j.mark + "PROG|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(progress.fragment_index)s|%(progress.fragment_count)s",
 		// --print turns on quiet mode, which hides what yt-dlp is doing ("[youtube] …",
 		// "[download] Destination: …"). The page shows those lines as a log, so back on.
 		"--no-quiet",
@@ -371,7 +377,7 @@ func buildArgs(j *Job) []string {
 	// yt-dlp only reports each finished piece. Splitting by chapters makes no sense then.
 	merge := isList && j.Merge
 	if merge {
-		args = append(args, "--print", "after_move:TRACK|%(.{filepath,title,artist,uploader,playlist_title,playlist_index})j")
+		args = append(args, "--print", "after_move:"+j.mark+"TRACK|%(.{filepath,title,artist,uploader,playlist_title,playlist_index})j")
 	}
 
 	// SponsorBlock: cut the sponsor ads, self-promotion and "subscribe!" bits.
@@ -423,7 +429,7 @@ func buildArgs(j *Job) []string {
 		args = append(args, "--embed-thumbnail", "--convert-thumbnails", "jpg")
 		args = append(args, audioTags...)
 		// Artist / song / album after the clean-up: to look up the real album cover (cover.go).
-		args = append(args, "--print", "after_move:SONG|%(.{filepath,artist,title,album,uploader,playlist_title,duration})j")
+		args = append(args, "--print", "after_move:"+j.mark+"SONG|%(.{filepath,artist,title,album,uploader,playlist_title,duration})j")
 		if isList { // track number = position in the playlist
 			args = append(args, "--parse-metadata", "%(playlist_index)s:%(track_number)s")
 		}
@@ -431,7 +437,7 @@ func buildArgs(j *Job) []string {
 			// A whole album as one video with chapters → a folder with separate tracks appears next to it.
 			args = append(args, "--split-chapters",
 				"-o", "chapter:"+name+"/%(section_number)02d - %(section_title)s.%(ext)s",
-				"--print", "after_move:DONE|%(.{filepath,album,title,artist,chapters})j")
+				"--print", "after_move:"+j.mark+"DONE|%(.{filepath,album,title,artist,chapters})j")
 		}
 	}
 
@@ -552,8 +558,20 @@ func (j *Job) overall(frac float64) float64 {
 	return frac * 100
 }
 
+// serviceRe: the start of a line onLine reads as one of buildArgs' own (--print).
+var serviceRe = regexp.MustCompile(`^(POS|ITEM|THUMB|CHAN|FILE|PROG|TRACK|SONG|DONE)\|`)
+
 // onLine parses one line of yt-dlp output and updates the download. Call with mu held.
 func onLine(j *Job, line string) {
+	// A service line counts only with this run's mark: one without it was printed by something
+	// else, a title that broke the line, and its FILE| or SONG| would point ТЯГА at any file.
+	if j.mark != "" {
+		if strings.HasPrefix(line, j.mark) {
+			line = line[len(j.mark):]
+		} else if serviceRe.MatchString(line) {
+			return
+		}
+	}
 	noteTemp(j, line)
 	switch {
 	case strings.HasPrefix(line, "ITEM|"):
@@ -683,6 +701,7 @@ func onLine(j *Job, line string) {
 	case strings.HasPrefix(line, "TRACK|"):
 		var t track
 		if json.Unmarshal([]byte(line[6:]), &t) == nil && t.Filepath != "" {
+			t.keep = j.there[filepath.Clean(t.Filepath)]
 			j.tracks = append(j.tracks, t)
 		}
 	case strings.HasPrefix(line, "DONE|"):
@@ -708,6 +727,10 @@ func onLine(j *Job, line string) {
 		}
 	case strings.HasPrefix(line, "[download] ") && strings.HasSuffix(line, "has already been downloaded"):
 		j.had = true // --no-overwrites: the file is in the folder from an earlier download
+		if j.there == nil {
+			j.there = map[string]bool{}
+		}
+		j.there[filepath.Clean(strings.TrimSuffix(strings.TrimPrefix(line, "[download] "), " has already been downloaded"))] = true
 		j.addLog(line)
 	case strings.HasPrefix(line, "[") || strings.HasPrefix(line, "WARNING:"):
 		if m := sleepRe.FindStringSubmatch(line); m != nil && strings.HasPrefix(line, "[download]") {
@@ -894,10 +917,22 @@ func pump() {
 		if len(procs) >= maxRunning {
 			return
 		}
-		if j.Status == "queued" && procs[j] == nil {
+		if j.Status == "queued" && procs[j] == nil && !stillEnding(j) {
 			start(j)
 		}
 	}
+}
+
+// stillEnding: another download of the same link and mode is still ending (cancelled, it is
+// removing its unfinished files): this one would resume those very files and lose them. It
+// waits; the other one's end calls pump again. Call with mu held.
+func stillEnding(j *Job) bool {
+	for o := range procs {
+		if o != j && o.URL == j.URL && o.Mode == j.Mode && o.Status != "running" {
+			return true
+		}
+	}
+	return false
 }
 
 // start runs yt-dlp for a queued download. Call with mu held.
@@ -906,6 +941,7 @@ func start(j *Job) {
 	j.dir = dirFor(j.Mode == "audio", j.Lang)
 	os.MkdirAll(j.dir, 0o755)
 	j.Status = "running"
+	j.mark, j.began = "~"+randomToken()[:12]+"~", time.Now()
 	var cookiesBack func()
 	j.cookies = ""
 	if browserSource() == "" {
@@ -945,6 +981,9 @@ func start(j *Job) {
 	go func() {
 		wg.Wait()
 		err := cmd.Wait()
+		mu.Lock()
+		ended[cmd] = true
+		mu.Unlock()
 		if cookiesBack != nil {
 			cookiesBack()
 		}
@@ -1085,6 +1124,7 @@ func start(j *Job) {
 		tracks := j.tracks
 		j.tracks = nil
 		doMerge := j.Status == "running" && len(tracks) > 0
+		named := j.Title // the merge's steps say what they do in its place
 		if doMerge {
 			j.addLog(fmt.Sprintf("[merge] Gluing %d files into one", len(tracks)))
 		}
@@ -1094,8 +1134,9 @@ func start(j *Job) {
 			mu.Lock()
 			switch {
 			case mergeErr == errCancelled:
+				j.Title = named
 			case mergeErr != nil:
-				j.Status, j.Error = "error", mergeErr.Error()
+				j.Status, j.Error, j.Title = "error", mergeErr.Error(), named
 			default:
 				j.paths, j.Files = []string{out}, []string{filepath.Base(out)}
 				j.Title = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)) // the playlist name, no ".mp3"
@@ -1153,6 +1194,7 @@ func start(j *Job) {
 		if j.Status == "cancelled" && !quitting {
 			drop = leftovers(j)
 		}
+		delete(ended, procs[j])
 		delete(procs, j)
 		mu.Unlock()
 		for _, p := range drop {
@@ -1212,10 +1254,21 @@ func cancelJob(id int) {
 	for _, j := range jobs {
 		if j.ID == id && (j.Status == "queued" || j.Status == "running") {
 			j.Status = "cancelled"
-			if cmd := procs[j]; cmd != nil {
-				killTree(cmd) // yt-dlp together with the ffmpeg it started
-			}
+			stopRun(procs[j]) // yt-dlp together with the ffmpeg it started
 		}
+	}
+}
+
+// ended: the runs in procs that have been waited for. A download stays in procs while its
+// covers, album and lyrics are looked up (tens of seconds), and by then its process id may
+// belong to another program (Windows hands them out again quickly): × and Quit must not kill
+// by it. Guarded by mu.
+var ended = map[*exec.Cmd]bool{}
+
+// stopRun stops a run of procs with what it started, unless it has already ended. Call with mu held.
+func stopRun(cmd *exec.Cmd) {
+	if cmd != nil && !ended[cmd] {
+		killTree(cmd)
 	}
 }
 
@@ -1227,7 +1280,8 @@ func retryJob(id int) {
 		// procs[j]: a cancelled download whose yt-dlp is still being stopped.
 		// Done with skipped videos counts too: Retry fetches only what's missing.
 		again := j.Status == "error" || j.Status == "cancelled" || (j.Status == "done" && j.Error != "")
-		if j.ID == id && again && procs[j] == nil {
+		// j.editing: the pencil is rewriting its file; Retry would take the file from under it.
+		if j.ID == id && again && procs[j] == nil && !j.editing {
 			joinGo(j)
 			j.Status, j.Error, j.ErrorRaw, j.Now = "queued", "", "", ""
 			j.Progress, j.Speed, j.ETA, j.Size, j.Wait = 0, "", "", "", 0
@@ -1237,6 +1291,7 @@ func retryJob(id int) {
 			j.songs = nil
 			j.Log = nil
 			j.had, j.got, j.Already, j.Stopped = false, false, false, false
+			j.there = nil
 			j.temps = nil
 		}
 	}
@@ -1359,9 +1414,7 @@ func tagChapters(info splitInfo) {
 
 		cmd := exec.Command(tools.ffmpeg, args...)
 		hideWindow(cmd)
-		if cmd.Run() == nil {
-			os.Rename(tmp, src)
-		} else {
+		if cmd.Run() != nil || os.Rename(tmp, src) != nil {
 			os.Remove(tmp)
 		}
 		fixCover(src, art)

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // TestMerge glues small generated "playlists" with the real ffmpeg: same format (joined as is)
@@ -96,6 +97,15 @@ func TestAlbumName(t *testing.T) {
 	}
 	if got := fileSafe("AC/DC: Live?"); got != "AC_DC_ Live_" {
 		t.Errorf("fileSafe = %q", got)
+	}
+	// Names Windows keeps for devices, and a long Russian title: under 255 bytes with room to spare.
+	for in, want := range map[string]string{"CON": "CON_", "nul.txt": "nul_.txt", "Com1 ": "Com1_", "Console": "Console", "AUX - Intro": "AUX - Intro"} {
+		if got := fileSafe(in); got != want {
+			t.Errorf("fileSafe(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := fileSafe(strings.Repeat("Песня ", 40)); len(got) > 180 || !utf8.ValidString(got) || strings.HasSuffix(got, " ") {
+		t.Errorf("a long title: %d bytes %q", len(got), got)
 	}
 }
 

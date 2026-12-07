@@ -108,7 +108,9 @@ func matchAlbum(name string, titles []string) *album {
 		cands = v.([]*album)
 	} else {
 		cands = append(mbAlbums(name, core), itunesAlbums(core)...)
-		albumCache.Store(core, cands)
+		if len(cands) > 0 { // none may be no internet: asked again next time
+			albumCache.Store(core, cands)
+		}
 	}
 	need := 1
 	if len(titles) > 1 {
@@ -342,8 +344,12 @@ func songArtist(title string, sec float64, guess string) string {
 	if v, ok := songArtistCache.Load(key); ok {
 		return v.(string)
 	}
-	who := ""
-	defer func() { songArtistCache.Store(key, who) }()
+	who, sure := "", false
+	defer func() {
+		if sure { // only what Apple answered: no answer is asked again next time
+			songArtistCache.Store(key, who)
+		}
+	}()
 	q := url.Values{"term": {title}, "media": {"music"}, "entity": {"song"}, "limit": {"50"}}
 	var res struct {
 		Results []struct {
@@ -355,6 +361,7 @@ func songArtist(title string, sec float64, guess string) string {
 	if body := get(itunesURL + "?" + q.Encode()); body == nil || json.Unmarshal(body, &res) != nil {
 		return ""
 	}
+	sure = true
 	count := map[string]int{}
 	names := map[string]string{}
 	for _, r := range res.Results {
@@ -463,11 +470,12 @@ func retagFile(path string, meta map[string]string, video bool) bool {
 	if strings.EqualFold(filepath.Ext(path), ".mp3") {
 		args = append(args, "-id3v2_version", "3")
 	}
+	lyr := keepUSLT(path)
 	cmd := exec.Command(tools.ffmpeg, append(args, tmp)...)
 	hideWindow(cmd)
-	if cmd.Run() != nil {
+	if cmd.Run() != nil || !putUSLT(tmp, lyr) || os.Rename(tmp, path) != nil {
 		os.Remove(tmp)
 		return false
 	}
-	return os.Rename(tmp, path) == nil
+	return true
 }

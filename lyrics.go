@@ -125,39 +125,8 @@ func putLyrics(path string, l *lyrics, fileSec float64) bool {
 // ffmpeg can't: its "lyrics" ends up as a user-defined text field (TXXX) that no player shows.
 // The tag is rebuilt with its other frames as they were; any lyrics frame before is replaced.
 func addUSLT(path, text string) bool {
-	b, err := os.ReadFile(path)
-	if err != nil || text == "" {
+	if text == "" {
 		return false
-	}
-	ver := byte(3)
-	var frames []byte
-	rest := b
-	if len(b) >= 10 && string(b[:3]) == "ID3" {
-		ver = b[3]
-		// v2.3 and v2.4 only, and none of the rare layouts (unsynchronised, an extended
-		// header, a footer): those the file keeps as it is.
-		if (ver != 3 && ver != 4) || b[5]&0xD0 != 0 {
-			return false
-		}
-		end := 10 + syncsafe(b[6:10])
-		if end > len(b) {
-			return false
-		}
-		for p := 10; p+10 <= end && b[p] != 0; {
-			size := int(binary.BigEndian.Uint32(b[p+4 : p+8]))
-			if ver == 4 {
-				size = syncsafe(b[p+4 : p+8])
-			}
-			next := p + 10 + size
-			if size < 0 || next > end {
-				return false
-			}
-			if string(b[p:p+4]) != "USLT" {
-				frames = append(frames, b[p:next]...)
-			}
-			p = next
-		}
-		rest = b[end:]
 	}
 	// The frame: UTF-16 with a byte order mark (readable by every version), language unknown
 	// ("XXX"), an empty description, the text.
@@ -169,19 +138,153 @@ func addUSLT(path, text string) bool {
 	for _, u := range utf16.Encode([]rune(text)) {
 		body.Write([]byte{byte(u), byte(u >> 8)})
 	}
-	frame := []byte("USLT")
-	frame = append(frame, sizeBytes(body.Len(), ver == 4)...)
-	frame = append(frame, 0, 0)
-	frames = append(append(frames, frame...), body.Bytes()...)
+	return putFrames(path, []id3Frame{{id: "USLT", body: body.Bytes()}}, func(f id3Frame) bool { return f.id != "USLT" })
+}
 
-	out := append([]byte{'I', 'D', '3', ver, 0, 0}, sizeBytes(len(frames), true)...)
-	out = append(append(out, frames...), rest...)
+// keepUSLT: the lyrics frames of an MP3, to put back after ffmpeg has copied it (retagFile):
+// ffmpeg reads them as a "lyrics" field and writes that back as a TXXX no player shows.
+func keepUSLT(path string) []id3Frame {
+	if !strings.EqualFold(filepath.Ext(path), ".mp3") {
+		return nil
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	_, frames, _, ok := readID3(b)
+	if !ok {
+		return nil
+	}
+	var keep []id3Frame
+	for _, f := range frames {
+		if f.id == "USLT" && f.flags == [2]byte{} { // (flags mean different things in v2.3 and v2.4)
+			keep = append(keep, f)
+		}
+	}
+	return keep
+}
+
+// putUSLT puts lyrics frames kept by keepUSLT back, in place of ffmpeg's TXXX copy of them.
+func putUSLT(path string, frames []id3Frame) bool {
+	if len(frames) == 0 {
+		return true
+	}
+	return putFrames(path, frames, func(f id3Frame) bool {
+		return f.id != "USLT" && !(f.id == "TXXX" && strings.HasPrefix(strings.ToLower(txxxName(f.body)), "lyrics"))
+	})
+}
+
+// id3Frame: one frame of an ID3v2 tag: its id, its flags and its body.
+type id3Frame struct {
+	id    string
+	flags [2]byte
+	body  []byte
+}
+
+// readID3 reads an MP3's ID3v2.3 or v2.4 tag: its version, its frames and where it ends. A file
+// without a tag reads as an empty v2.3 one. ok is false for the rare layouts (unsynchronised,
+// an extended header, a footer) and a broken tag: those the file keeps as they are.
+func readID3(b []byte) (ver byte, frames []id3Frame, end int, ok bool) {
+	if len(b) < 10 || string(b[:3]) != "ID3" {
+		return 3, nil, 0, true
+	}
+	ver = b[3]
+	if (ver != 3 && ver != 4) || b[5]&0xD0 != 0 {
+		return 0, nil, 0, false
+	}
+	end = 10 + syncsafe(b[6:10])
+	if end > len(b) {
+		return 0, nil, 0, false
+	}
+	for p := 10; p+10 <= end && b[p] != 0; {
+		size := int(binary.BigEndian.Uint32(b[p+4 : p+8]))
+		if ver == 4 {
+			size = syncsafe(b[p+4 : p+8])
+		}
+		next := p + 10 + size
+		if size < 0 || next > end {
+			return 0, nil, 0, false
+		}
+		frames = append(frames, id3Frame{id: string(b[p : p+4]), flags: [2]byte{b[p+8], b[p+9]}, body: b[p+10 : next]})
+		p = next
+	}
+	return ver, frames, end, true
+}
+
+// putFrames rewrites an MP3's tag: the frames keep says yes to, then add. The audio is untouched.
+func putFrames(path string, add []id3Frame, keep func(id3Frame) bool) bool {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	ver, frames, end, ok := readID3(b)
+	if !ok {
+		return false
+	}
+	var tag []byte
+	for _, f := range frames {
+		if keep(f) {
+			tag = appendFrame(tag, f, ver)
+		}
+	}
+	for _, f := range add {
+		tag = appendFrame(tag, f, ver)
+	}
+	out := append([]byte{'I', 'D', '3', ver, 0, 0}, sizeBytes(len(tag), true)...)
+	out = append(append(out, tag...), b[end:]...)
 	tmp := filepath.Join(filepath.Dir(path), "~"+filepath.Base(path))
 	if os.WriteFile(tmp, out, 0o644) != nil {
 		os.Remove(tmp)
 		return false
 	}
-	return os.Rename(tmp, path) == nil
+	if os.Rename(tmp, path) != nil {
+		os.Remove(tmp)
+		return false
+	}
+	return true
+}
+
+// appendFrame writes a frame with its header in the tag's version.
+func appendFrame(tag []byte, f id3Frame, ver byte) []byte {
+	tag = append(tag, f.id...)
+	tag = append(tag, sizeBytes(len(f.body), ver == 4)...)
+	tag = append(tag, f.flags[:]...)
+	return append(tag, f.body...)
+}
+
+// txxxName: the description of a user-defined text frame (TXXX), the field's name.
+func txxxName(body []byte) string {
+	if len(body) < 1 {
+		return ""
+	}
+	enc, b := body[0], body[1:]
+	if enc == 0 || enc == 3 { // Latin-1 or UTF-8, ended by a zero byte
+		if i := bytes.IndexByte(b, 0); i >= 0 {
+			b = b[:i]
+		}
+		return string(b)
+	}
+	// UTF-16, ended by two zero bytes, with or without a byte order mark
+	le := true
+	if len(b) >= 2 && b[0] == 0xFE && b[1] == 0xFF {
+		le, b = false, b[2:]
+	} else if len(b) >= 2 && b[0] == 0xFF && b[1] == 0xFE {
+		b = b[2:]
+	} else if enc == 2 {
+		le = false
+	}
+	var u []uint16
+	for i := 0; i+1 < len(b); i += 2 {
+		c := uint16(b[i])<<8 | uint16(b[i+1])
+		if le {
+			c = uint16(b[i+1])<<8 | uint16(b[i])
+		}
+		if c == 0 {
+			break
+		}
+		u = append(u, c)
+	}
+	return string(utf16.Decode(u))
 }
 
 // lrcTimeRe: a time in a .lrc line, "[00:24.09] ".

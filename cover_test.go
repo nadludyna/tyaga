@@ -148,9 +148,14 @@ func TestAlbumArt(t *testing.T) {
 	jpeg.Encode(&b, picture(40, 40, 0, color.RGBA{0, 0, 0, 255}), nil)
 	pic := b.Bytes()
 	var asked []string
+	busy := false
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked = append(asked, r.URL.String())
 		switch {
+		case busy:
+			http.Error(w, "slow down", http.StatusTooManyRequests)
+		case r.URL.Path == "/search" && strings.Contains(r.URL.RawQuery, "Around"):
+			fmt.Fprintf(w, `{"results":[{"artistName":"Daft Punk","trackName":"Around the World","collectionName":"Homework","artworkUrl100":"http://%s/ram/100x100bb.jpg"}]}`, r.Host)
 		case r.URL.Path == "/search":
 			base := "http://" + r.Host
 			fmt.Fprintf(w, `{"results":[
@@ -180,6 +185,15 @@ func TestAlbumArt(t *testing.T) {
 	}
 	if got := albumArt("", "Get Lucky", ""); got != nil {
 		t.Errorf("a cover without an artist: too easy to get a wrong one")
+	}
+	// No answer (Apple's limit, no internet) isn't kept as "no cover": the next try asks again.
+	busy = true
+	if got := albumArt("Daft Punk", "Around the World", ""); got != nil {
+		t.Errorf("a cover without an answer")
+	}
+	busy = false
+	if got := albumArt("Daft Punk", "Around the World", ""); !bytes.Equal(got, pic) {
+		t.Errorf("after a search that got no answer, the next one found no cover either")
 	}
 }
 
@@ -264,5 +278,31 @@ func TestFirstAlbum(t *testing.T) {
 	}
 	if strings.Join(order, " ") != "insides 20 single" {
 		t.Errorf("order %v, want In Sides, then 20, then the single; no remix", order)
+	}
+}
+
+// TestCoverOfPercentName: a "%d" in a file name ("50%discount") is part of the name, not a
+// picture number for ffmpeg: it wrote "~show-501iscount…" and the row showed no cover.
+func TestCoverOfPercentName(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg is not installed")
+	}
+	tools.ffmpeg = ffmpeg
+	dir := t.TempDir()
+	pic, song := filepath.Join(dir, "pic.jpg"), filepath.Join(dir, "50%discount.mp3")
+	for _, args := range [][]string{
+		{"-f", "lavfi", "-i", "color=c=red:s=64x64", "-frames:v", "1", pic},
+		{"-f", "lavfi", "-i", "sine=d=1", "-i", pic, "-map", "0:a", "-map", "1:v", "-c:v", "copy", "-disposition:v:0", "attached_pic", song},
+	} {
+		if out, err := exec.Command(ffmpeg, append([]string{"-v", "error", "-y"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+	}
+	if len(coverOf(song)) == 0 {
+		t.Errorf("no cover read from %q", filepath.Base(song))
+	}
+	if ents, _ := os.ReadDir(dir); len(ents) != 2 {
+		t.Errorf("files left behind: %d in the folder", len(ents))
 	}
 }

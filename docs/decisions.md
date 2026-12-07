@@ -221,6 +221,13 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   installed: it starts in 0.8 s instead of 2–2.5 s (the single-file exe unpacks itself on every
   run; Linux: `yt-dlp_linux.zip`, 0.4 s). Updated by checking the release's checksum list (0.17 s;
   `-U` took 2–3 s). A distribution's yt-dlp package is not used: it lags behind YouTube.
+- **yt-dlp's service lines carry a mark of each run** (`j.mark`, in front of every `--print`
+  line; onLine drops unmarked ones), and line breaks in titles and names become spaces: a web
+  page's title with a line break printed a line of its own, and a `FILE|` or `SONG|` in it
+  pointed the cover, lyrics, merge and Cancel steps at any file. Cancel removes a named file only
+  if this run wrote it. Rejected: `--print-to-file` (the stand's fake would need a second
+  channel), checking only that the path is inside the downloads folder (the whole Music folder
+  still is).
 - **Security**: double-click opens only audio and video files (yt-dlp accepts direct links to
   any file, so a downloaded .exe could have been run); options from the page and `queue.json` are
   validated against known values; titles and errors are rendered as text only.
@@ -266,7 +273,11 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   file: a playlist of separate files has no pencil (the owner: editing those one by one isn't
   worth it). Rejected: an editor of every tag (album, year, cover) in a window of its own (a
   tagger, not a downloader); saving when the field loses focus (a stray click would rewrite the
-  file).
+  file). Each field is as wide as its text (`field-sizing: content`), 22 px tall, a light fill
+  with an orange edge only when focused: the words become editable, not a form (the owner: the
+  full-width boxes with a glow were too big). The fields, the words and the swapped buttons
+  fade in from a third (from nothing the row blinked empty). The song's lyrics frame and its
+  `.lrc` stay with it (ffmpeg's copy had turned the lyrics into a field no player shows).
 - **Clear finished shows its confirmation inside the window**, in the list header (or under the
   hook when the list is gone), with a tonal Undo. Its words are short ("Cleared 3. The files
   stay."): next to the header's buttons a longer line was cut off in a narrow window. Rejected: an "Undo · 7" countdown line (the
@@ -302,6 +313,10 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 - **No idle animation.** The window is transparent: every moving pixel makes Windows redraw
   what's behind it, 5–17 % CPU at idle on the owner's PC. Animate only during downloads and in
   response to a click.
+- **Nothing that answers a click or opens the window takes longer than 0.35 s** (rule 1a): the
+  window's opening rise was 0.6 s after up to 0.16 s of delay, the theme icon 0.5 s, the press
+  ripple 0.55 s (the owner: animations should be quick). Celebrations that answer nothing (the
+  fish jumping on the hook, a finished row's glow) keep their length.
 - **Hover, press and keyboard focus are clearly visible** on every control; hover and press are
   about twice as fast as the first version (the owner: snappy).
 - **Sun/moon theme button**: follows the Windows theme until clicked; switches with an expanding
@@ -322,6 +337,9 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   it wouldn't be faster.
 - **New rows are added in a single layout pass, and collapsed lines aren't drawn**: worst frame
   83 → 24 ms.
+- **The fishing line's frame reads every canvas's size before drawing any**: drawing writes the
+  row's numbers, and a size read after that laid the page out again, once a row every frame
+  (forced layout over 3 s of two downloads: 20 → 11 ms).
 - **Fade-ins that end at the element's resting state use `animation-fill-mode: backwards`**, not `both`:
   `both` kept every thumbnail and preview on its own compositor layer permanently (24 layers → 13
   during downloads). The cards are the exception: their `both` leaves a transform that the
