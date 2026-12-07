@@ -17,6 +17,10 @@ package main
 //	cookies-runs\     each yt-dlp run's own copy of the YouTube sign-in, gone when it ends:
 //	                  two runs sharing one file read it half-written (cookieRun in login.go);
 //	                  also the check of a browser's sign-in, only for a moment (privateFile)
+//	downloads.json    what was downloaded, which video and how, and where its file is now:
+//	                  the same video asked for again isn't fetched twice, even renamed
+//	                  (archive.go); only files still there count, the oldest go after 5000
+//	archive-runs\     a run's list of those for yt-dlp (--download-archive), gone when it ends
 //	queue.json        what was still downloading or waiting when ТЯГА closed: it's back in
 //	                  the list next time, to resume (queue.go); gone once nothing is left
 //	settings.json     what has to outlive the window: the downloads folder picked on the

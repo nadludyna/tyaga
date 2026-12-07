@@ -77,7 +77,7 @@ playlist = '--yes-playlist' in a
 # ТЯГА marks its own service lines with a mark of each run (in front of POS| in its --print).
 MARK = next((x.split(':', 1)[1].split('POS|')[0] for x in a if x.startswith('before_dl:') and 'POS|' in x), '')
 def say(s, err=False):
-    if s.split('|')[0] in ('POS', 'ITEM', 'THUMB', 'CHAN', 'FILE', 'PROG', 'TRACK', 'SONG', 'DONE'): s = MARK + s
+    if s.split('|')[0] in ('POS', 'ITEM', 'THUMB', 'CHAN', 'FILE', 'GOT', 'PROG', 'TRACK', 'SONG', 'DONE'): s = MARK + s
     print(s, file=sys.stderr if err else sys.stdout, flush=True)
 def track(final, title, artist, i):  # "one file": --print after_move:TRACK|… (after ТЯГА's mark)
     if any(x.startswith('after_move:') and 'TRACK|' in x for x in a):
@@ -99,8 +99,19 @@ if any('FAIL' in x for x in a):
     say('ERROR: [youtube] FAILabcdefg: unable to download video data: HTTP Error 403: Forbidden', True)
     sys.exit(1)
 skip = playlist and any('SKIP' in x for x in a)
+# --download-archive: videos in it are skipped, by id, as the real one says it.
+arch = a[a.index('--download-archive') + 1] if '--download-archive' in a else None
+recorded = set(open(arch).read().split('\n')) if arch else set()
+def got(vid, final):
+    say(f'GOT|Youtube {vid}|{final}')
+    if arch:
+        with open(arch, 'a') as f: f.write(f'youtube {vid}\n')
+if not playlist and items and f'youtube {items[0][2]}' in recorded:
+    say(f'[download] {items[0][2]}: has already been recorded in the archive'); sys.exit(0)
 for i, (artist, title, vid) in enumerate(items, 1):
     if playlist: say(f'[download] Downloading item {i} of {n}')
+    if f'youtube {vid}' in recorded:
+        say(f'[download] {vid}: {title} has already been recorded in the archive'); continue
     if skip and i == 2:
         say(f'[youtube] Extracting URL: https://www.youtube.com/watch?v={vid}')
         say(f'[youtube] {vid}: Downloading webpage'); time.sleep(0.5)
@@ -120,7 +131,7 @@ for i, (artist, title, vid) in enumerate(items, 1):
     final = f'{base}.{fmt if audio else "mp4"}'
     if os.path.exists(final):  # downloaded before: --no-overwrites skips it, like the real one
         say(f'[download] {final} has already been downloaded'); time.sleep(0.3)
-        say(f'FILE|{final}')
+        say(f'FILE|{final}'); got(vid, final)
         if audio:
             say('SONG|' + json.dumps({'filepath': final, 'artist': artist, 'title': title, 'album': None, 'uploader': 'VideoGameGut5' if ost else f'{artist} - Topic', 'playlist_title': listname if playlist else None, 'duration': 301 if title == 'Digital Love' else 200}))
         track(final, title, artist, i)  # after_move runs for a file that was there too
@@ -191,7 +202,7 @@ for i, (artist, title, vid) in enumerate(items, 1):
     say(f'[ThumbnailsConvertor] Converting thumbnail "{base}.webp" to jpg')
     say(f'[EmbedThumbnail] ffmpeg: Adding thumbnail to "{final}"')
     say(f'[Metadata] Adding metadata to "{final}"'); time.sleep(0.4)
-    say(f'FILE|{final}')
+    say(f'FILE|{final}'); got(vid, final)
     if audio:
         say('SONG|' + json.dumps({'filepath': final, 'artist': artist, 'title': title, 'album': None, 'uploader': 'VideoGameGut5' if ost else f'{artist} - Topic', 'playlist_title': listname if playlist else None, 'duration': 301 if title == 'Digital Love' else 200}))
     track(final, title, artist, i)

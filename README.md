@@ -66,6 +66,7 @@ On Hyprland the window floats by itself, centred, 653 px wide and as tall as the
 
 - **Where files go.** Music to the Windows Music folder, video to Videos (wherever Windows keeps them, OneDrive included); on Linux to the Music and Videos folders `xdg-user-dirs` names (`~/Music`, `~/Videos`, or translated). The folder button sets a different folder; "Music and Videos" in its menu switches back.
 - **Portable.** Everything ТЯГА stores (its tools and their caches, settings, sign-in, the log, on Linux its window's browser profile) is in one hidden folder next to the program: `tyaga-data` on Windows, `.tyaga-data` on Linux. Nothing goes to AppData, the registry or `~/.config`. Delete the folder and ТЯГА leaves no trace.
+- **No duplicates.** ТЯГА remembers what it downloaded (in `tyaga-data`): the same video in the same format into the same folder isn't downloaded again while its file is there, even renamed. Delete or move the file to get it again.
 - **Closing.** × (Super+W on Hyprland) hides ТЯГА to the tray and downloads continue. A click on the tray icon brings the window back; Quit is in the tray menu. On Linux the tray is waybar's (or KDE's; GNOME needs the AppIndicator extension); without a tray, ТЯГА quits once the window is closed and downloads are done.
 - **Light and dark, English and Russian.** The theme follows the system until you pick one; the globe button switches the language.
 - **Videos that require sign-in:** click the badge next to the logo; ТЯГА reads the sign-in from the browser you use, or, where it can't (Chrome and Edge on Windows, a Chromium whose cookies are locked with the keyring on Linux), opens Google's sign-in in a window of its own that closes once you're in. Cookies by hand work too: save them as `youtube-cookies.txt` next to the program. They give access to your account: never share or commit them.
@@ -105,6 +106,7 @@ Releases are made from Actions → **Release** with a version like `v2.1.0`. Rul
 | `cover.go`, `merge.go` | album covers; merging a playlist into one file |
 | `edit.go` | the pencil: a finished file's title and author, into its tags and its name |
 | `queue.go`, `data.go` | queue persistence across restarts; the `tyaga-data` folder |
+| `archive.go` | what was downloaded, so a renamed file isn't fetched again |
 | `login.go` | YouTube sign-in |
 | `window_windows.go` | Windows: window, tray icon and tray menu |
 | `window_linux.go`, `tray_linux.go` | Linux: the browser's app window, Hyprland, the sign-in window; tray icon, notifications, folder dialog (D-Bus) |
