@@ -671,3 +671,18 @@ func TestForgedLines(t *testing.T) {
 		t.Errorf("leftovers: %q", got)
 	}
 }
+
+// TestStillEnding: the same link pasted again while its cancelled run is still removing its
+// unfinished files waits for it; it would resume those files and have them deleted under it.
+func TestStillEnding(t *testing.T) {
+	mu.Lock()
+	defer mu.Unlock()
+	old := &Job{URL: "https://youtu.be/a", Options: Options{Mode: "audio"}, Status: "cancelled"}
+	again := &Job{URL: "https://youtu.be/a", Options: Options{Mode: "audio"}, Status: "queued"}
+	other := &Job{URL: "https://youtu.be/b", Options: Options{Mode: "audio"}, Status: "queued"}
+	procs[old] = &exec.Cmd{}
+	defer delete(procs, old)
+	if !stillEnding(again) || stillEnding(other) {
+		t.Errorf("stillEnding: the same link %v, another link %v", stillEnding(again), stillEnding(other))
+	}
+}

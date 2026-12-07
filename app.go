@@ -143,11 +143,13 @@ func quit() {
 		}
 	}
 	for _, cmd := range procs {
-		killTree(cmd)
+		stopRun(cmd)
 	}
 	mu.Unlock()
 	last := ""
+	queueMu.Lock()
 	writeQueue(left, &last)
+	queueMu.Unlock()
 	os.Remove(instanceFile())
 	if logFile != nil {
 		logFile.Close()

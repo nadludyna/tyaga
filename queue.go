@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -48,7 +49,13 @@ func unfinished() []savedJob {
 	return s
 }
 
-// writeQueue writes the list if it changed since last (an empty one: the file goes).
+// queueMu: one writer of queue.json at a time, so that keepQueue's last round can't land
+// after what Quit wrote.
+var queueMu sync.Mutex
+
+// writeQueue writes the list if it changed since last (an empty one: the file goes). Into a
+// file of its own first, then in its place in one step: the PC switching off halfway through
+// left half a file, which read as nothing, and every unfinished download was lost.
 func writeQueue(s []savedJob, last *string) {
 	b, err := json.MarshalIndent(s, "", "  ")
 	if err != nil || string(b) == *last {
@@ -59,7 +66,10 @@ func writeQueue(s []savedJob, last *string) {
 		os.Remove(queueFile())
 		return
 	}
-	os.WriteFile(queueFile(), b, 0o644)
+	tmp := queueFile() + ".new"
+	if os.WriteFile(tmp, b, 0o644) != nil || os.Rename(tmp, queueFile()) != nil {
+		os.Remove(tmp)
+	}
 }
 
 // keepQueue writes the queue down every couple of seconds while ТЯГА runs.
@@ -69,14 +79,17 @@ func keepQueue() {
 		last = string(b)
 	}
 	for range time.Tick(2 * time.Second) {
+		queueMu.Lock()
 		mu.Lock()
 		if quitting {
 			mu.Unlock()
+			queueMu.Unlock()
 			return
 		}
 		s := unfinished()
 		mu.Unlock()
 		writeQueue(s, &last)
+		queueMu.Unlock()
 	}
 }
 

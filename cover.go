@@ -178,13 +178,15 @@ func putCover(path, pic string) bool {
 	if strings.EqualFold(filepath.Ext(path), ".mp3") {
 		args = append(args, "-id3v2_version", "3")
 	}
+	lyr := keepUSLT(path)
 	cmd := exec.Command(tools.ffmpeg, append(args, tmp)...)
 	hideWindow(cmd)
-	if cmd.Run() != nil {
+	// (a failed rename: the file is open in a player on Windows; the copy mustn't stay next to it)
+	if cmd.Run() != nil || !putUSLT(tmp, lyr) || os.Rename(tmp, path) != nil {
 		os.Remove(tmp)
 		return false
 	}
-	return os.Rename(tmp, path) == nil
+	return true
 }
 
 // ---------------------------------------------------------------------------
@@ -263,7 +265,14 @@ func albumArt(artist, title, album string) []byte {
 		return v.([]byte)
 	}
 	var art []byte
-	defer func() { artCache.Store(key, art) }()
+	// Kept for next time only what Apple really said: a cover, or that it has none. No answer
+	// (no internet, its limit of about 20 searches a minute) is asked again on the next download.
+	sure := false
+	defer func() {
+		if art != nil || sure {
+			artCache.Store(key, art)
+		}
+	}()
 
 	q := url.Values{"term": {term}, "media": {"music"}, "entity": {entity}, "limit": {"25"}}
 	body := get(itunesURL + "?" + q.Encode())
@@ -274,6 +283,7 @@ func albumArt(artist, title, album string) []byte {
 		return nil
 	}
 	picked := pickReleases(res.Results, entity, artist, name, album)
+	sure = len(picked) == 0
 	if entity == "song" && norm(album) == "" && len(picked) > 1 {
 		picked = firstAlbum(picked)
 	}

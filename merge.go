@@ -291,8 +291,25 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 	if base = fileSafe(base); base == "" {
 		base = filepath.Base(dir)
 	}
+	// Two playlists of the same name can be glued at the same time (two downloads run at once):
+	// the name is taken at once with an empty file (gone again if the gluing fails), and the
+	// working files carry the download's number, so neither picks up the other's.
 	out := freeName(filepath.Join(filepath.Dir(dir), base), ext)
-	tmp := filepath.Join(filepath.Dir(dir), "~"+filepath.Base(out)) // same extension: ffmpeg picks the format by it
+	for i := 0; i < 20; i++ {
+		f, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if err == nil {
+			f.Close()
+			break
+		}
+		out = freeName(filepath.Join(filepath.Dir(dir), base), ext)
+	}
+	defer func() {
+		if st, err := os.Stat(out); err == nil && st.Size() == 0 {
+			os.Remove(out)
+		}
+	}()
+	work := fmt.Sprintf("~%d-", j.ID)
+	tmp := filepath.Join(filepath.Dir(dir), work+filepath.Base(out)) // same extension: ffmpeg picks the format by it
 	title = full
 	// Cover: from the first track that has one (a track whose thumbnail failed has none).
 	cover := ""
@@ -302,7 +319,7 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 			break
 		}
 	}
-	meta := filepath.Join(dir, "~chapters.txt")
+	meta := filepath.Join(dir, work+"chapters.txt")
 	var b strings.Builder
 	b.WriteString(";FFMETADATA1\n")
 	b.WriteString("title=" + metaEscape(title) + "\n")
@@ -346,6 +363,7 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 			mu.Unlock()
 			return err
 		}
+		delete(ended, procs[j])
 		procs[j] = cmd // so the × button can stop the gluing too
 		j.Title, j.Speed, j.ETA = label, "", ""
 		j.Progress = math.Min(99.9, done/total*100)
@@ -363,8 +381,8 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 			}
 		}
 		err := cmd.Wait()
-
 		mu.Lock()
+		ended[cmd] = true
 		cancelled := j.Status != "running"
 		mu.Unlock()
 		if cancelled {
@@ -383,7 +401,7 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 	// glue sticks the pieces together as they are (they must all have the same format)
 	// and adds the tags, the chapters and, for audio, the cover of the first track.
 	glue := func(pieces []string, label string, done float64) error {
-		list := filepath.Join(dir, "~concat.txt")
+		list := filepath.Join(dir, work+"concat.txt")
 		var b strings.Builder
 		b.WriteString("ffconcat version 1.0\n")
 		for _, p := range pieces {
@@ -477,7 +495,7 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 		var done float64
 		err = nil
 		for i, t := range tracks {
-			p := filepath.Join(dir, fmt.Sprintf("~%04d%s", i+1, ext))
+			p := filepath.Join(dir, fmt.Sprintf("%s%04d%s", work, i+1, ext))
 			pieces = append(pieces, p)
 			args := []string{"-i", t.Filepath, "-map", "0:a:0"}
 			if j.Mode == "video" {

@@ -911,10 +911,22 @@ func pump() {
 		if len(procs) >= maxRunning {
 			return
 		}
-		if j.Status == "queued" && procs[j] == nil {
+		if j.Status == "queued" && procs[j] == nil && !stillEnding(j) {
 			start(j)
 		}
 	}
+}
+
+// stillEnding: another download of the same link and mode is still ending (cancelled, it is
+// removing its unfinished files): this one would resume those very files and lose them. It
+// waits; the other one's end calls pump again. Call with mu held.
+func stillEnding(j *Job) bool {
+	for o := range procs {
+		if o != j && o.URL == j.URL && o.Mode == j.Mode && o.Status != "running" {
+			return true
+		}
+	}
+	return false
 }
 
 // start runs yt-dlp for a queued download. Call with mu held.
@@ -963,6 +975,9 @@ func start(j *Job) {
 	go func() {
 		wg.Wait()
 		err := cmd.Wait()
+		mu.Lock()
+		ended[cmd] = true
+		mu.Unlock()
 		if cookiesBack != nil {
 			cookiesBack()
 		}
@@ -1103,6 +1118,7 @@ func start(j *Job) {
 		tracks := j.tracks
 		j.tracks = nil
 		doMerge := j.Status == "running" && len(tracks) > 0
+		named := j.Title // the merge's steps say what they do in its place
 		if doMerge {
 			j.addLog(fmt.Sprintf("[merge] Gluing %d files into one", len(tracks)))
 		}
@@ -1112,8 +1128,9 @@ func start(j *Job) {
 			mu.Lock()
 			switch {
 			case mergeErr == errCancelled:
+				j.Title = named
 			case mergeErr != nil:
-				j.Status, j.Error = "error", mergeErr.Error()
+				j.Status, j.Error, j.Title = "error", mergeErr.Error(), named
 			default:
 				j.paths, j.Files = []string{out}, []string{filepath.Base(out)}
 				j.Title = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)) // the playlist name, no ".mp3"
@@ -1171,6 +1188,7 @@ func start(j *Job) {
 		if j.Status == "cancelled" && !quitting {
 			drop = leftovers(j)
 		}
+		delete(ended, procs[j])
 		delete(procs, j)
 		mu.Unlock()
 		for _, p := range drop {
@@ -1230,10 +1248,21 @@ func cancelJob(id int) {
 	for _, j := range jobs {
 		if j.ID == id && (j.Status == "queued" || j.Status == "running") {
 			j.Status = "cancelled"
-			if cmd := procs[j]; cmd != nil {
-				killTree(cmd) // yt-dlp together with the ffmpeg it started
-			}
+			stopRun(procs[j]) // yt-dlp together with the ffmpeg it started
 		}
+	}
+}
+
+// ended: the runs in procs that have been waited for. A download stays in procs while its
+// covers, album and lyrics are looked up (tens of seconds), and by then its process id may
+// belong to another program (Windows hands them out again quickly): × and Quit must not kill
+// by it. Guarded by mu.
+var ended = map[*exec.Cmd]bool{}
+
+// stopRun stops a run of procs with what it started, unless it has already ended. Call with mu held.
+func stopRun(cmd *exec.Cmd) {
+	if cmd != nil && !ended[cmd] {
+		killTree(cmd)
 	}
 }
 
@@ -1378,9 +1407,7 @@ func tagChapters(info splitInfo) {
 
 		cmd := exec.Command(tools.ffmpeg, args...)
 		hideWindow(cmd)
-		if cmd.Run() == nil {
-			os.Rename(tmp, src)
-		} else {
+		if cmd.Run() != nil || os.Rename(tmp, src) != nil {
 			os.Remove(tmp)
 		}
 		fixCover(src, art)
