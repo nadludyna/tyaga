@@ -861,6 +861,7 @@ $('links').addEventListener('input', function () { addMsg(''); });
 
 function clearForm() {
   $('links').value = '';
+  boxUndo = []; boxRedo = [];
   picks = {};
   countLinks();
   TIMES.forEach(function (id) { $(id).value = ''; });
@@ -996,13 +997,36 @@ function linkKey(l, whole) {
   var id = ytIds(l);
   return whole && id.list ? 'l:' + id.list : id.v ? 'v:' + id.v : id.list ? 'l:' + id.list : l;
 }
+// Ctrl+Z takes a paste back, Ctrl+Y (Ctrl+Shift+Z) puts it again. putLinks sets the box's text,
+// which wipes the browser's own undo, so each paste keeps its own step: it applies while the box
+// is as the paste left it (typing after a paste is the browser's to undo first).
+var boxUndo = [], boxRedo = [];
+function boxStep(back) {
+  var box = $('links'), from = back ? boxUndo : boxRedo, s = from[from.length - 1];
+  if (!s || box.value !== (back ? s.after : s.before)) return false;
+  from.pop();
+  (back ? boxRedo : boxUndo).push(s);
+  box.value = back ? s.before : s.after;
+  box.selectionStart = box.selectionEnd = back ? s.caret : box.value.length;
+  box.dispatchEvent(new Event('input')); // the count, the preview and the box's height follow
+  return true;
+}
+$('links').addEventListener('beforeinput', function (e) { // the text box's own menu: Undo, Redo
+  if ((e.inputType === 'historyUndo' || e.inputType === 'historyRedo') && boxStep(e.inputType === 'historyUndo')) e.preventDefault();
+});
 function putLinks(add) {
   var box = $('links'), have = linksIn(box.value), keys = have.map(function (l) { return linkKey(l); });
   var all = have.concat(add.filter(function (l) { var k = linkKey(l); if (keys.indexOf(k) >= 0) return false; keys.push(k); return true; }));
   addMsg('');
-  box.value = all.join('\n') + '\n';
-  all.forEach(look); // pasted links are whole: looked up now, not after the pause kept for typing
+  var text = all.join('\n') + '\n';
   box.focus();
+  if (box.value !== text) {
+    boxUndo.push({ before: box.value, after: text, caret: box.selectionStart });
+    if (boxUndo.length > 50) boxUndo.shift();
+    boxRedo = [];
+    box.value = text;
+  }
+  all.forEach(look); // pasted links are whole: looked up now, not after the pause kept for typing
   box.selectionStart = box.selectionEnd = box.value.length;
   box.scrollTop = box.scrollHeight;
   fitBox(); syncBoxes(); countLinks();
@@ -1020,7 +1044,12 @@ $('links').addEventListener('paste', function (e) {
   putLinks(add);
 });
 $('links').addEventListener('input', countLinks);
-$('links').onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); askNotify(); add(); } };
+$('links').onkeydown = function (e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); askNotify(); add(); return; }
+  // By the key's place (e.code), not its letter: with the Russian layout Ctrl+Z is "я".
+  var mod = (e.ctrlKey || e.metaKey) && !e.altKey;
+  if (mod && (e.code === 'KeyZ' || e.code === 'KeyY') && boxStep(e.code === 'KeyZ' && !e.shiftKey)) e.preventDefault();
+};
 $('open').onclick = function () { closeFly(); act('/api/open', { text: mode(), lang: LANG }); }; // audio: Music, video: Videos (or the picked folder's Аудио / Видео)
 // Back to Windows' own Music and Videos after a folder was picked.
 $('std').onclick = function () { closeFly(); act('/api/std', {}).then(function () { notice(T('Back to Music and Videos.'), null, 'folder'); refresh(); }); };

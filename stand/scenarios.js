@@ -91,6 +91,30 @@ const S = {
     expect(b.length === 2, 'both links found in the text (' + b.length + ')');
     expect(b.every(l => /^https:\/\//.test(l) && !/,$/.test(l)), 'links get https:// and lose the comma');
   },
+  // Ctrl+Z takes a paste back, as in any text box, and Ctrl+Y puts it again (the box is
+  // rebuilt one link per line on a paste: it mustn't lose its undo). Real Ctrl+V and a real
+  // clipboard: a paste event made by a script doesn't go into the browser's undo the same way.
+  undo: async () => {
+    const A = 'https://youtu.be/TINYua' + R + 'aa', B = 'https://youtu.be/TINYub' + R + 'bb';
+    await pg.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
+    const ctrlV = async t => { await pg.evaluate(t => navigator.clipboard.writeText(t), t); await pg.keyboard.press('Control+V'); await sleep(300); };
+    const key = async k => { await pg.keyboard.press(k); await sleep(300); };
+    await pg.fill('#links', ''); await pg.click('#links'); await ctrlV(A); await ctrlV(B);
+    expect((await box()) === A + '\n' + B + '\n', `two links pasted (${JSON.stringify(await box())})`);
+    await key('Control+Z');
+    expect((await box()) === A + '\n', `Ctrl+Z takes the second paste back (${JSON.stringify(await box())})`);
+    expect((await pg.$eval('#goN', e => e.hidden)), 'and Download no longer counts two');
+    await key('Control+Y');
+    expect((await box()) === A + '\n' + B + '\n', `Ctrl+Y puts it again (${JSON.stringify(await box())})`);
+    await pg.fill('#links', ''); await pg.click('#links'); await pg.keyboard.type('глянь '); await ctrlV(A); await key('Control+Z');
+    expect((await box()) === 'глянь ', `words typed before a paste come back with Ctrl+Z (${JSON.stringify(await box())})`);
+    // Typed after a paste: Ctrl+Z takes the typing back (the browser, a letter or a word at a
+    // time), then the paste.
+    await pg.fill('#links', ''); await pg.click('#links'); await ctrlV(A); await pg.keyboard.type('xy');
+    const seen = [];
+    for (let i = 0; i < 4 && (await box()) !== ''; i++) { await key('Control+Z'); seen.push(await box()); }
+    expect(seen.includes(A + '\n') && seen[seen.length - 1] === '', `typed after a paste: Ctrl+Z takes the typing back, then the paste (${JSON.stringify(seen)})`);
+  },
   // A link put into the middle of another one, or links stuck together: each its own, whole.
   // Ctrl+V goes through the page's paste handling; a link dragged in with the mouse doesn't
   // (a real drop, through Chromium's own drag and drop); a chat message can have them glued.
