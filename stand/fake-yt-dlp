@@ -190,7 +190,7 @@ for i, (artist, title, vid) in enumerate(items, 1):
     say(f'FILE|{final}')
     if audio:
         say('SONG|' + json.dumps({'filepath': final, 'artist': artist, 'title': title, 'album': None, 'uploader': 'VideoGameGut5' if ost else f'{artist} - Topic', 'playlist_title': listname if playlist else None, 'duration': 301 if title == 'Digital Love' else 200}))
-    if '--print' in a and any(x.startswith('after_move:TRACK') for x in a):
+    if any(x.startswith('after_move:') and 'TRACK|' in x for x in a):  # (after ТЯГА's mark)
         say('TRACK|' + json.dumps({'filepath': final, 'title': title, 'artist': artist, 'uploader': artist, 'playlist_title': listname, 'playlist_index': i}))
 if playlist: say(f'[download] Finished downloading playlist: {listname}')
 if skip: sys.exit(1)

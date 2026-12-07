@@ -299,6 +299,13 @@ const S = {
     const r = await rows();
     expect(r.length === 1 && /done/.test(r[0].cls) && /Пропущено|skipped/i.test(r[0].text), 'done, with the skipped video said');
   },
+  // A playlist "as one file": its three videos glued into one file named after it, the pieces gone.
+  onefile: async () => {
+    await paste('https://www.youtube.com/playlist?list=PLonefile' + R, 4000);
+    await pg.click('.pv .chip[data-tip="Join into one file with chapters"]'); await go(); await idle(200000);
+    const j = await pg.evaluate(() => state.jobs[state.jobs.length - 1]);
+    expect(j.status === 'done' && j.files.length === 1 && /My Wife Is Drink Paint/.test(j.files[0]), `one file, named after the playlist (${j.status}: ${j.files.join(', ')})`);
+  },
   // Clear finished while something downloads: the running one stays; Undo brings the rest back.
   clear: async () => {
     await paste(L('k1', 'TINY')); await go(); await idle();
