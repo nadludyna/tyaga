@@ -114,6 +114,11 @@ const S = {
     const seen = [];
     for (let i = 0; i < 4 && (await box()) !== ''; i++) { await key('Control+Z'); seen.push(await box()); }
     expect(seen.includes(A + '\n') && seen[seen.length - 1] === '', `typed after a paste: Ctrl+Z takes the typing back, then the paste (${JSON.stringify(seen)})`);
+    // Ctrl+V with the focus outside the box (a click on an empty part of the window): the link
+    // lands in the box all the same.
+    await pg.fill('#links', ''); await pg.mouse.click(4, 4); await pg.evaluate(() => document.activeElement.blur());
+    await ctrlV(B);
+    expect((await box()) === B + '\n', `Ctrl+V with the focus elsewhere puts the link in the box (${JSON.stringify(await box())})`);
   },
   // A link put into the middle of another one, or links stuck together: each its own, whole.
   // Ctrl+V goes through the page's paste handling; a link dragged in with the mouse doesn't

@@ -1043,6 +1043,15 @@ $('links').addEventListener('paste', function (e) {
   e.preventDefault();
   putLinks(add);
 });
+// Ctrl+V with the focus outside any text field (after a click on a row or an empty part of the
+// window): the links land in the box, as a dragged link does. Text fields paste as they do.
+document.addEventListener('paste', function (e) {
+  if (e.defaultPrevented || (e.target.closest && e.target.closest('textarea,input,[contenteditable]'))) return;
+  var add = linksIn((e.clipboardData || window.clipboardData).getData('text') || '');
+  if (!add.length) return;
+  e.preventDefault();
+  putLinks(add);
+});
 $('links').addEventListener('input', countLinks);
 $('links').onkeydown = function (e) {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); askNotify(); add(); return; }
