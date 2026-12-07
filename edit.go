@@ -107,6 +107,9 @@ func editJob(id int, title, artist string) string {
 	if msg != "" {
 		return msg
 	}
+	if len(j.paths) != 1 || j.paths[0] != path { // changed meanwhile (retryJob leaves an editing row alone)
+		return failed
+	}
 	if s, ok := j.songs[path]; ok {
 		delete(j.songs, path)
 		s.Filepath, s.Title, s.Artist = to, title, artist
@@ -163,6 +166,11 @@ func renamed(path, title, artist, suffix string, cut, titleOnly bool) string {
 	}
 	if os.Rename(path, to) != nil {
 		return path
+	}
+	// The timed lyrics next to it (putLyrics) go with it: players find them by the song's name.
+	lrc, lrcTo := strings.TrimSuffix(path, ext)+".lrc", strings.TrimSuffix(to, ext)+".lrc"
+	if fileExists(lrc) && !fileExists(lrcTo) {
+		os.Rename(lrc, lrcTo)
 	}
 	return to
 }

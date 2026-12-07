@@ -1227,7 +1227,8 @@ func retryJob(id int) {
 		// procs[j]: a cancelled download whose yt-dlp is still being stopped.
 		// Done with skipped videos counts too: Retry fetches only what's missing.
 		again := j.Status == "error" || j.Status == "cancelled" || (j.Status == "done" && j.Error != "")
-		if j.ID == id && again && procs[j] == nil {
+		// j.editing: the pencil is rewriting its file; Retry would take the file from under it.
+		if j.ID == id && again && procs[j] == nil && !j.editing {
 			joinGo(j)
 			j.Status, j.Error, j.ErrorRaw, j.Now = "queued", "", "", ""
 			j.Progress, j.Speed, j.ETA, j.Size, j.Wait = 0, "", "", "", 0

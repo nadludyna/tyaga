@@ -160,3 +160,86 @@ func TestEditJob(t *testing.T) {
 		t.Error("a download that isn't in the list was edited")
 	}
 }
+
+// TestEditKeepsLyrics: the pencil on a song with lyrics. The plain lyrics stay in the MP3's
+// lyrics frame (USLT), not in a user-defined field no player shows (ffmpeg's copy turned them
+// into one), and the timed ones in the .lrc follow the song to its new name.
+func TestEditKeepsLyrics(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg is not installed")
+	}
+	if _, err := exec.LookPath("ffprobe"); err != nil {
+		t.Skip("ffprobe is not installed")
+	}
+	tools.ffmpeg = ffmpeg
+	dir := t.TempDir()
+	p := filepath.Join(dir, "VideoGameGut5 - amethyst.mp3")
+	if out, err := exec.Command(ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=1", "-id3v2_version", "3",
+		"-metadata", "artist=VideoGameGut5", "-metadata", "title=amethyst", p).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	if !putLyrics(p, &lyrics{Plain: "la la la", Synced: "[00:00.50] la la la", Sec: 1}, 1) {
+		t.Fatal("no lyrics went in")
+	}
+	mu.Lock()
+	saved := jobs
+	j := &Job{ID: 1, Options: Options{Mode: "audio", Format: "mp3"}, Status: "done", paths: []string{p}, Files: []string{filepath.Base(p)}}
+	j.Tags = fileTags(p, "amethyst")
+	jobs = []*Job{j}
+	mu.Unlock()
+	defer func() { mu.Lock(); jobs = saved; mu.Unlock() }()
+
+	if msg := editJob(1, "Amethyst", "Floating Door"); msg != "" {
+		t.Fatal(msg)
+	}
+	b, _ := os.ReadFile(j.paths[0])
+	_, frames, _, ok := readID3(b)
+	if !ok {
+		t.Fatal("the edited song's tag can't be read")
+	}
+	uslt, txxx := 0, 0
+	for _, f := range frames {
+		switch f.id {
+		case "USLT":
+			uslt++
+			if !strings.Contains(string(f.body), "l\x00a\x00 \x00l\x00a\x00") {
+				t.Errorf("the lyrics frame holds %q", f.body)
+			}
+		case "TXXX":
+			if strings.Contains(strings.ToLower(txxxName(f.body)), "lyrics") {
+				txxx++
+			}
+		}
+	}
+	if uslt != 1 || txxx != 0 {
+		t.Errorf("after the pencil: %d lyrics frames, %d lyrics fields (want 1 and 0)", uslt, txxx)
+	}
+	has := fileTags(j.paths[0], "")
+	if has == nil || has.Title != "Amethyst" || has.Artist != "Floating Door" {
+		t.Errorf("the tags read %+v", has)
+	}
+	if !fileExists(filepath.Join(dir, "Floating Door - Amethyst.lrc")) || fileExists(filepath.Join(dir, "VideoGameGut5 - amethyst.lrc")) {
+		t.Error("the .lrc didn't follow the song to its new name")
+	}
+}
+
+// TestRetryDuringEdit: Retry on a row whose pencil is saving (a playlist of one file with a
+// skipped video has both) waits for the save; it used to empty the row's files under the save,
+// which then crashed.
+func TestRetryDuringEdit(t *testing.T) {
+	mu.Lock()
+	saved, savedTool := jobs, tools.ytdlp
+	j := &Job{ID: 1, Options: Options{Mode: "audio", Format: "mp3"}, List: true, Status: "done", Error: "1 video was skipped.",
+		paths: []string{"x.mp3"}, Files: []string{"x.mp3"}, Tags: &fileTag{Title: "x"}, editing: true}
+	jobs = []*Job{j}
+	tools.ytdlp = "" // nothing starts
+	mu.Unlock()
+	defer func() { mu.Lock(); jobs, tools.ytdlp = saved, savedTool; mu.Unlock() }()
+	retryJob(1)
+	mu.Lock()
+	defer mu.Unlock()
+	if j.Status != "done" || len(j.paths) != 1 {
+		t.Errorf("Retry during the pencil's save: %s with %d files", j.Status, len(j.paths))
+	}
+}

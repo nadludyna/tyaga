@@ -463,11 +463,12 @@ func retagFile(path string, meta map[string]string, video bool) bool {
 	if strings.EqualFold(filepath.Ext(path), ".mp3") {
 		args = append(args, "-id3v2_version", "3")
 	}
+	lyr := keepUSLT(path)
 	cmd := exec.Command(tools.ffmpeg, append(args, tmp)...)
 	hideWindow(cmd)
-	if cmd.Run() != nil {
+	if cmd.Run() != nil || !putUSLT(tmp, lyr) || os.Rename(tmp, path) != nil {
 		os.Remove(tmp)
 		return false
 	}
-	return os.Rename(tmp, path) == nil
+	return true
 }
