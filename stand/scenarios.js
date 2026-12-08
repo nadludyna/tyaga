@@ -50,27 +50,34 @@ const runningInView = () => pg.evaluate(() => {
   return a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
 });
 
+// A page of ТЯГА's Linux window off Hyprland (os=linux), in a stand-in that acts as Chromium's
+// window did on KWin: outerHeight has the asked height at once, innerHeight only once the desktop
+// has resized the window (400 ms later), and a title bar of 30 px of the browser's own.
+async function kwinPage() {
+  const p = await pg.context().newPage();
+  await p.addInitScript(() => {
+    const w = window.__win = { outer: 600, inner: 570, bar: 30, avail: 756, asks: [] };
+    Object.defineProperty(window, 'outerHeight', { get: () => w.outer });
+    Object.defineProperty(window, 'innerHeight', { get: () => w.inner });
+    Object.defineProperty(screen, 'availHeight', { get: () => w.avail });
+    window.resizeTo = (x, h) => {
+      w.asks.push(h); w.outer = h;
+      setTimeout(() => { w.inner = h - w.bar; dispatchEvent(new Event('resize')); }, 400);
+    };
+  });
+  await p.goto(url + '&os=linux&w=1');
+  return p;
+}
+
 const S = {
-  // Linux without Hyprland (os=linux): the page sizes its browser window itself with resizeTo.
-  // Here the window is a stand-in that acts as Chromium's did on KWin: outerHeight has the asked
-  // height at once, innerHeight only once the desktop has resized the window (400 ms later), and a
-  // title bar of 30 px of the browser's own. A height asked in between took that difference for a
-  // bar of the browser's, and the window stayed that much too tall: an empty band under the water.
+  // Linux without Hyprland (os=linux): the page sizes its browser window itself with resizeTo
+  // (kwinPage). A height asked while the window was still resizing took the difference between
+  // outerHeight and innerHeight for a bar of the browser's, and the window stayed that much too
+  // tall: an empty band under the water.
   // On a small screen the window must stay inside it, with room for the desktop's title bar: KWin
   // maximises a window as tall as the free part of the screen, and then resizeTo does nothing.
   linuxWindow: async () => {
-    const p = await pg.context().newPage();
-    await p.addInitScript(() => {
-      const w = window.__win = { outer: 600, inner: 570, bar: 30, avail: 756, asks: [] };
-      Object.defineProperty(window, 'outerHeight', { get: () => w.outer });
-      Object.defineProperty(window, 'innerHeight', { get: () => w.inner });
-      Object.defineProperty(screen, 'availHeight', { get: () => w.avail });
-      window.resizeTo = (x, h) => {
-        w.asks.push(h); w.outer = h;
-        setTimeout(() => { w.inner = h - w.bar; dispatchEvent(new Event('resize')); }, 400);
-      };
-    });
-    await p.goto(url + '&os=linux&w=1');
+    const p = await kwinPage();
     await p.waitForFunction(() => window.__win.asks.length > 0);
     await sleep(150); // the first resize is on its way: a link makes the page ask again
     await p.fill('#links', L('lw1', 'TINY')); await p.dispatchEvent('#links', 'input');
@@ -82,6 +89,28 @@ const S = {
     await sleep(3500);
     const s = await p.evaluate(() => window.__win);
     expect(s.asks.length && Math.max(...s.asks) <= s.avail - 80, `on a 480 px screen the window stays inside it with room for a title bar (asked ${s.asks.join(', ')})`);
+    await p.close();
+  },
+  // The note over the options on first start ("Getting yt-dlp ready…") goes once the tools are
+  // in: the window gives its height back. With the list empty, nothing refitted the window, and
+  // it kept the note's height as an empty band under the water (seen on KDE Plasma).
+  setupNote: async () => {
+    const p = await kwinPage();
+    let note = true;
+    await p.route('**/api/state', async r => {
+      const res = await r.fetch(), s = await res.json();
+      s.problem = ''; s.setup = note ? 'Getting yt-dlp ready…' : '';
+      r.fulfill({ response: res, json: s });
+    });
+    await p.reload();
+    await p.waitForSelector('#setup:not([hidden])');
+    await sleep(2500);
+    const before = await p.evaluate(() => window.__win.inner);
+    note = false;
+    await p.waitForSelector('#setup[hidden]', { state: 'attached' });
+    await sleep(2500);
+    const w = await p.evaluate(() => Object.assign({ page: Math.ceil(document.querySelector('.card.form').getBoundingClientRect().bottom + mainPad()) }, window.__win));
+    expect(Math.abs(w.inner - w.page) <= 1, `with the note gone the window fits the page again (page ${w.page} px, window ${w.inner} px, ${before} px with the note)`);
     await p.close();
   },
   // A message from a chat: words around the links, one without https://, a comma after one.
