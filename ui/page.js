@@ -1707,10 +1707,13 @@ function render() {
   $('std').hidden = !state.picked || !state.canPick;
 
   // Setup: downloading yt-dlp / ffmpeg / Deno on first start, or something wasn't found.
-  var note = state.setup || state.problem || '';
-  $('setup').hidden = !note;
-  $('setup').textContent = T(note);
-  $('setup').classList.toggle('err', !state.setup && !!state.problem);
+  // The window fits it when it comes, goes or rewraps, also with the list empty (that branch
+  // below returns before the list's own fitLater).
+  var note = state.setup || state.problem || '', su = $('setup'), was = su.hidden + su.textContent;
+  su.hidden = !note;
+  su.textContent = T(note);
+  su.classList.toggle('err', !state.setup && !!state.problem);
+  if (su.hidden + su.textContent !== was) fitLater();
 
   var list = $('list'), jobs = state.jobs || [];
   // While something downloads, the fish in the logo gets reeled in.
@@ -2055,6 +2058,7 @@ if (document.documentElement.dataset.os) { bars = barsNow(); addEventListener('r
 var comeAt = 0;
 function windowFit() {
   var n;
+  if ($('jobsCard').classList.contains('going')) return; // the list's words are fading: away() fits the window once the card is out
   if (fold.gone || fold.on) {
     // From the layout, not getBoundingClientRect: at start the cards are still rising into place
     // (a 14 px slide), and measuring then made the window that much too tall.
