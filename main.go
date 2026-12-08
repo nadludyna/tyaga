@@ -121,6 +121,7 @@ func main() {
 	loginWin := flag.Bool("login", false, "only the window for signing in to YouTube (the page opens it)")
 	desktop := flag.Bool("desktop", false, "Linux: print a launcher (.desktop file) for this copy of ТЯГА, to save where the desktop looks for them")
 	showVersion := flag.Bool("version", false, "print the version and quit")
+	after := flag.Int("after", 0, "wait for this process to quit first (ТЯГА restarting itself for an update)")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(named())
@@ -156,6 +157,16 @@ func main() {
 		runLogin()
 		return
 	}
+
+	// A new version downloaded last time (update.go) goes in place now and starts instead.
+	if *after != 0 {
+		waitGone(*after)
+	}
+	setSelfExe()
+	if applyUpdate() && startAgain(false) == nil {
+		return
+	}
+	go keepUpdated()
 
 	// Windows: ТЯГА's own window. It returns when ТЯГА quits.
 	if !*noBrowser && runWindow(randomToken()) {

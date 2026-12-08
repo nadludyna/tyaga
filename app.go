@@ -134,6 +134,13 @@ func quitWhenAbandoned() {
 
 // quit stops the download (the unfinished file stays and resumes next time) and exits.
 func quit() {
+	stopAll()
+	exitApp()
+}
+
+// stopAll stops everything ТЯГА is doing before it quits (or restarts for an update):
+// what's unfinished is written down for next time.
+func stopAll() {
 	mu.Lock()
 	quitting = true
 	left := unfinished() // written down before it's stopped: it comes back next time (queue.go)
@@ -154,7 +161,6 @@ func quit() {
 	if logFile != nil {
 		logFile.Close()
 	}
-	exitApp()
 }
 
 // trayInfo is what the tray menu shows on top, live while it's open: the download now (its
@@ -179,6 +185,7 @@ type trayInfo struct {
 	Folder   string  `json:"folder"`
 	Std      bool    `json:"std"` // not picked: Windows' Music and Videos
 	CanPick  bool    `json:"canPick"`
+	Update   string  `json:"update"` // a new version is downloaded: the menu offers a restart into it (update.go)
 }
 
 // A go: the downloads added since the queue was last empty. The tray's overall line counts
@@ -203,7 +210,7 @@ func joinGo(j *Job) {
 func trayStatus() trayInfo {
 	mu.Lock()
 	defer mu.Unlock()
-	t := trayInfo{Folder: folderName(outDir), Std: !outPicked && mediaDir(true) != "", CanPick: pickFolder != nil}
+	t := trayInfo{Folder: folderName(outDir), Std: !outPicked && mediaDir(true) != "", CanPick: pickFolder != nil, Update: updateReady()}
 	var sum float64
 	for _, j := range jobs {
 		switch j.Status {

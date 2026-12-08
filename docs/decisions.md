@@ -108,6 +108,15 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   on its line (a response to the click). The progress under it is a fishing line with a still
   wave. Picked by the owner from three variants on the stand (the hook; a tonal Material 3
   Expressive menu with icons in tinted tiles, 34 px taller; both). Replaced a plain fish icon. The stand serves it too (`trayCommon`).
+- **ТЯГА updates itself from the tray** (the owner, 2026-12: downloading every release by hand
+  was a chore). A minute after start and every 6 hours it asks GitHub for the latest release;
+  a newer one is downloaded in the background into `tyaga-data/update`, checked against the
+  SHA-256 GitHub lists for the file, and unpacked. The tray menu then has "Update to vX now",
+  greyed while something downloads (the restart would stop it); not clicked, the new version goes
+  in at the next start. Restarting, the new program waits for the old one to quit (its port is
+  the page's address, its settings belong to it). Rejected (the owner): updating silently only at
+  the next start (ТЯГА lives in the tray for weeks), restarting by itself when idle (a window
+  vanishing and coming back unasked); a line in the window (the version lives in the tray).
 - **The version is in the tray, not the window**: the tray icon's tooltip says "ТЯГА v2.7.3"
   while nothing downloads, the Linux menu has it as a greyed top line, and `tyaga -version`
   prints it (`named()`). The window keeps it only in the logo's hint: it answers the four

@@ -27,6 +27,8 @@ package main
 //	                  page (the switches live in the window's own storage), that the
 //	                  "ТЯГА is in the tray" notice was shown (once is enough: every time annoys),
 //	                  and on Linux the window's height, so it opens at the size it'll have
+//	update\           a new version of ТЯГА, downloaded and checked, waiting to go in at the
+//	                  next start (update.go); the program it replaced, until the start after
 //	icon.png          Linux: ТЯГА's icon for its launcher, written by tyaga -desktop
 //	window/           Linux: the window's browser profile (window_linux.go; the browser
 //	                  can't run without one); its caches are deleted at every start

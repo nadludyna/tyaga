@@ -77,6 +77,7 @@ func trayText(en string) string {
 		"Choose a folder…":                  "Выбрать папку…",
 		"Cancel the download":               "Отменить загрузку",
 		"Quit":                              "Выйти",
+		"Update to %s now":                  "Обновить до %s сейчас",
 		"Nothing downloading":               "Ничего не качается",
 		"Waiting for YouTube":               "Ждём YouTube",
 		"Starting":                          "Начинаем",
@@ -120,6 +121,8 @@ func startTray() bool {
 	cancel := systray.AddMenuItem(trayText("Cancel the download"), "")
 	cancel.Disable()
 	systray.AddSeparator()
+	update := systray.AddMenuItem("", "") // shown once a new version is downloaded (update.go)
+	update.Hide()
 	quitItem := systray.AddMenuItem(trayText("Quit"), "")
 	go func() {
 		for {
@@ -136,6 +139,8 @@ func startTray() bool {
 				go chooseFolder()
 			case <-cancel.ClickedCh:
 				trayCommon("cancel")
+			case <-update.ClickedCh:
+				go restartToUpdate()
 			case <-quitItem.ClickedCh:
 				go quit()
 			}
@@ -155,8 +160,12 @@ func startTray() bool {
 			default:
 				line = strconv.Itoa(int(t.Item)) + "% · " + t.Title
 			}
+			upd := ""
+			if t.Update != "" {
+				upd = fmt.Sprintf(trayText("Update to %s now"), t.Update)
+			}
 			labels := strings.Join([]string{line, trayText("Open ТЯГА"), trayText("Open the folder"), trayText("Choose a folder…"),
-				trayText("Cancel the download"), trayText("Quit"), fmt.Sprint(t.Busy > 0)}, "\n")
+				trayText("Cancel the download"), trayText("Quit"), fmt.Sprint(t.Busy > 0), upd}, "\n")
 			if labels == last {
 				continue
 			}
@@ -167,6 +176,19 @@ func startTray() bool {
 			pick.SetTitle(trayText("Choose a folder…"))
 			cancel.SetTitle(trayText("Cancel the download"))
 			quitItem.SetTitle(trayText("Quit"))
+			// Not while something downloads: the restart would stop it (it goes in at the next
+			// start anyway).
+			if upd == "" {
+				update.Hide()
+			} else {
+				update.SetTitle(upd)
+				update.Show()
+				if t.Busy > 0 {
+					update.Disable()
+				} else {
+					update.Enable()
+				}
+			}
 			if t.Title != "" {
 				cancel.Enable()
 				systray.SetTooltip("ТЯГА · " + line)
