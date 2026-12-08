@@ -1929,6 +1929,7 @@ function syncFold(jobs) {
 function setGone(on, animate) {
   var card = $('jobsCard');
   fold.gone = on;
+  comeWait = false;
   animate = animate && !still();
   if (on) {
     var away = function () {
@@ -1965,6 +1966,7 @@ function setGone(on, animate) {
   card.classList.remove('folded', 'anim', 'going');
   card.style.height = '';
   var show = function () {
+    comeWait = false;
     if (fold.gone) return;
     // In one frame: the area under the options goes (the preview's links are taken out) and the list comes.
     document.body.classList.remove('solo');
@@ -1981,6 +1983,9 @@ function setGone(on, animate) {
   b.classList.toggle('solo', solo); $('pv').hidden = pvh; $('empty').hidden = emh;
   // The card comes in right away.
   if (innerHeight >= need - 2) { lastFit = need; return show(); }
+  // Until it's in, the page still has the link's preview under the options: a fit now would
+  // measure that too and ask for more than the list needs (an empty band on Linux).
+  comeWait = true; lastFit = need;
   askHeight(need).catch(function () {}).then(function () {
     if (!animate) return show();
     return new Promise(function (ok) { var t = setTimeout(ok, 300); addEventListener('resize', function f() { removeEventListener('resize', f); clearTimeout(t); setTimeout(ok, 30); }); }).then(show);
@@ -2055,9 +2060,10 @@ if (document.documentElement.dataset.os) { bars = barsNow(); addEventListener('r
 // list will need (it's transparent below the cards, so nothing shows), so that Download
 // doesn't have to wait for Windows to resize the window: that wait, and the resizing during
 // the animation, was the stutter. An empty box gives the room back.
-var comeAt = 0;
+var comeAt = 0, comeWait = false;
 function windowFit() {
   var n;
+  if (comeWait) return; // the window is growing for the list card: setGone shows it then
   if ($('jobsCard').classList.contains('going')) return; // the list's words are fading: away() fits the window once the card is out
   if (fold.gone || fold.on) {
     // From the layout, not getBoundingClientRect: at start the cards are still rising into place
