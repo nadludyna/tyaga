@@ -113,6 +113,23 @@ const S = {
     expect(Math.abs(w.inner - w.page) <= 1, `with the note gone the window fits the page again (page ${w.page} px, window ${w.inner} px, ${before} px with the note)`);
     await p.close();
   },
+  // Download with the list empty: the window grows once, to the list's height. While it was
+  // growing, a fit measured the page with the link's preview still under the options and asked
+  // 180 px more; on Linux (not transparent) that showed as an empty band for 0.7 s.
+  comeIn: async () => {
+    const p = await kwinPage();
+    await p.evaluate(() => api('/api/clear', {}));
+    await sleep(1500);
+    await p.fill('#links', L('ci1', 'TINY')); await p.dispatchEvent('#links', 'input');
+    await sleep(3500);
+    await p.evaluate(() => { window.__win.asks = []; });
+    await p.click('.opts .go');
+    await sleep(2500);
+    const s = await p.evaluate(() => window.__win);
+    const last = s.asks[s.asks.length - 1];
+    expect(s.asks.length && Math.max(...s.asks) <= last + 1, `the window grows straight to the list's height, never past it (asked ${s.asks.join(', ')})`);
+    await p.close();
+  },
   // A message from a chat: words around the links, one without https://, a comma after one.
   chat: async () => {
     await paste(`глянь ${L('c1', 'TINY')}, и ещё www.youtube.com/watch?v=TINYNEW${R}c2 огонь`);
