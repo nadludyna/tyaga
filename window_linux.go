@@ -73,6 +73,16 @@ func init() {
 	showPage = openWindow
 }
 
+// ТЯГА's own window (window_gtk_linux.go, in a build with -tags purego): gtkStart runs it until
+// ТЯГА quits, or says false (no GTK4 or WebKitGTK: the browser's window here takes its place);
+// once it runs, gtkOpen brings it up and gtkControl does what the page's buttons ask (true:
+// done, nothing more to do here).
+var (
+	gtkStart   func(address string) bool
+	gtkOpen    func()
+	gtkControl func(action string, n int) bool
+)
+
 // win is the window and its browser.
 var win struct {
 	sync.Mutex
@@ -88,6 +98,9 @@ var win struct {
 }
 
 func startLinuxPage(address string) {
+	if gtkStart != nil && gtkStart(address) {
+		return
+	}
 	u, _ := url.Parse(address)
 	q := u.Query()
 	q.Set("os", "linux")
@@ -116,6 +129,10 @@ func startLinuxPage(address string) {
 
 // openWindow opens the window, or brings it up if it's open.
 func openWindow() {
+	if gtkOpen != nil {
+		gtkOpen()
+		return
+	}
 	win.Lock()
 	if win.cmd != nil {
 		addr := win.addr
@@ -665,6 +682,9 @@ var hyprWatch = 3 * time.Second
 // windowControl is what the page's own window buttons ask (Hyprland; elsewhere the desktop's
 // title bar has them, and the page sizes its window itself: askHeight in ui/page.js).
 func windowControl(action string, n int) {
+	if gtkControl != nil && gtkControl(action, n) {
+		return
+	}
 	switch action {
 	case "height":
 		win.Lock()

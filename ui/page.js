@@ -1,8 +1,12 @@
 var TOKEN = new URLSearchParams(location.search).get('t');
-// On Linux the page is a browser's app window (os=linux), worked by ТЯГА through Hyprland when
-// that's the desktop (wm=hypr): see window_linux.go and html[data-os] in page.css.
+// On Linux the page is ТЯГА's own transparent window (gtk=1, window_gtk_linux.go), looking as on
+// Windows; or, without GTK4 and WebKitGTK, a browser's app window (os=linux). Either is worked by
+// ТЯГА through Hyprland when that's the desktop (wm=hypr): see window_linux.go, html[data-gtk]
+// and html[data-os] in page.css.
 (function (q) {
-  if (q.get('os') === 'linux') document.documentElement.dataset.os = q.get('wm') === 'hypr' ? 'hypr' : 'linux';
+  var wm = q.get('wm') === 'hypr' ? 'hypr' : 'linux';
+  if (q.get('os') === 'linux') document.documentElement.dataset.os = wm;
+  else if (q.get('gtk') === '1') document.documentElement.dataset.gtk = wm;
 })(new URLSearchParams(location.search));
 
 // Languages: English and Russian, switched like the theme (the button next to it) and
