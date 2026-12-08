@@ -94,6 +94,10 @@ var pickFolder func() string
 // version is set when a release is built (see .github/workflows/release.yml).
 var version = "dev"
 
+// named is ТЯГА with its version, as the tray, its tooltip and -version show it: the way to
+// tell which copy is running after an update. The window keeps it in the logo's hint.
+func named() string { return "ТЯГА " + version }
+
 var (
 	appDir      string // folder the program lives in
 	dataDir     string // everything ТЯГА keeps (data.go)
@@ -116,7 +120,12 @@ func main() {
 	noBrowser := flag.Bool("no-browser", false, "no window and no browser: just the server, its address is in the log")
 	loginWin := flag.Bool("login", false, "only the window for signing in to YouTube (the page opens it)")
 	desktop := flag.Bool("desktop", false, "Linux: print a launcher (.desktop file) for this copy of ТЯГА, to save where the desktop looks for them")
+	showVersion := flag.Bool("version", false, "print the version and quit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println(named())
+		return
+	}
 
 	appDir = programDir()
 	dataDir = makeDataDir()

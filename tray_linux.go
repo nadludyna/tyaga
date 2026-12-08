@@ -106,9 +106,11 @@ func startTray() bool {
 	}
 	systray.SetIcon(icoPNG(iconICO, 64))
 	systray.SetTitle("ТЯГА")
-	systray.SetTooltip("ТЯГА")
+	systray.SetTooltip(named())
 	systray.SetOnTapped(openWindow)
 
+	name := systray.AddMenuItem(named(), "")
+	name.Disable()
 	status := systray.AddMenuItem(trayText("Nothing downloading"), "")
 	status.Disable()
 	systray.AddSeparator()
@@ -170,7 +172,7 @@ func startTray() bool {
 				systray.SetTooltip("ТЯГА · " + line)
 			} else {
 				cancel.Disable()
-				systray.SetTooltip("ТЯГА")
+				systray.SetTooltip(named())
 			}
 		}
 	}()
