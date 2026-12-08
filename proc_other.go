@@ -36,15 +36,20 @@ func openFile(path string)  { openWith(path) }
 // D-Bus), otherwise just its folder.
 func revealFile(path string) {
 	uri := (&url.URL{Scheme: "file", Path: path}).String()
-	err := exec.Command("dbus-send", "--session", "--dest=org.freedesktop.FileManager1", "--type=method_call",
+	cmd := exec.Command("dbus-send", "--session", "--dest=org.freedesktop.FileManager1", "--type=method_call",
 		"/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems",
-		"array:string:"+uri, "string:").Run()
-	if err != nil {
+		"array:string:"+uri, "string:")
+	cmd.Env = userEnviron()
+	if err := cmd.Run(); err != nil {
 		openWith(filepath.Dir(path))
 	}
 }
 
-func openWith(target string) { exec.Command("xdg-open", target).Start() }
+func openWith(target string) {
+	cmd := exec.Command("xdg-open", target)
+	cmd.Env = userEnviron()
+	cmd.Start()
+}
 
 // copyFile puts the file itself on the clipboard, to paste into a chat or a file manager: as a
 // file link (text/uri-list), with wl-copy (Wayland) or xclip (X11). Without either (the test
@@ -65,6 +70,7 @@ func copyFiles(paths []string) bool {
 	default:
 		return false
 	}
+	cmd.Env = userEnviron()
 	cmd.Stdin = strings.NewReader(list.String())
 	return cmd.Run() == nil
 }

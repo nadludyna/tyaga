@@ -15,6 +15,8 @@ package main
 //     launch bring it back. The pin works only on Hyprland (a Wayland program can't keep its
 //     window on top elsewhere), minimise everywhere but Hyprland (it has none): data-gtk in
 //     ui/page.css.
+//   - The window is moved by its header and the space around the cards: the page says where a
+//     press landed (the mousedown handler in ui/page.js), GTK takes it from there.
 //   - WebKit keeps its data (the page's switches, its cache) in tyaga-data/webkit, not in the
 //     user's ~/.local/share and ~/.cache (gtkEnv).
 //   - A download that ends while the window is hidden is said in a desktop notification
@@ -32,30 +34,44 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
-func init() { gtkStart = startGTKPage }
+// appID is the window's name for the desktop (Wayland's app_id): the launcher's StartupWMClass,
+// so the taskbar shows ТЯГА's icon. One for every copy: GTK isn't asked to keep one per name.
+const appID = "io.github.nadludyna.tyaga"
 
-// gtkAvailable: a desktop to show a window on, and GTK4 and WebKitGTK 6.0 there to show it.
-func gtkAvailable() bool {
+func init() {
+	gtkStart = startGTKPage
+	gtkClass = func() string {
+		if gtkAvailable() == "" {
+			return appID
+		}
+		return ""
+	}
+}
+
+// gtkAvailable: a desktop to show a window on, and GTK4 and WebKitGTK 6.0 there to show it (every
+// library Wails loads). Why not, for the log; "" if it can be had.
+func gtkAvailable() string {
 	switch {
 	case os.Getenv("TYAGA_WINDOW") == "browser":
-		return false
+		return "TYAGA_WINDOW=browser"
 	case os.Getenv("WAYLAND_DISPLAY") == "" && os.Getenv("DISPLAY") == "":
-		return false
+		return "no desktop"
 	}
-	for _, lib := range []string{"libgtk-4.so.1", "libwebkitgtk-6.0.so.4"} {
+	for _, lib := range []string{"libglib-2.0.so.0", "libgobject-2.0.so.0", "libgio-2.0.so.0",
+		"libgtk-4.so.1", "libwebkitgtk-6.0.so.4", "libjavascriptcoregtk-6.0.so.1", "libsoup-3.0.so.0"} {
 		if _, err := purego.Dlopen(lib, purego.RTLD_NOW|purego.RTLD_GLOBAL); err != nil {
-			logf("Window: no %s (%v): the window is a browser's. For ТЯГА's own window install GTK4 and WebKitGTK 6.0 (Arch: webkitgtk-6.0)", lib, err)
-			return false
+			return "no " + lib + ". For ТЯГА's own window install GTK4 and WebKitGTK 6.0 (Arch: webkitgtk-6.0)"
 		}
 	}
-	return true
+	return ""
 }
 
 var gtkShown atomic.Bool // the window is on the screen (not hidden to the tray)
 
 // startGTKPage opens ТЯГА's own window and runs it until ТЯГА quits. False if it can't be had.
 func startGTKPage(address string) bool {
-	if !gtkAvailable() {
+	if why := gtkAvailable(); why != "" {
+		logf("Window: a browser's app window (%s)", why)
 		return false
 	}
 	gtkEnv()
@@ -70,7 +86,7 @@ func startGTKPage(address string) bool {
 	}
 	pickFolder = portalFolder
 	canLogin = true
-	tray := startTray()
+	startTray()
 
 	app := application.New(application.Options{
 		Name: "ТЯГА",
@@ -81,7 +97,7 @@ func startGTKPage(address string) bool {
 		Linux: application.LinuxOptions{
 			DisableQuitOnLastWindowClosed: true, // × hides it to the tray
 			ProgramName:                   "tyaga",
-			ApplicationID:                 "io.github.nadludyna.tyaga.f" + folderID(),
+			ApplicationID:                 appID,
 		},
 	})
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
@@ -142,6 +158,11 @@ func startGTKPage(address string) bool {
 		case "min":
 			gw.Minimise()
 			return true
+		case "drag": // a press on the header or around the cards (ui/page.js): GTK moves the window
+			if hasPointer() {
+				gw.HandleMessage("wails:drag")
+			}
+			return true
 		}
 		return false // the pin: Hyprland's (window_linux.go)
 	}
@@ -155,20 +176,22 @@ func startGTKPage(address string) bool {
 	})
 	go notifyEnded()
 	logf("Window: ТЯГА's own (GTK4, WebKitGTK)")
-	if !tray {
-		logf("No tray: ТЯГА quits once its window is closed and nothing is downloading")
-	}
 	if err := app.Run(); err != nil {
 		fail("Could not open the window: " + err.Error())
 	}
+	// Run ends only when GTK does (SIGTERM, as when the desktop session ends): ТЯГА with it,
+	// not left running with no window.
+	logf("The window has ended. Bye.")
+	quit()
 	return true
 }
 
 // gtkEnv points WebKit's data and cache into tyaga-data: WebKitGTK puts them under
-// $XDG_DATA_HOME and $XDG_CACHE_HOME (~/.local/share, ~/.cache) by the program's name.
+// $XDG_DATA_HOME and $XDG_CACHE_HOME (~/.local/share, ~/.cache) by the program's name and has no
+// setting for it. Programs ТЯГА starts get the user's values back (userEnviron).
 func gtkEnv() {
-	os.Setenv("XDG_DATA_HOME", filepath.Join(dataDir, "webkit", "data"))
-	os.Setenv("XDG_CACHE_HOME", filepath.Join(dataDir, "webkit", "cache"))
+	setOwnEnv("XDG_DATA_HOME", filepath.Join(dataDir, "webkit", "data"))
+	setOwnEnv("XDG_CACHE_HOME", filepath.Join(dataDir, "webkit", "cache"))
 }
 
 // transparentWindows clears the windows' own background (Wails' GTK4 backend leaves
@@ -190,6 +213,29 @@ func transparentWindows() {
 	p := newProvider()
 	load(p, "window, window.background { background: transparent; box-shadow: none; }", -1)
 	add(display(), p, 800) // GTK_STYLE_PROVIDER_PRIORITY_USER: over the theme's
+}
+
+// hasPointer: the desktop has a mouse for GTK to move the window with. Without one (a headless
+// compositor) Wails' drag hands GDK no device and ТЯГА crashes.
+func hasPointer() bool {
+	gtk, err := purego.Dlopen("libgtk-4.so.1", purego.RTLD_NOW|purego.RTLD_GLOBAL)
+	if err != nil {
+		return false
+	}
+	var seat, pointer func(uintptr) uintptr
+	var defaultDisplay func() uintptr
+	purego.RegisterLibFunc(&defaultDisplay, gtk, "gdk_display_get_default")
+	purego.RegisterLibFunc(&seat, gtk, "gdk_display_get_default_seat")
+	purego.RegisterLibFunc(&pointer, gtk, "gdk_seat_get_pointer")
+	ok := false
+	application.InvokeSync(func() {
+		if d := defaultDisplay(); d != 0 {
+			if s := seat(d); s != 0 {
+				ok = pointer(s) != 0
+			}
+		}
+	})
+	return ok
 }
 
 // notifyEnded says in a desktop notification that a download ended while the window was hidden,

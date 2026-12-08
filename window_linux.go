@@ -76,11 +76,13 @@ func init() {
 // ТЯГА's own window (window_gtk_linux.go, in a build with -tags purego): gtkStart runs it until
 // ТЯГА quits, or says false (no GTK4 or WebKitGTK: the browser's window here takes its place);
 // once it runs, gtkOpen brings it up and gtkControl does what the page's buttons ask (true:
-// done, nothing more to do here).
+// done, nothing more to do here). gtkClass is the window's name for the desktop, "" if ТЯГА's own
+// window can't be had here.
 var (
 	gtkStart   func(address string) bool
 	gtkOpen    func()
 	gtkControl func(action string, n int) bool
+	gtkClass   func() string
 )
 
 // win is the window and its browser.
@@ -773,6 +775,7 @@ func runLogin() {
 	}
 	args := append(browserArgs(dir), "--remote-debugging-pipe", "--app="+signInURL, "--window-size=520,760")
 	cmd := exec.Command(browser, args...)
+	cmd.Env = userEnviron()
 	cmd.ExtraFiles = []*os.File{in, out}
 	if err := cmd.Start(); err != nil {
 		logf("Sign-in window: %v", err)
@@ -858,6 +861,10 @@ func desktopEntry() string {
 		p = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", "$", `\$`, "%", "%%").Replace(p)
 		return `"` + strings.ReplaceAll(p, `\`, `\\`) + `"`
 	}
+	class := "chrome-tyaga.localhost__-Default" // the browser's window: its name for this address
+	if gtkClass != nil && gtkClass() != "" {
+		class = gtkClass()
+	}
 	return "[Desktop Entry]\n" +
 		"Type=Application\n" +
 		"Name=ТЯГА\n" +
@@ -867,5 +874,5 @@ func desktopEntry() string {
 		"Icon=" + icon + "\n" +
 		"Terminal=false\n" +
 		"Categories=AudioVideo;\n" +
-		"StartupWMClass=chrome-tyaga.localhost__-Default\n"
+		"StartupWMClass=" + class + "\n"
 }

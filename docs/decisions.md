@@ -47,6 +47,19 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 
 ## Window on Linux
 
+- **ТЯГА's own window: GTK4 and WebKitGTK through Wails v3's purego backend**, frameless and
+  transparent as on Windows (`window_gtk_linux.go`, `-tags purego` in releases), when the
+  libraries are installed; otherwise the browser's app window below, which it replaced as the
+  default. The owner asked for the Windows look on KDE: the browser's window can't be transparent
+  and wears the desktop's title bar. What changed since Wails was rejected here: v3.1 loads GTK
+  with `dlopen` (no CGO, one file still runs without them), and a throwaway prototype showed
+  the page, the transparency and the height following on Wayland. The cost is a second engine:
+  WebKitGTK reserves no room with `scrollbar-gutter` for a styled scrollbar (`overflow-y:scroll`
+  under `html[data-gtk]` does it), keeps its data under `$XDG_DATA_HOME`/`$XDG_CACHE_HOME`
+  (pointed into `.tyaga-data/webkit`, and given back to the programs ТЯГА starts), and the stand
+  checks the page in Chromium, not in it. Moving the window: the page asks for a drag on a press
+  outside the cards, as on Windows. Rejected: Qt (CGO, a second UI toolkit), a custom tray menu
+  (see below).
 - **An app window of a Chromium-family browser** (`--app`), with its own profile in
   `.tyaga-data/window`, served by ТЯГА's local server. The same engine as WebView2, so the page
   behaves as on Windows and the stand stays true; no CGO. Rejected: Wails on Linux (CGO and

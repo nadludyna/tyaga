@@ -32,6 +32,9 @@ package main
 //	icon.png          Linux: ТЯГА's icon for its launcher, written by tyaga -desktop
 //	window/           Linux: the window's browser profile (window_linux.go; the browser
 //	                  can't run without one); its caches are deleted at every start
+//	webkit/           Linux, ТЯГА's own window: WebKitGTK's data (the page's switches) and
+//	                  cache, which it would put in ~/.local/share and ~/.cache
+//	                  (window_gtk_linux.go)
 //
 // Downloads go to Windows' Music and Videos unless another folder was picked (dirFor in jobs.go).
 // The tools ТЯГА runs keep their own caches here too, not in the user's profile:
