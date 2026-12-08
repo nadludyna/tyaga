@@ -302,7 +302,7 @@ func runWindow(token string) bool {
 
 	tray := app.SystemTray.New()
 	tray.SetIcon(trayIcon)
-	tray.SetTooltip("ТЯГА")
+	tray.SetTooltip(named())
 	tray.OnClick(showWin)
 	tray.OnRightClick(showMenu)
 
@@ -493,7 +493,7 @@ func showProgress(win *application.WebviewWindow, tray *application.SystemTray) 
 	}
 	last := ""
 	for range time.Tick(700 * time.Millisecond) {
-		state, value, tip := 0, 0, "ТЯГА"
+		state, value, tip := 0, 0, named()
 		mu.Lock()
 		for _, j := range jobs {
 			if j.Status != "running" {

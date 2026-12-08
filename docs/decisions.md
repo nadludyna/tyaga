@@ -108,6 +108,11 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   on its line (a response to the click). The progress under it is a fishing line with a still
   wave. Picked by the owner from three variants on the stand (the hook; a tonal Material 3
   Expressive menu with icons in tinted tiles, 34 px taller; both). Replaced a plain fish icon. The stand serves it too (`trayCommon`).
+- **The version is in the tray, not the window**: the tray icon's tooltip says "ТЯГА v2.7.3"
+  while nothing downloads, the Linux menu has it as a greyed top line, and `tyaga -version`
+  prints it (`named()`). The window keeps it only in the logo's hint: it answers the four
+  questions about a download, and a version line there would be a decoration. Asked for by the
+  owner after an update on Linux, where nothing showed which copy was running (2026-12).
 
 ## Pasting and preview
 
