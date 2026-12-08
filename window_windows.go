@@ -289,6 +289,9 @@ func runWindow(token string) bool {
 		case "pick":
 			menuWin.Hide()
 			go chooseFolder()
+		case "update":
+			menuWin.Hide()
+			go func() { time.Sleep(100 * time.Millisecond); restartToUpdate() }()
 		case "quit":
 			menuWin.Hide()
 			go func() { time.Sleep(100 * time.Millisecond); quit() }() // let the answer reach the menu first
@@ -320,7 +323,7 @@ func runWindow(token string) bool {
 const winWidth, winHeight = 653, 800 // exactly the options row, the same 8 px between every button (the owner); the page gets ~10 px less than this (Windows' edges, measured on the owner's PC, 23.11)
 
 // The tray menu's window: the menu card (ui/menu.html) plus room for its shadow.
-const menuWidth, menuHeight = 296, 254 // measured: the card is 280×207 with the corner of sky on top and the "what's going on" lines, 28 px more with several downloads (the current one's line and "40 % of all"), plus room for the shadow; 280 wide fits the longest lines ("123 МБ из 456 МБ · ещё 12:34", "99 % от всего · загрузка 10 из 12") beside the ✕
+const menuWidth, menuHeight = 296, 284 // measured: the card is 280×207 with the corner of sky on top and the "what's going on" lines, 28 px more with several downloads (the current one's line and "40 % of all"), 30 more with "Update to … now", plus room for the shadow; 280 wide fits the longest lines ("123 МБ из 456 МБ · ещё 12:34", "99 % от всего · загрузка 10 из 12") beside the ✕
 
 // lightWebview: WebView2 is Edge inside, and by itself it downloads Edge's add-ons into its
 // data folder (DRM for Netflix, speech recognition, ad-block lists: some 60 MB) and phones home.
