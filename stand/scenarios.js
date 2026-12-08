@@ -52,17 +52,20 @@ const runningInView = () => pg.evaluate(() => {
 
 // A page of ТЯГА's Linux window off Hyprland (os=linux), in a stand-in that acts as Chromium's
 // window did on KWin: outerHeight has the asked height at once, innerHeight only once the desktop
-// has resized the window (400 ms later), and a title bar of 30 px of the browser's own.
+// has resized the window (400 ms later), and a title bar of 30 px of the browser's own. It opens
+// 653 wide, as ТЯГА's browser window did before it was made as narrow as the options row.
 async function kwinPage() {
   const p = await pg.context().newPage();
   await p.addInitScript(() => {
-    const w = window.__win = { outer: 600, inner: 570, bar: 30, avail: 756, asks: [] };
+    const w = window.__win = { outer: 600, inner: 570, bar: 30, avail: 756, asks: [], width: 653 };
     Object.defineProperty(window, 'outerHeight', { get: () => w.outer });
     Object.defineProperty(window, 'innerHeight', { get: () => w.inner });
+    Object.defineProperty(window, 'outerWidth', { get: () => w.width });
+    Object.defineProperty(window, 'innerWidth', { get: () => w.width });
     Object.defineProperty(screen, 'availHeight', { get: () => w.avail });
     window.resizeTo = (x, h) => {
       w.asks.push(h); w.outer = h;
-      setTimeout(() => { w.inner = h - w.bar; dispatchEvent(new Event('resize')); }, 400);
+      setTimeout(() => { w.inner = h - w.bar; w.width = x; dispatchEvent(new Event('resize')); }, 400);
     };
   });
   await p.goto(url + '&os=linux&w=1');
@@ -89,6 +92,18 @@ const S = {
     await sleep(3500);
     const s = await p.evaluate(() => window.__win);
     expect(s.asks.length && Math.max(...s.asks) <= s.avail - 80, `on a 480 px screen the window stays inside it with room for a title bar (asked ${s.asks.join(', ')})`);
+    await p.close();
+  },
+  // The browser's window off Hyprland is as wide as the options row (625) and stays so: 653 wide
+  // its spare width went into a 35 px gap by the folder button, and a window the user dragged
+  // wider slid the sky over the header against the card (the owner, on KDE).
+  linuxWidth: async () => {
+    const p = await kwinPage();
+    await sleep(2000);
+    expect(await p.evaluate(() => window.__win.width) === 625, `the window is made as wide as the options row (${await p.evaluate(() => window.__win.width)} px)`);
+    await p.evaluate(() => { window.__win.width = 800; dispatchEvent(new Event('resize')); }); // the user drags its edge
+    await sleep(1200);
+    expect(await p.evaluate(() => window.__win.width) === 625, `dragged wider, it gets its width back (${await p.evaluate(() => window.__win.width)} px)`);
     await p.close();
   },
   // The note over the options on first start ("Getting yt-dlp ready…") goes once the tools are

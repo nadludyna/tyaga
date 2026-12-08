@@ -43,7 +43,7 @@ On first launch ТЯГА downloads yt-dlp, ffmpeg and Deno from their official G
 ~/Apps/tyaga/tyaga -desktop > ~/.local/share/applications/tyaga.desktop
 ```
 
-On Hyprland the window floats by itself, centred, 653 px wide and as tall as the list needs: ТЯГА asks Hyprland through its control socket, so nothing has to go into `hyprland.conf`. On other desktops ТЯГА's own window is moved by its header; the browser's window has the desktop's own title bar.
+On Hyprland the window floats by itself, centred, as wide as its buttons and as tall as the list needs: ТЯГА asks Hyprland through its control socket, so nothing has to go into `hyprland.conf`. On other desktops ТЯГА's own window is moved by its header; the browser's window has the desktop's own title bar.
 
 ---
 

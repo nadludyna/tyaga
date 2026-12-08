@@ -154,6 +154,11 @@
     if (innerWidth > 560) {
       var tops = [].slice.call(document.querySelectorAll('.opts>.seg,.opts>.ddw>.dd')).filter(seen).map(function (e) { return e.getBoundingClientRect().top; });
       if (tops.length && Math.max.apply(null, tops) - Math.min.apply(null, tops) > 6) bad.push('the options row broke into lines');
+      // with the same gap between every button: a window wider than the row put the spare width
+      // into one gap (the browser's window on KDE, 35 px by the folder: the owner)
+      var opts = [].slice.call(document.querySelectorAll('.opts>*')).filter(seen).map(function (e) { return e.getBoundingClientRect(); });
+      var gaps = opts.slice(1).map(function (r, i) { return r.left - opts[i].right; });
+      if (gaps.length && Math.max.apply(null, gaps) - Math.min.apply(null, gaps) > 2) bad.push('the options row has an uneven gap: ' + gaps.map(Math.round).join(', ') + ' px');
       // and the folder's name on its button is whole (where the files go: one of the four questions)
       var dt = document.getElementById('destT');
       if (dt && seen(dt) && dt.scrollWidth > dt.clientWidth + 1) bad.push('the folder name is cut: ' + name(dt));

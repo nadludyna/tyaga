@@ -53,6 +53,14 @@ func hideDataDir(string) {} // .tyaga-data: the dot hides it (dataName)
 // up to 800.
 const winWidth, winHeight = 653, 800
 
+// browserWidth: the browser's window is 28 px narrower: its cards fill it, without Windows'
+// 14 px margins, and that width went into an empty gap in the options row (the owner, on KDE).
+// The page keeps it at this width (keepWidth in ui/page.js). windowWidth is what Hyprland is
+// asked for: this, or winWidth for ТЯГА's own window (window_gtk_linux.go), which has margins.
+const browserWidth = winWidth - 28
+
+var windowWidth = browserWidth
+
 // winFirst is the height the window opens at when the page hasn't said one yet: about the empty
 // window's, which the page then fits. 800 was more than a small screen has room for: KWin
 // maximised the window (Chromium under XWayland) and the page couldn't make it shorter (KDE
@@ -166,7 +174,7 @@ func openWindow() {
 	trimBrowser(dir)
 	_, inHypr := hyprClientsOK()
 	prepareProfile(dir, page, inHypr)
-	cmd := exec.Command(browser, append(browserArgs(dir), "--app="+page, fmt.Sprintf("--window-size=%d,%d", winWidth, h))...)
+	cmd := exec.Command(browser, append(browserArgs(dir), "--app="+page, fmt.Sprintf("--window-size=%d,%d", browserWidth, h))...)
 	if err := cmd.Start(); err != nil {
 		win.tab = true
 		win.Unlock()
@@ -653,9 +661,9 @@ func placeWindow(pid int) {
 		if h < 120 || h > winHeight+200 {
 			h = winHeight
 		}
-		h, ok := floatCentred(c, winWidth, h, pin)
+		h, ok := floatCentred(c, windowWidth, h, pin)
 		if ok {
-			logf("Window: floating on Hyprland, %d×%d (%s)", winWidth, h, c.Class)
+			logf("Window: floating on Hyprland, %d×%d (%s)", windowWidth, h, c.Class)
 		} else {
 			logf("Window: Hyprland didn't float it (%s)", c.Class)
 		}
@@ -729,7 +737,7 @@ func fitWindow(n int) {
 	if want == c.Size[1] {
 		return
 	}
-	acts := []hyprAct{hyprResize(c.Address, winWidth, want)}
+	acts := []hyprAct{hyprResize(c.Address, windowWidth, want)}
 	if bottom := ay + ah - 8; ok && ah > 0 && c.At[1]+want > bottom {
 		acts = append(acts, hyprMove(c.Address, c.At[0], max(ay+8, bottom-want)))
 	}

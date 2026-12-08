@@ -226,7 +226,7 @@ func TestNotify(t *testing.T) {
 }
 
 // A stand-in for Hyprland's control socket: one window (tiled until floated), one screen at 125 %
-// with a bar on top, and every dispatch written down in one form ("resize 653 500"), whichever
+// with a bar on top, and every dispatch written down in one form ("resize 625 500"), whichever
 // language it came in. lua: Hyprland 0.57, where the socket's dispatches are Lua and the old
 // form is an error (the answer is copied from a real one); else before 0.55, with no eval.
 func fakeHyprland(t *testing.T, pid int, lua, retile bool) *[]string {
@@ -372,10 +372,10 @@ func testHyprWindow(t *testing.T, lua bool) {
 	windowControl("height", 500) // the page, before the window is found: it floats at this
 	check("before it's placed")
 	placeWindow(4242)
-	check("placing", "float", "resize 653 500", "move 441 197", "tiled", "float", "resize 653 500", "move 441 197")
+	check("placing", "float", "resize 625 500", "move 455 197", "tiled", "float", "resize 625 500", "move 455 197")
 	windowControl("height", 600)  // the top edge stays
 	windowControl("height", 2000) // more than the screen has: moved up to fit
-	check("sizing", "resize 653 600", "resize 653 818", "move 441 38")
+	check("sizing", "resize 625 600", "resize 625 818", "move 455 38")
 	windowControl("top", 1)
 	windowControl("top", 1) // pinned already: nothing more
 	windowControl("top", 0)

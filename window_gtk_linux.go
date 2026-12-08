@@ -86,6 +86,7 @@ func startGTKPage(address string) bool {
 	}
 	pickFolder = portalFolder
 	canLogin = true
+	windowWidth = winWidth
 	startTray()
 
 	app := application.New(application.Options{
@@ -110,6 +111,7 @@ func startGTKPage(address string) bool {
 		Hidden:         true, // shown once the page has said how tall it is
 		URL:            page,
 		Frameless:      true,
+		DisableResize:  true, // as on Windows: the page sets its size, the user doesn't
 		BackgroundType: application.BackgroundTypeTransparent,
 	})
 	hide := func() {
