@@ -369,6 +369,11 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 
 ## Motion and visuals
 
+- **No divider between the options and what's under them** (a design review the owner agreed
+  with: the full-width line cut the window into two boxes, and the hook hung off a UI line). The
+  zones are parted by air: 14 px under the options, the list's own header row. The empty state's
+  hook hangs on a line that comes out from under the options row, fading in at its top. Replaced:
+  `.area`'s top border and the list card's top border (also the Linux look's hairline).
 - **Every state change is animated, briefly** (rule 1a in `ui-principles.md`) and checked frame
   by frame on the stand. An element that replaces another in the same frame fades in from one
   third opacity on the decelerating curve (fading from zero caused a blink: an empty card between
