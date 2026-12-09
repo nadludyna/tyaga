@@ -235,7 +235,7 @@ html[data-os] #wMin,html[data-os=linux] .wbtns,html[data-os=linux] #pin{display:
 html[data-gtk=linux] #pin,html[data-gtk=hypr] #wMin{display:none}
 /* WebKitGTK keeps no room for a styled scrollbar with scrollbar-gutter (it says it does): a
    scrollbar that is always there keeps the same room, and shows no thumb with nothing to scroll. */
-html[data-gtk],html[data-gtk] #list,html[data-gtk] .pv{overflow-y:scroll}
+html[data-gtk],html.app[data-gtk] #list,html.app[data-gtk] .pv{overflow-y:scroll}
 /* The theme button: a sun that turns into a moon (its bite slides in, the rays draw in). */
 .tbtn{flex:none;align-self:flex-start;margin-left:6px;font:inherit;width:34px;height:30px;border:0;border-radius:8px;padding:0;background:transparent;color:var(--dim);display:grid;place-items:center;cursor:pointer;transition:background .08s,color .08s,transform .06s;app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag}
 .tbtn:hover{background:var(--line);color:var(--fg)}
