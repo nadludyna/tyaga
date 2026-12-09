@@ -136,12 +136,23 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   in at the next start. Restarting, the new program waits for the old one to quit (its port is
   the page's address, its settings belong to it). Rejected (the owner): updating silently only at
   the next start (ТЯГА lives in the tray for weeks), restarting by itself when idle (a window
-  vanishing and coming back unasked); a line in the window (the version lives in the tray).
-- **The version is in the tray, not the window**: the tray icon's tooltip says "ТЯГА v2.7.3"
-  while nothing downloads, the Linux menu has it as a greyed top line, and `tyaga -version`
-  prints it (`named()`). The window keeps it only in the logo's hint: it answers the four
-  questions about a download, and a version line there would be a decoration. Asked for by the
-  owner after an update on Linux, where nothing showed which copy was running (2026-12).
+  vanishing and coming back unasked).
+- **A new version is said, and updated from the window too** (the owner, 2026-12: the tray's
+  item didn't work for them on Linux, and an update nobody notices waits for weeks). Once it's
+  downloaded, a desktop notification says "ТЯГА vX is out", and a small tonal "↑ vX" button
+  comes right after the version ("ТЯГА v2.8.0 ↑ v2.9.0"), the same restart as the tray's ("Update
+  to vX" under the mouse); greyed while something downloads, with the reason under the mouse.
+  Its margins keep the name's line height, and the sky makes room. Picked by the owner from
+  three variants: a "↑ Update to vX" button over the motto (the version twice, two things saying
+  one, the motto gone), the new version as plain orange text (doesn't read as clickable), this
+  one. This replaced "a line in the window" being rejected above: the owner wants it where they
+  look.
+- **The version is next to the name in the window**, 13 px and dim ("ТЯГА v2.8.0"; none in a
+  build without one), and in the tray: the icon's tooltip while nothing downloads, the Linux
+  menu's greyed top line, and `tyaga -version` (`named()`). Asked for by the owner after an
+  update on Linux, where nothing showed which copy was running (2026-12); at first it was in the
+  tray and the logo's hint only (a version line in the window looked like a decoration), then the
+  owner asked for it in the window: which copy runs is a basic thing to see.
 
 ## Pasting and preview
 

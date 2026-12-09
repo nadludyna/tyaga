@@ -124,6 +124,47 @@ func TestUpdate(t *testing.T) {
 	}
 }
 
+// A new version is said in a desktop notification, and the window's Update button restarts into
+// it only when there's one and nothing downloads.
+func TestUpdateFromWindow(t *testing.T) {
+	updateSandbox(t)
+	var told []string
+	oldNotice := desktopNotice
+	desktopNotice = func(title, text string) { told = append(told, title) }
+	t.Cleanup(func() { desktopNotice = oldNotice })
+	h := handler("tok")
+	click := func() string {
+		req := httptest.NewRequest("POST", "/api/update", strings.NewReader("{}"))
+		req.Header.Set("X-Token", "tok")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		var r struct{ Error string }
+		json.NewDecoder(rec.Body).Decode(&r)
+		return r.Error
+	}
+	if e := click(); e != "There's no new version to update to." {
+		t.Errorf("with no update, the button says %q", e)
+	}
+	fakeTyagaRelease(t, "v2.7.6", packProgram(t, "new"), "")
+	if err := checkUpdate(); err != nil {
+		t.Fatal(err)
+	}
+	if len(told) != 1 || told[0] != "ТЯГА v2.7.6 is out" {
+		t.Errorf("notifications: %q, want one about v2.7.6", told)
+	}
+	if err := checkUpdate(); err != nil || len(told) != 1 {
+		t.Errorf("the same version again: %v, notifications %q", err, told)
+	}
+	mu.Lock()
+	saved := jobs
+	jobs = []*Job{{ID: 1, Status: "running"}}
+	mu.Unlock()
+	t.Cleanup(func() { mu.Lock(); jobs = saved; mu.Unlock() })
+	if e := click(); e != "Wait for the downloads to finish, then update." {
+		t.Errorf("while downloading, the button says %q", e)
+	}
+}
+
 func TestUpdateRefused(t *testing.T) {
 	exe := updateSandbox(t)
 	// The download isn't the file GitHub lists: nothing is staged.

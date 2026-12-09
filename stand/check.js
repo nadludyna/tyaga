@@ -129,12 +129,19 @@
       }
       // A button wider than the box it sits in: the box shrank, the button didn't, and it lies over
       // its neighbour while the boxes themselves don't overlap (the folder under Download, build 14).
+      // (Past its box but clear of every neighbour is fine: in a narrow window the name and the
+      // version reach under the header buttons, a line lower.)
       kids.forEach(function (k) {
         var kr = k.getBoundingClientRect();
         k.querySelectorAll('button').forEach(function (b) {
           if (!seen(b) || b.closest('.fly')) return;
           var br = b.getBoundingClientRect();
-          if (br.right > kr.right + 1 || br.left < kr.left - 1) bad.push('sticks out of its place: ' + name(b));
+          if (br.right <= kr.right + 1 && br.left >= kr.left - 1) return;
+          if (kids.some(function (o) {
+            if (o === k) return false;
+            var r = o.getBoundingClientRect();
+            return Math.min(br.right, r.right) - Math.max(br.left, r.left) > 1 && Math.min(br.bottom, r.bottom) - Math.max(br.top, r.top) > 1;
+          })) bad.push('sticks out of its place: ' + name(b));
         });
       });
     });

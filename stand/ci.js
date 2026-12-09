@@ -2,7 +2,7 @@
 // before every build (docs/ui-principles.md), so a pull request can't break what worked.
 //   stand/run.sh                       → prints the page address
 //   node stand/ci.js <address>         → needs Playwright (npm i playwright; npx playwright install chromium)
-// Every state: the empty window, a link pasted and looked at, downloads (a playlist, a failure,
+// Every state: the empty window, a link pasted and looked at, a new version ready, downloads (a playlist, a failure,
 // a video) running and done, a finished one being edited; dark and light, English and Russian,
 // ТЯГА's width and a narrow one.
 // Any page error or any problem a check reports fails the run.
@@ -28,6 +28,15 @@ async function open(browser, o) {
   await ctx.addInitScript(([lang, theme]) => {
     try { localStorage.setItem('tyaga-lang', lang); localStorage.setItem('tyaga-theme', theme); } catch (e) {}
   }, [o.lang, o.theme]);
+  // The stand's ТЯГА has no version (it never updates): the header gets one, and `fake.update`
+  // plays a new version downloaded (update.go).
+  const fake = { version: 'v2.8.0' };
+  await ctx.route('**/api/state*', async r => {
+    try {
+      const res = await r.fetch();
+      await r.fulfill({ response: res, json: Object.assign(await res.json(), fake) });
+    } catch (e) {} // the page was closed while it asked
+  });
   const pg = await ctx.newPage();
   const where = `${o.theme} ${o.lang} ${o.width}px`;
   pg.on('pageerror', e => problems.push(`${where}: page error: ${e.message}`));
@@ -36,7 +45,7 @@ async function open(browser, o) {
   // Linux draws fonts a little differently from Windows: measures by the letters get 1 px, not 0.5.
   if (process.platform === 'linux') await pg.evaluate(() => { window.TYAGA_TEXT_TOL = 1; });
   await pg.addScriptTag({ path: CHECK });
-  return { ctx, pg, where };
+  return { ctx, pg, where, fake };
 }
 
 // Waits until nothing in the list is opening, folding or animating, so the checks measure the
@@ -67,7 +76,7 @@ async function paste(pg, text) {
   try {
     // 1. Before anything is downloaded: the empty window and a link pasted, in every look.
     for (const width of WIDTHS) for (const theme of THEMES) for (const lang of LANGS) {
-      const { ctx, pg, where } = await open(browser, { width, theme, lang });
+      const { ctx, pg, where, fake } = await open(browser, { width, theme, lang });
       await checks(pg, where, 'empty');
       await paste(pg, LINKS[2]);
       await checks(pg, where, 'a link pasted');
@@ -76,6 +85,9 @@ async function paste(pg, text) {
       await pg.waitForSelector('.pv .chip.pick', { timeout: 20000 });
       await pg.click('.pv .chip.pick');
       await checks(pg, where, 'a long playlist, its videos open');
+      fake.update = 'v2.9.0';
+      await pg.waitForSelector('#updB:not([hidden])', { timeout: 5000 });
+      await checks(pg, where, 'a new version ready');
       await ctx.close();
     }
     // 2. Downloads: started once (the list lives in ТЯГА, every page after sees it), checked

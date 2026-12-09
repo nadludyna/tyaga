@@ -23,3 +23,5 @@ func loginCookies() string   { return "" }
 func hideDataDir(string) {}
 
 func desktopEntry() string { return "" }
+
+var desktopNotice = func(title, text string) {}
