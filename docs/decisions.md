@@ -47,6 +47,25 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 
 ## Window on Linux
 
+- **ТЯГА's own window: GTK4 and WebKitGTK through Wails v3's purego backend**, frameless and
+  transparent as on Windows (`window_gtk_linux.go`, `-tags purego` in releases), when the
+  libraries are installed; otherwise the browser's app window below, which it replaced as the
+  default. The owner asked for the Windows look on KDE: the browser's window can't be transparent
+  and wears the desktop's title bar. What changed since Wails was rejected here: v3.1 loads GTK
+  with `dlopen` (no CGO, one file still runs without them), and a throwaway prototype showed
+  the page, the transparency and the height following on Wayland. The cost is a second engine:
+  WebKitGTK reserves no room with `scrollbar-gutter` for a styled scrollbar (`overflow-y:scroll`
+  under `html[data-gtk]` does it), keeps its data under `$XDG_DATA_HOME`/`$XDG_CACHE_HOME`
+  (pointed into `.tyaga-data/webkit`, and given back to the programs ТЯГА starts), and the stand
+  checks the page in Chromium, not in it. Moving the window: the page asks for a drag on a press
+  outside the cards, as on Windows; it can't be resized, as on Windows. Rejected: Qt (CGO, a
+  second UI toolkit), a custom tray menu (see below).
+- **The browser's window is as wide as the options row (625 px) and keeps that width**: its cards
+  fill it without Windows' 14 px margins, so at 653 the spare 28 px went into one gap by the
+  folder button (35 px instead of 8), and a window dragged wider slid the sky over the header
+  against the card (the owner, on KDE). Chromium can't make its window unresizable: the page
+  puts the width back a moment after it changes; Hyprland is asked for 625 too. The layout check
+  reports an uneven gap in the options row.
 - **An app window of a Chromium-family browser** (`--app`), with its own profile in
   `.tyaga-data/window`, served by ТЯГА's local server. The same engine as WebView2, so the page
   behaves as on Windows and the stand stays true; no CGO. Rejected: Wails on Linux (CGO and
@@ -56,11 +75,12 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 - **Not transparent**: Chromium can't make a Wayland window transparent, so the cards fill the
   window (no margin, corners or shadow: `html[data-os]` in `page.css`) and the desktop frames it.
 - **Hyprland works the window through its control socket** (dispatches, not window rules): it
-  floats, centred, 653 px wide and as tall as the page asks; × closes it, the pin keeps it on
-  every workspace; no minimise (Hyprland has none). The window is found by its browser's process,
-  not its name. Dispatches go in the language the socket speaks, asked once (`eval`): hyprlang up
-  to 0.54, Lua from 0.55 (only Lua from 0.57: the old form failed there, the window stayed a tile
-  and × did nothing; seen on the owner's Omarchy, Hyprland 0.57.2). It floats once the page has
+  floats, centred, as wide as the options row (625 px; ТЯГА's own window 653) and as tall as
+  the page asks; × closes it, the pin keeps it on every workspace; no minimise (Hyprland has
+  none). The window is found by its browser's process, not its name.
+  Dispatches go in the language the socket speaks, asked once (`eval`): hyprlang up to 0.54,
+  Lua from 0.55 (only Lua from 0.57: the old form failed there, the window stayed a tile and ×
+  did nothing; seen on the owner's Omarchy, Hyprland 0.57.2). It floats once the page has
   said its height (as the Windows window shows only then), and is watched for 3 s: put back in
   the tiles by a desktop's rule (Omarchy tiles Chromium's windows), it floats again. The window's
   browser runs with `--disable-extensions` (Omarchy's Chromium flags load three into any profile). Rejected: a rule in `hyprland.conf` (ТЯГА doesn't write outside its folder, and

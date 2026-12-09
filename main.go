@@ -202,10 +202,11 @@ func main() {
 	loadQueue()
 	go keepQueue()
 	go setupTools()
+	go func() { fail(http.Serve(ln, handler(localToken)).Error()) }()
 	if !*noBrowser {
 		startPage(address) // with -no-browser nobody promised to keep a page open
 	}
-	fail(http.Serve(ln, handler(localToken)).Error())
+	select {} // (Linux, ТЯГА's own window: startPage runs it here, on the main thread, as GTK needs)
 }
 
 // pageAddress is the running server's page, with its token.

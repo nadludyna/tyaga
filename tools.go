@@ -155,8 +155,48 @@ func ffmpegAsset() (asset, bool) {
 // every cache in tyaga-data: Deno's (DENO_DIR; yt-dlp runs Deno) and anything that goes by the
 // usual cache folder (XDG_CACHE_HOME). yt-dlp's own is set with --cache-dir (cacheArgs).
 func toolEnv() []string {
-	return append(os.Environ(), "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1",
+	return append(userEnviron(), "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1",
 		"DENO_DIR="+filepath.Join(cacheDir, "deno"), "XDG_CACHE_HOME="+cacheDir)
+}
+
+// ownEnv holds what ТЯГА changed in its own environment for itself (gtkEnv) and the value each
+// had before (nil: unset). Programs it starts get the user's values back (userEnviron): a file
+// manager opened by ТЯГА must not keep its settings in tyaga-data.
+var (
+	ownEnvMu sync.Mutex
+	ownEnv   = map[string]*string{}
+)
+
+func setOwnEnv(name, value string) {
+	ownEnvMu.Lock()
+	defer ownEnvMu.Unlock()
+	if _, done := ownEnv[name]; !done {
+		if old, ok := os.LookupEnv(name); ok {
+			ownEnv[name] = &old
+		} else {
+			ownEnv[name] = nil
+		}
+	}
+	os.Setenv(name, value)
+}
+
+// userEnviron is the environment for programs ТЯГА starts: its own, less what it set for itself.
+func userEnviron() []string {
+	ownEnvMu.Lock()
+	defer ownEnvMu.Unlock()
+	var env []string
+	for _, kv := range os.Environ() {
+		name, _, _ := strings.Cut(kv, "=")
+		if _, own := ownEnv[name]; !own {
+			env = append(env, kv)
+		}
+	}
+	for name, old := range ownEnv {
+		if old != nil {
+			env = append(env, name+"="+*old)
+		}
+	}
+	return env
 }
 
 // cacheArgs: yt-dlp's cache (what it worked out of YouTube's player code) in tyaga-data.

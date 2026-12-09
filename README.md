@@ -36,14 +36,14 @@ On first launch ТЯГА downloads yt-dlp, ffmpeg and Deno from their official G
 **On Linux** (made on and for [Omarchy](https://omarchy.org), works on any desktop):
 
 1. Download `linux-amd64` (or `linux-arm64`) from [Releases](../../releases/latest) and unpack it into a folder of your own, e.g. `~/Apps`.
-2. Run `tyaga`. It needs a Chromium-family browser installed (Chromium, Chrome, Brave, Edge, Vivaldi): ТЯГА's window is its app window, with a profile of its own. ffmpeg and Deno from your package manager are used if they're there; otherwise ТЯГА downloads them, as on Windows. yt-dlp is always its own copy, kept up to date (distribution packages lag behind YouTube's changes).
+2. Run `tyaga`. Its window is its own, frameless and transparent as on Windows, when GTK4 and WebKitGTK 6.0 are installed (Arch: `sudo pacman -S webkitgtk-6.0`; most desktops have GTK4 already). Without them the window is an app window of a Chromium-family browser (Chromium, Chrome, Brave, Edge, Vivaldi), with a profile of its own; `TYAGA_WINDOW=browser` asks for that one anyway. ffmpeg and Deno from your package manager are used if they're there; otherwise ТЯГА downloads them, as on Windows. yt-dlp is always its own copy, kept up to date (distribution packages lag behind YouTube's changes).
 3. To have ТЯГА in the app launcher (Walker in Omarchy), let it write its launcher once:
 
 ```bash
 ~/Apps/tyaga/tyaga -desktop > ~/.local/share/applications/tyaga.desktop
 ```
 
-On Hyprland the window floats by itself, centred, 653 px wide and as tall as the list needs: ТЯГА asks Hyprland through its control socket, so nothing has to go into `hyprland.conf`. On other desktops the window has the desktop's own title bar.
+On Hyprland the window floats by itself, centred, as wide as its buttons and as tall as the list needs: ТЯГА asks Hyprland through its control socket, so nothing has to go into `hyprland.conf`. On other desktops ТЯГА's own window is moved by its header; the browser's window has the desktop's own title bar.
 
 ---
 
@@ -65,12 +65,12 @@ On Hyprland the window floats by itself, centred, 653 px wide and as tall as the
 ### // Good to know
 
 - **Where files go.** Music to the Windows Music folder, video to Videos (wherever Windows keeps them, OneDrive included); on Linux to the Music and Videos folders `xdg-user-dirs` names (`~/Music`, `~/Videos`, or translated). The folder button sets a different folder; "Music and Videos" in its menu switches back.
-- **Portable.** Everything ТЯГА stores (its tools and their caches, settings, sign-in, the log, on Linux its window's browser profile) is in one hidden folder next to the program: `tyaga-data` on Windows, `.tyaga-data` on Linux. Nothing goes to AppData, the registry or `~/.config`. Delete the folder and ТЯГА leaves no trace.
+- **Portable.** Everything ТЯГА stores (its tools and their caches, settings, sign-in, the log, on Linux its window's browser or WebKit data) is in one hidden folder next to the program: `tyaga-data` on Windows, `.tyaga-data` on Linux. Nothing goes to AppData, the registry or `~/.config`. Delete the folder and ТЯГА leaves no trace.
 - **No duplicates.** ТЯГА remembers what it downloaded (in `tyaga-data`): the same video in the same format into the same folder isn't downloaded again while its file is there, even renamed. Delete or move the file to get it again.
 - **Closing.** × (Super+W on Hyprland) hides ТЯГА to the tray and downloads continue. A click on the tray icon brings the window back; Quit is in the tray menu. On Linux the tray is waybar's (or KDE's; GNOME needs the AppIndicator extension); without a tray, ТЯГА quits once the window is closed and downloads are done.
 - **Light and dark, English and Russian.** The theme follows the system until you pick one; the globe button switches the language.
 - **Videos that require sign-in:** click the badge next to the logo; ТЯГА reads the sign-in from the browser you use, or, where it can't (Chrome and Edge on Windows, a Chromium whose cookies are locked with the keyring on Linux), opens Google's sign-in in a window of its own that closes once you're in. Cookies by hand work too: save them as `youtube-cookies.txt` next to the program. They give access to your account: never share or commit them.
-- **Privacy and security.** ТЯГА connects only to the services it needs: YouTube (through yt-dlp, and its public oEmbed for a preview's title), GitHub (the tools and their updates, and ТЯГА's own new versions: its latest release is asked for every 6 hours; all checked by checksum), Apple's iTunes Search API (album covers), MusicBrainz and its Cover Art Archive (the real album, artist and cover of a playlist uploaded by a fan; the pictures are served from archive.org), LRCLIB (`lrclib.net`, song lyrics), SponsorBlock (ad segments). No accounts, no analytics. The window is a page served by ТЯГА itself on `127.0.0.1` only (on Linux the window's browser reaches it as `tyaga.localhost`, which Chromium keeps on this computer), protected by a random token; on Linux that browser runs with its background networking, component downloads, sync and translation turned off; yt-dlp runs with its user config and plugins disabled, and double-click opens only audio and video files.
+- **Privacy and security.** ТЯГА connects only to the services it needs: YouTube (through yt-dlp, and its public oEmbed for a preview's title), GitHub (the tools and their updates, and ТЯГА's own new versions: its latest release is asked for every 6 hours; all checked by checksum), Apple's iTunes Search API (album covers), MusicBrainz and its Cover Art Archive (the real album, artist and cover of a playlist uploaded by a fan; the pictures are served from archive.org), LRCLIB (`lrclib.net`, song lyrics), SponsorBlock (ad segments). No accounts, no analytics. The window is a page served by ТЯГА itself on `127.0.0.1` only (ТЯГА's own window on Linux gets it straight from the program; the browser's window reaches it as `tyaga.localhost`, which Chromium keeps on this computer), protected by a random token; on Linux that browser runs with its background networking, component downloads, sync and translation turned off; yt-dlp runs with its user config and plugins disabled, and double-click opens only audio and video files.
 - **Updates itself.** A new version is downloaded in the background and checked against the checksum GitHub publishes for it; "Update to … now" in the tray menu restarts into it (not while something downloads), otherwise it goes in at the next start. Downloading a release by hand still works.
 - **Which version is running:** in the tray icon's tooltip (on Linux also the top line of its menu), the logo's hint in the window, and `tyaga -version`.
 - **Something went wrong?** Check `tyaga-data\tyaga.log` (`.tyaga-data/tyaga.log` on Linux).
@@ -94,8 +94,10 @@ $env:CGO_ENABLED = "0"; go build -tags production -trimpath -ldflags "-s -w -H=w
 ```
 
 ```bash
-CGO_ENABLED=0 go build -tags production -trimpath -ldflags "-s -w" -o tyaga .
+CGO_ENABLED=0 go build -tags production,purego -trimpath -ldflags "-s -w" -o tyaga .
 ```
+
+On Linux `purego` builds in ТЯГА's own window (GTK4 and WebKitGTK, loaded when it starts, no CGO); `go run -tags purego .` runs it from source, plain `go run .` gives the browser's window.
 
 Releases are made from Actions → **Release** with a version like `v2.1.0`. Rules and checks for changing the code, including the test stand, are in `CLAUDE.md`.
 
@@ -111,7 +113,7 @@ Releases are made from Actions → **Release** with a version like `v2.1.0`. Rul
 | `archive.go` | what was downloaded, so a renamed file isn't fetched again |
 | `login.go` | YouTube sign-in |
 | `window_windows.go` | Windows: window, tray icon and tray menu |
-| `window_linux.go`, `tray_linux.go` | Linux: the browser's app window, Hyprland, the sign-in window; tray icon, notifications, folder dialog (D-Bus) |
+| `window_linux.go`, `window_gtk_linux.go`, `tray_linux.go` | Linux: the browser's app window, ТЯГА's own GTK window, Hyprland, the sign-in window; tray icon, notifications, folder dialog (D-Bus) |
 | `proc_*.go`, `media_*.go`, `window_other.go` | platform-specific code: processes, opening files, the clipboard, Music and Videos folders |
 | `ui/` | the page: `index.html`, `page.css`, `page.js` (inlined into one page when served); `menu.html` (Windows tray menu); the font |
 | `winres/`, `rsrc_*.syso` | icon and version info embedded in the exe |

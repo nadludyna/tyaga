@@ -312,7 +312,9 @@ func startAgain(after bool) error {
 	if after {
 		args = append([]string{"-after", strconv.Itoa(os.Getpid())}, args...)
 	}
-	return exec.Command(selfExe, args...).Start() // (not hideWindow: on Windows that would hide its window)
+	cmd := exec.Command(selfExe, args...) // (not hideWindow: on Windows that would hide its window)
+	cmd.Env = userEnviron()
+	return cmd.Start()
 }
 
 // waitGone waits until process pid has quit (10 s at most): the restarted ТЯГА needs the old

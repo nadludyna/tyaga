@@ -1,8 +1,12 @@
 var TOKEN = new URLSearchParams(location.search).get('t');
-// On Linux the page is a browser's app window (os=linux), worked by ТЯГА through Hyprland when
-// that's the desktop (wm=hypr): see window_linux.go and html[data-os] in page.css.
+// On Linux the page is ТЯГА's own transparent window (gtk=1, window_gtk_linux.go), looking as on
+// Windows; or, without GTK4 and WebKitGTK, a browser's app window (os=linux). Either is worked by
+// ТЯГА through Hyprland when that's the desktop (wm=hypr): see window_linux.go, html[data-gtk]
+// and html[data-os] in page.css.
 (function (q) {
-  if (q.get('os') === 'linux') document.documentElement.dataset.os = q.get('wm') === 'hypr' ? 'hypr' : 'linux';
+  var wm = q.get('wm') === 'hypr' ? 'hypr' : 'linux';
+  if (q.get('os') === 'linux') document.documentElement.dataset.os = wm;
+  else if (q.get('gtk') === '1') document.documentElement.dataset.gtk = wm;
 })(new URLSearchParams(location.search));
 
 // Languages: English and Russian, switched like the theme (the button next to it) and
@@ -2033,11 +2037,12 @@ var lastFit = 0;
 // (Wayland). KWin maximises a window as tall as the free part of the screen, and a maximised
 // window ignores resizeTo (seen on KDE Plasma at 1280×800). What's asked is also the height the
 // window opens at next time (window_linux.go), so that one fits the screen too.
+var PAGE_W = 625; // the browser window's width off Hyprland: see keepW below
 function askHeight(n) {
   var os = document.documentElement.dataset.os, h = os ? Math.min(n, 800) + bars : n;
   if (os === 'linux') {
     h = Math.min(h, screen.availHeight - 80);
-    if (h !== outerHeight) { if (barsWait) barsCheck(); try { resizeTo(outerWidth, h); } catch (e) {} }
+    if (h !== outerHeight || innerWidth !== PAGE_W) { if (barsWait) barsCheck(); try { resizeTo(PAGE_W + outerWidth - innerWidth, h); } catch (e) {} }
   }
   return api('/api/window', { text: 'height', n: h });
 }
@@ -2056,6 +2061,15 @@ function barsCheck() {
   }, 1000);
 }
 if (document.documentElement.dataset.os) { bars = barsNow(); addEventListener('resize', barsCheck); }
+// PAGE_W: the browser's window off Hyprland is as wide as the options row and stays so (Windows'
+// window can't be resized at all; this one the desktop lets the user drag): a wider window put
+// the spare width into a gap in the row, and the sky over the header slid against the card. The
+// window gets its width back a moment after it changes (browserWidth in window_linux.go).
+var keepW = 0;
+if (document.documentElement.dataset.os === 'linux') addEventListener('resize', function () {
+  clearTimeout(keepW);
+  keepW = setTimeout(function () { if (innerWidth !== PAGE_W) try { resizeTo(PAGE_W + outerWidth - innerWidth, outerHeight); } catch (e) {} }, 150);
+});
 // A link in the box while the list is empty: the window grows now, to about the height the
 // list will need (it's transparent below the cards, so nothing shows), so that Download
 // doesn't have to wait for Windows to resize the window: that wait, and the resizing during

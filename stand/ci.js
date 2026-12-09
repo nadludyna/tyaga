@@ -13,8 +13,9 @@ const url = process.argv[2];
 if (!url) { console.error('usage: node stand/ci.js <stand address>'); process.exit(2); }
 const page = url + (url.includes('?') ? '&' : '?') + 'w=1'; // the page as ТЯГА's window shows it
 const CHECK = path.join(__dirname, 'check.js');
-// ТЯГА's window shows about 643 px of its 653; 440 is the narrow window the checks also cover.
-const WIDTHS = [643, 440], THEMES = ['dark', 'light'], LANGS = ['en', 'ru'];
+// ТЯГА's window shows about 643 px of its 653 (the browser's window on Linux, os=linux: 625, its
+// cards fill it); 440 is the narrow window the checks also cover.
+const WIDTHS = [/[?&]os=linux/.test(url) ? 625 : 643, 440], THEMES = ['dark', 'light'], LANGS = ['en', 'ru'];
 const LINKS = ['https://www.youtube.com/playlist?list=PLci', 'https://www.youtube.com/watch?v=FAILci00001', 'https://www.youtube.com/watch?v=TINYci00001'];
 
 const problems = [];

@@ -125,6 +125,7 @@ func startLoginWindow() *exec.Cmd {
 	}
 	cmd := exec.Command(exe, "-login")
 	cmd.Dir = appDir
+	cmd.Env = userEnviron()
 	if err := cmd.Start(); err != nil {
 		logf("Sign-in window: %v", err)
 		return nil

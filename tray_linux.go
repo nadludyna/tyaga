@@ -77,6 +77,8 @@ func trayText(en string) string {
 		"Choose a folder…":                  "Выбрать папку…",
 		"Cancel the download":               "Отменить загрузку",
 		"Quit":                              "Выйти",
+		"Done ✓":                            "Готово ✓",
+		"Failed":                            "Ошибка",
 		"Update to %s now":                  "Обновить до %s сейчас",
 		"Nothing downloading":               "Ничего не качается",
 		"Waiting for YouTube":               "Ждём YouTube",

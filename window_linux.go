@@ -53,6 +53,14 @@ func hideDataDir(string) {} // .tyaga-data: the dot hides it (dataName)
 // up to 800.
 const winWidth, winHeight = 653, 800
 
+// browserWidth: the browser's window is 28 px narrower: its cards fill it, without Windows'
+// 14 px margins, and that width went into an empty gap in the options row (the owner, on KDE).
+// The page keeps it at this width (keepWidth in ui/page.js). windowWidth is what Hyprland is
+// asked for: this, or winWidth for ТЯГА's own window (window_gtk_linux.go), which has margins.
+const browserWidth = winWidth - 28
+
+var windowWidth = browserWidth
+
 // winFirst is the height the window opens at when the page hasn't said one yet: about the empty
 // window's, which the page then fits. 800 was more than a small screen has room for: KWin
 // maximised the window (Chromium under XWayland) and the page couldn't make it shorter (KDE
@@ -73,6 +81,18 @@ func init() {
 	showPage = openWindow
 }
 
+// ТЯГА's own window (window_gtk_linux.go, in a build with -tags purego): gtkStart runs it until
+// ТЯГА quits, or says false (no GTK4 or WebKitGTK: the browser's window here takes its place);
+// once it runs, gtkOpen brings it up and gtkControl does what the page's buttons ask (true:
+// done, nothing more to do here). gtkClass is the window's name for the desktop, "" if ТЯГА's own
+// window can't be had here.
+var (
+	gtkStart   func(address string) bool
+	gtkOpen    func()
+	gtkControl func(action string, n int) bool
+	gtkClass   func() string
+)
+
 // win is the window and its browser.
 var win struct {
 	sync.Mutex
@@ -88,6 +108,9 @@ var win struct {
 }
 
 func startLinuxPage(address string) {
+	if gtkStart != nil && gtkStart(address) {
+		return
+	}
 	u, _ := url.Parse(address)
 	q := u.Query()
 	q.Set("os", "linux")
@@ -116,6 +139,10 @@ func startLinuxPage(address string) {
 
 // openWindow opens the window, or brings it up if it's open.
 func openWindow() {
+	if gtkOpen != nil {
+		gtkOpen()
+		return
+	}
 	win.Lock()
 	if win.cmd != nil {
 		addr := win.addr
@@ -147,7 +174,7 @@ func openWindow() {
 	trimBrowser(dir)
 	_, inHypr := hyprClientsOK()
 	prepareProfile(dir, page, inHypr)
-	cmd := exec.Command(browser, append(browserArgs(dir), "--app="+page, fmt.Sprintf("--window-size=%d,%d", winWidth, h))...)
+	cmd := exec.Command(browser, append(browserArgs(dir), "--app="+page, fmt.Sprintf("--window-size=%d,%d", browserWidth, h))...)
 	if err := cmd.Start(); err != nil {
 		win.tab = true
 		win.Unlock()
@@ -634,9 +661,9 @@ func placeWindow(pid int) {
 		if h < 120 || h > winHeight+200 {
 			h = winHeight
 		}
-		h, ok := floatCentred(c, winWidth, h, pin)
+		h, ok := floatCentred(c, windowWidth, h, pin)
 		if ok {
-			logf("Window: floating on Hyprland, %d×%d (%s)", winWidth, h, c.Class)
+			logf("Window: floating on Hyprland, %d×%d (%s)", windowWidth, h, c.Class)
 		} else {
 			logf("Window: Hyprland didn't float it (%s)", c.Class)
 		}
@@ -665,6 +692,9 @@ var hyprWatch = 3 * time.Second
 // windowControl is what the page's own window buttons ask (Hyprland; elsewhere the desktop's
 // title bar has them, and the page sizes its window itself: askHeight in ui/page.js).
 func windowControl(action string, n int) {
+	if gtkControl != nil && gtkControl(action, n) {
+		return
+	}
 	switch action {
 	case "height":
 		win.Lock()
@@ -707,7 +737,7 @@ func fitWindow(n int) {
 	if want == c.Size[1] {
 		return
 	}
-	acts := []hyprAct{hyprResize(c.Address, winWidth, want)}
+	acts := []hyprAct{hyprResize(c.Address, windowWidth, want)}
 	if bottom := ay + ah - 8; ok && ah > 0 && c.At[1]+want > bottom {
 		acts = append(acts, hyprMove(c.Address, c.At[0], max(ay+8, bottom-want)))
 	}
@@ -753,6 +783,7 @@ func runLogin() {
 	}
 	args := append(browserArgs(dir), "--remote-debugging-pipe", "--app="+signInURL, "--window-size=520,760")
 	cmd := exec.Command(browser, args...)
+	cmd.Env = userEnviron()
 	cmd.ExtraFiles = []*os.File{in, out}
 	if err := cmd.Start(); err != nil {
 		logf("Sign-in window: %v", err)
@@ -838,6 +869,10 @@ func desktopEntry() string {
 		p = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", "$", `\$`, "%", "%%").Replace(p)
 		return `"` + strings.ReplaceAll(p, `\`, `\\`) + `"`
 	}
+	class := "chrome-tyaga.localhost__-Default" // the browser's window: its name for this address
+	if gtkClass != nil && gtkClass() != "" {
+		class = gtkClass()
+	}
 	return "[Desktop Entry]\n" +
 		"Type=Application\n" +
 		"Name=ТЯГА\n" +
@@ -847,5 +882,5 @@ func desktopEntry() string {
 		"Icon=" + icon + "\n" +
 		"Terminal=false\n" +
 		"Categories=AudioVideo;\n" +
-		"StartupWMClass=chrome-tyaga.localhost__-Default\n"
+		"StartupWMClass=" + class + "\n"
 }

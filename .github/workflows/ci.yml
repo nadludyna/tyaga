@@ -62,6 +62,7 @@ jobs:
       - name: Vet
         run: |
           go vet ./...
+          CGO_ENABLED=0 go vet -tags purego ./... # Linux with ТЯГА's own window (GTK4, window_gtk_linux.go), as released
           GOOS=windows go vet ./...
 
       - name: Tests
@@ -89,5 +90,5 @@ jobs:
         run: |
           for arch in amd64 arm64; do
             echo "linux/$arch"
-            GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -tags production -o /dev/null .
+            GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -tags production,purego -o /dev/null .
           done

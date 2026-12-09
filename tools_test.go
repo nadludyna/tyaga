@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/ulikunitz/xz"
@@ -133,5 +134,37 @@ func TestUntarFilesStaysInBin(t *testing.T) {
 		if b, _ := os.ReadFile(filepath.Join(binDir, n)); string(b) != "evil" {
 			t.Errorf("%s should be in bin: %q", n, b)
 		}
+	}
+}
+
+// Programs ТЯГА starts get the user's environment, not what ТЯГА set for its own window (gtkEnv):
+// a value it had comes back, one it didn't have stays unset.
+func TestUserEnviron(t *testing.T) {
+	t.Setenv("TYAGA_TEST_HAD", "user")
+	os.Unsetenv("TYAGA_TEST_NEW")
+	defer os.Unsetenv("TYAGA_TEST_NEW")
+	defer func() {
+		ownEnvMu.Lock()
+		delete(ownEnv, "TYAGA_TEST_HAD")
+		delete(ownEnv, "TYAGA_TEST_NEW")
+		ownEnvMu.Unlock()
+	}()
+	setOwnEnv("TYAGA_TEST_HAD", "tyaga")
+	setOwnEnv("TYAGA_TEST_HAD", "tyaga again") // the first value before ТЯГА's is the user's
+	setOwnEnv("TYAGA_TEST_NEW", "tyaga")
+	if os.Getenv("TYAGA_TEST_HAD") != "tyaga again" || os.Getenv("TYAGA_TEST_NEW") != "tyaga" {
+		t.Fatal("ТЯГА's own environment wasn't set")
+	}
+	env := userEnviron()
+	if !slices.Contains(env, "TYAGA_TEST_HAD=user") {
+		t.Error("the user's value didn't come back")
+	}
+	for _, kv := range env {
+		if kv == "TYAGA_TEST_HAD=tyaga again" || kv == "TYAGA_TEST_NEW=tyaga" {
+			t.Errorf("ТЯГА's own value reached a program it starts: %s", kv)
+		}
+	}
+	if !slices.Contains(toolEnv(), "TYAGA_TEST_HAD=user") {
+		t.Error("yt-dlp's environment isn't the user's")
 	}
 }
