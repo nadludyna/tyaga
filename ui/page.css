@@ -573,7 +573,8 @@ html.app header .logo,html.app header .title{margin-top:8px}
    gone, the zones are parted by air). */
 .area:has(>#empty:not([hidden])){justify-content:flex-start}
 .hook0{gap:0}
-.hook0 .hline{display:block;width:1.5px;height:54px;margin:-14px 0 -4px;transform:translateX(7.5px);background:linear-gradient(transparent,color-mix(in srgb,var(--acc) 40%,var(--dim)) 22px);opacity:.7}
+/* 2 px, not 1.5: WebKitGTK paints no gradient at all on an element narrower than 2 px (the line was gone in the GTK window). */
+.hook0 .hline{display:block;width:2px;height:54px;margin:-14px 0 -4px;transform:translateX(7.5px);background:linear-gradient(transparent,color-mix(in srgb,var(--acc) 40%,var(--dim)) 22px);opacity:.6}
 .hook0>span{margin-top:14px}
 /* What's in the area (the preview, the hook) is centred over the part above the water at the
    bottom, not over the whole: the preview's lower edge sat on the waves. */
