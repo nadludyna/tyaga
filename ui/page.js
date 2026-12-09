@@ -82,6 +82,7 @@ var RU = {
   "Unpin": "Открепить",
   "Change…": "Сменить…", "Music and Videos": "Музыка и Видео",
   'Audio goes to Music, video to Videos': 'Аудио — в «Музыку», видео — в «Видео»', 'Music': 'Музыка', 'Videos': 'Видео',
+  'Pick what to download from the playlist': 'Выбрать, что скачать из плейлиста', 'Nothing picked in the playlist': 'В плейлисте ничего не выбрано',
   'Back to Music and Videos.': 'Снова в «Музыку» и «Видео».',
   "Close to tray": "Свернуть в трей",
   "Copy all files": "Копировать все файлы",
@@ -357,7 +358,23 @@ function plan(link, m) {
   o.sponsors = o.canAds ? (p.sponsors !== undefined ? p.sponsors : true) : !(f.ads === 0 && !junk);
   o.canMerge = o.whole;
   o.merge = o.whole && !!p.merge;
+  // Which of a playlist's videos: all of them unless some were unticked (trkFly). items: the rest,
+  // as yt-dlp's --playlist-items takes them ("1-3,5"); empty when it's all of them.
+  var n = o.whole && f.entries ? f.entries.length : 0;
+  o.canPick = n >= 2;
+  o.off = o.canPick && p.off ? p.off : [];
+  o.picked = n - o.off.length;
+  o.items = o.off.length ? pickRanges(n, o.off) : '';
   return o;
+}
+function pickRanges(n, off) {
+  var out = [], from = 0;
+  for (var i = 1; i <= n + 1; i++) {
+    var on = i <= n && off.indexOf(i) < 0;
+    if (on && !from) from = i;
+    if (!on && from) { out.push(from === i - 1 ? '' + from : from + '-' + (i - 1)); from = 0; }
+  }
+  return out.join(',');
 }
 function clockOf(s) { s = Math.round(s || 0); var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + pad(m) : m) + ':' + pad(s % 60); }
 function plural(n, one, few, many) { var a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; }
@@ -483,6 +500,8 @@ function renderPv() {
       : tr('Cut the non-music parts (' + clockOf(f.offtopic) + ')', 'Вырезать не-музыку (' + clockOf(f.offtopic) + ')'),
       'Cut ads marked by SponsorBlock', function () { set('sponsors', !o.sponsors); }));
     if (o.canMerge) r.c.append(pvChip(o.merge, tr('As one file', 'Одним файлом'), 'Join into one file with chapters', function () { set('merge', !o.merge); }));
+    // Last in the row: its words change with the count, and nothing after it may move.
+    if (o.canPick) r.c.append(trkChip(link, f, o));
     // A link with a time in it (YouTube's Share → "Start at"): the fragment starts there, said
     // here and switched off in one click.
     var ls = links.length === 1 && !o.whole ? linkStart(link) : 0;
@@ -498,6 +517,7 @@ function renderPv() {
     r.c.style.minHeight = !r.c.firstChild && !r.c.hidden ? '28px' : '';
   });
   Object.keys(pvRows).forEach(function (l) { if (!seen[l]) { pvRows[l].el.remove(); delete pvRows[l]; } });
+  if (flyOpen && flyOpen.fly === trkFly && !(pvRows[trkFly.link] && plan(trkFly.link).canPick)) closeFly(true);
   box.hidden = !links.length;
   if (links.length) endFoldPv();
   capPv();
@@ -653,6 +673,107 @@ function openFly(btn, fly, byKey) {
   // Opened by keyboard: the focus on what's picked (or the first item), so the arrows work.
   else if (byKey) { var items = flyItems(fly); (fly.querySelector('button.on:not([hidden])') || items[0] || btn).focus(); }
 }
+// A playlist's videos, to untick the ones not wanted (the owner: a drop-down, like the others; the
+// window doesn't grow for it). One for all the previews, on the card: inside the previews' box,
+// which scrolls, it would be cut off. Ticking updates the preview's chip; the rows stay as they are.
+var trkFly = el('div', 'fly');
+trkFly.id = 'trkFly';
+trkFly.hidden = true;
+document.querySelector('.card.form').append(trkFly);
+function trkChip(link, f, o) {
+  var n = f.entries.length, b = el('button', 'chip pick' + (o.picked < n ? ' on' : ''));
+  b.type = 'button';
+  b.setAttribute('aria-haspopup', 'true');
+  // One width whatever it says, in either language and mode: a new count never moves or wraps the row.
+  var words = el('span', 'tw');
+  words.append(el('span', '', o.picked < n ? tr(o.picked + ' of ' + n, o.picked + ' из ' + n) : mode() === 'audio' ? tr('All tracks', 'Все треки') : tr('All videos', 'Все видео')));
+  ['All tracks', 'Все треки', 'All videos', 'Все видео', n + ' of ' + n, n + ' из ' + n].forEach(function (t) { words.append(el('span', 'ghost', t)); });
+  b.append(words);
+  b.insertAdjacentHTML('beforeend', '<svg class="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>');
+  b.dataset.tip = 'Pick what to download from the playlist';
+  var open = flyOpen && flyOpen.fly === trkFly && trkFly.link === link;
+  b.setAttribute('aria-expanded', open);
+  if (open) { flyOpen.btn = b; trkSync(); } // re-drawn while open: the drop-down now belongs to this one
+  b.onclick = function (e) {
+    e.stopPropagation();
+    if (flyOpen && flyOpen.fly === trkFly && trkFly.link === link) closeFly(); else openTrk(b, link, e.detail === 0);
+  };
+  return b;
+}
+function trkName(e) {
+  return e.title === '[Private video]' ? tr('Private video', 'Закрытое видео') : e.title === '[Deleted video]' ? tr('Deleted video', 'Удалённое видео') : e.title || '—';
+}
+function trkFill(link) {
+  var es = facts[link].entries, head = el('div', 'fh'), list = el('div', 'trks');
+  trkFly.innerHTML = '';
+  trkFly.link = link;
+  var all = el('button', 'lnk tw');
+  all.type = 'button';
+  all.append(el('span', 'on'), el('span', 'ghost'));
+  all.onclick = function () { trkSet(link, (picks[link] || {}).off && picks[link].off.length ? [] : es.map(function (e, i) { return i + 1; })); };
+  head.append(el('span', 'tt'), el('b', 'trv'), all);
+  es.forEach(function (e, i) {
+    var b = el('button', 'trk' + (e.gone ? ' gone' : ''));
+    b.type = 'button';
+    b.append(el('i', 'ck'), el('span', 'tn', i + 1), el('span', 'cn', trkName(e)), el('span', 'ct', e.dur ? clockOf(e.dur) : ''));
+    b.onclick = function () {
+      var off = ((picks[link] || {}).off || []).slice(), k = off.indexOf(i + 1);
+      if (k < 0) off.push(i + 1); else off.splice(k, 1);
+      trkSet(link, off.sort(function (a, z) { return a - z; }));
+    };
+    list.append(b);
+  });
+  trkFly.append(head, list);
+  trkSync();
+}
+function trkSet(link, off) {
+  picks[link] = picks[link] || {};
+  picks[link].off = off;
+  syncBoxes();
+  trkSync();
+}
+// The rows' ticks and the header's words, from picks.
+function trkSync() {
+  var link = trkFly.link, f = facts[link];
+  if (!f || !f.entries || !trkFly.firstChild) return;
+  var off = (picks[link] || {}).off || [], n = f.entries.length, rows = trkFly.querySelectorAll('.trk');
+  rows.forEach(function (b, i) { var on = off.indexOf(i + 1) < 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  setText(trkFly.querySelector('.tt'), mode() === 'audio' ? tr('Tracks', 'Треки') : tr('Videos', 'Видео'));
+  setText(trkFly.querySelector('.trv'), tr(n - off.length + ' of ' + n, n - off.length + ' из ' + n));
+  var sw = trkFly.querySelectorAll('.lnk>span'), none = !off.length;
+  setText(sw[0], none ? tr('Untick all', 'Снять все') : tr('Tick all', 'Выбрать все'));
+  setText(sw[1], none ? tr('Tick all', 'Выбрать все') : tr('Untick all', 'Снять все'));
+}
+// Under its chip or above it, whichever has room for more of the list (at least three rows show),
+// never past the window's last card; at the card's right edge it's pulled in.
+function openTrk(btn, link, byKey) {
+  closeFly(true);
+  $('tip').classList.remove('on');
+  clearTimeout(trkFly.closing);
+  trkFly.classList.remove('out', 'up');
+  trkFill(link);
+  var card = document.querySelector('.card.form'), c = card.getBoundingClientRect(), b = btn.getBoundingClientRect();
+  var list = trkFly.querySelector('.trks'), w = Math.min(340, c.width - 24);
+  trkFly.style.width = w + 'px';
+  list.style.maxHeight = '';
+  trkFly.hidden = false;
+  var cards = [].filter.call(document.querySelectorAll('main>.card'), function (x) { return !x.hidden && x.offsetParent; });
+  var bottom = Math.min(innerHeight, cards.length ? cards[cards.length - 1].getBoundingClientRect().bottom : innerHeight);
+  var below = bottom - b.bottom - 8 - 8, above = b.top - Math.max(0, c.top) - 8 - 8;
+  var chrome = trkFly.offsetHeight - list.offsetHeight, up = trkFly.offsetHeight > below && above > below;
+  var row = list.firstChild.offsetHeight + 1;
+  list.style.maxHeight = Math.max(3 * row, Math.min(list.offsetHeight, 8 * row, (up ? above : below) - chrome)) + 'px';
+  var x = Math.max(12, Math.min(b.left - c.left - card.clientLeft, c.width - w - 12));
+  trkFly.style.left = x + 'px';
+  trkFly.style.top = (up ? b.top - c.top - card.clientTop - 8 - trkFly.offsetHeight : b.bottom - c.top - card.clientTop + 8) + 'px';
+  trkFly.classList.toggle('up', up);
+  clipFor(trkFly);
+  btn.setAttribute('aria-expanded', 'true');
+  flyOpen = { btn: btn, fly: trkFly };
+  if (byKey) (trkFly.querySelector('.trk') || btn).focus();
+}
+// The previews scroll under it: it closes rather than hang where its chip was.
+$('pv').addEventListener('scroll', function () { if (flyOpen && flyOpen.fly === trkFly) closeFly(true); });
 [['qualB', 'qualFly'], ['fmtB', 'fmtFly'], ['cutB', 'cutFly'], ['dest', 'destMenu']].forEach(function (p) {
   $(p[0]).onclick = function (e) {
     e.stopPropagation();
@@ -817,7 +938,7 @@ function options(link) {
   var o = plan(link), cut = cutOn() && !o.whole;
   return {
     text: link, mode: mode(), format: format(), quality: +quality(), edit: $('edit').checked,
-    playlist: o.whole, split: o.split, merge: o.merge, sponsors: o.sponsors,
+    playlist: o.whole, split: o.split, merge: o.merge, sponsors: o.sponsors, items: o.items,
     from: cut ? timeOf('cutFrom') : '', to: cut ? timeOf('cutTo') : '',
     lang: LANG, // the Video / Audio folder is named in the page's language
   };
@@ -835,12 +956,16 @@ function add() {
   // One left unfinished when ТЯГА closed ("Not finished") is resumed instead of added again.
   var on = {}, dup = [], resume = [], sent = 0;
   (state.jobs || []).forEach(function (j) {
-    var k = linkKey(j.url, j.list) + '|' + j.mode;
+    var k = linkKey(j.url, j.list) + '|' + j.mode + '|' + (j.items || '');
     if (j.status === 'queued' || j.status === 'running') on[k] = j;
     else if (j.status === 'cancelled' && j.stopped && !on[k]) on[k] = { resume: j };
   });
+  // A playlist with every video unticked: nothing to download, said instead.
+  var none = links.length;
+  links = links.filter(function (l) { var o = plan(l); return !o.canPick || o.picked > 0; });
+  none = none - links.length ? T('Nothing picked in the playlist') : '';
   links = links.filter(function (l) {
-    var k = linkKey(l, plan(l).whole) + '|' + mode();
+    var k = linkKey(l, plan(l).whole) + '|' + mode() + '|' + plan(l).items;
     // Still on its way from a click a moment ago (a double-click, Enter twice): the list
     // doesn't know it yet, and it came in two or three times.
     if (adding[k]) { sent++; return false; }
@@ -849,19 +974,19 @@ function add() {
     on[k] = true;
     return true;
   });
-  if (sent && !links.length && !resume.length && !dup.length) return; // the click before does it
+  if (sent && !links.length && !resume.length && !dup.length && !none) return; // the click before does it
   var dupText = !dup.length ? '' : dup.length > 1 ? T('Already in the list') + ': ' + dup.length
     : T('Already in the list') + ': ' + ((dup[0].title || knownTitle(dup[0].url) || '').replace(/^\[\d+\/\d+\] /, '') || dup[0].url.replace(/^https?:\/\/(www\.)?/, ''));
   var go = Promise.resolve({});
   resume.forEach(function (j) { go = go.then(function (r) { return r.error ? r : api('/api/retry', { id: j.id }); }); });
-  if (!links.length) { clearForm(); addMsg(dupText); if (resume.length) go.then(refresh, function () { $('msg').textContent = T(OFFLINE); }); return; }
-  var keys = links.map(function (l) { return linkKey(l, plan(l).whole) + '|' + mode(); });
+  if (!links.length) { if (!none) clearForm(); addMsg(none || dupText); if (resume.length) go.then(refresh, function () { $('msg').textContent = T(OFFLINE); }); return; }
+  var keys = links.map(function (l) { return linkKey(l, plan(l).whole) + '|' + mode() + '|' + plan(l).items; });
   keys.forEach(function (k) { adding[k] = true; });
   links.forEach(function (l) { go = go.then(function (r) { return r.error ? r : api('/api/add', options(l)); }); });
   // Until the list has them: the refresh after adding, or a failure.
   var done = function () { keys.forEach(function (k) { delete adding[k]; }); };
   go.then(function (r) {
-    addMsg(T(r.error) || dupText);
+    addMsg(T(r.error) || dupText || none);
     if (!r.error) { // a fragment is a one-off: the next link is whole again
       // The links that went to download aren't looked up any more: each look is a yt-dlp run
       // and a request to YouTube, next to the downloads, for nothing (the quick peek still

@@ -71,6 +71,10 @@ async function paste(pg, text) {
       await checks(pg, where, 'empty');
       await paste(pg, LINKS[2]);
       await checks(pg, where, 'a link pasted');
+      // A long playlist: its drop-down of videos (opened by the drop-down check) scrolls.
+      await paste(pg, 'https://www.youtube.com/playlist?list=PLMANYci');
+      await pg.waitForSelector('.pv .chip.pick', { timeout: 20000 });
+      await checks(pg, where, 'a long playlist pasted');
       await ctx.close();
     }
     // 2. Downloads: started once (the list lives in ТЯГА, every page after sees it), checked

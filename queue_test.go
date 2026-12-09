@@ -143,4 +143,14 @@ func TestOnlyMediaAndKnownOptions(t *testing.T) {
 	if o.Mode != "video" || o.Format != "m4a" || o.Quality != 0 || o.Lang != "ru" || o.From != "" || o.To != "" {
 		t.Errorf("unknown values got through: %+v", o)
 	}
+	// The picked videos go to yt-dlp as --playlist-items: only numbers and ranges, only for a list.
+	for items, want := range map[string]string{"1-3,5,9": "1-3,5,9", "12": "12", "0": "", "1,": "",
+		"1-3;rm": "", "--exec": "", "1:25": "", "-5": "", "1--3": "", "123456": ""} {
+		if got := cleanOptions(Options{Playlist: true, Items: items}).Items; got != want {
+			t.Errorf("items %q: got %q, want %q", items, got, want)
+		}
+	}
+	if got := cleanOptions(Options{Items: "1-3"}).Items; got != "" {
+		t.Errorf("items without a playlist: %q", got)
+	}
 }

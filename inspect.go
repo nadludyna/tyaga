@@ -30,12 +30,25 @@ type Facts struct {
 	Heights   []int            `json:"heights"`         // the video heights there are, biggest first
 	ListTitle string           `json:"listTitle"`
 	ListCount int              `json:"listCount"`
-	Ads       int              `json:"ads"`    // SponsorBlock: sponsor, self-promotion and "subscribe!" bits
-	AdsSec    float64          `json:"adsSec"` // how long they are together
+	Entries   []Entry          `json:"entries,omitempty"` // a playlist's videos, for picking some (up to maxPick)
+	Ads       int              `json:"ads"`               // SponsorBlock: sponsor, self-promotion and "subscribe!" bits
+	AdsSec    float64          `json:"adsSec"`            // how long they are together
 	Offtopic  float64          `json:"offtopic"`
 	Sizes     map[string]int64 `json:"sizes,omitempty"` // how big each download of it would be (size.go)
 	Error     string           `json:"error,omitempty"`
 }
+
+// Entry is one video of a playlist, in the playlist's order (its number is its place, from 1):
+// the page lets the user untick some (Options.Items).
+type Entry struct {
+	Title string  `json:"title"`
+	Dur   float64 `json:"dur,omitempty"`
+	Gone  bool    `json:"gone,omitempty"` // private or deleted: there's nothing to download
+}
+
+// maxPick: a longer playlist (a channel with thousands of videos) is taken whole; picking by
+// hand from it isn't something anyone does, and its list would be a big answer for every look.
+const maxPick = 500
 
 // Part is one chapter of a video: where it starts and ends, in seconds, and its name.
 type Part struct {
@@ -59,11 +72,14 @@ func inspect(link string) Facts {
 	if ok {
 		return f
 	}
-	fixed, list, _ := classify(link, false)
+	fixed, list, mix := classify(link, false)
 	inList := !list && strings.Contains(link, "list=")
 	if list {
 		f = lookup(fixed, true)
 		f.Kind = "list"
+		if mix { // endless: only its first mixLimit are taken, nothing to pick from
+			f.Entries = nil
+		}
 	} else {
 		var lf Facts
 		var wg sync.WaitGroup
@@ -78,13 +94,20 @@ func inspect(link string) Facts {
 		}
 		if inList {
 			wg.Add(1)
-			go func() { defer wg.Done(); full, _, _ := classify(link, true); lf = lookup(full, true) }()
+			go func() {
+				defer wg.Done()
+				full, _, mix := classify(link, true)
+				lf = lookup(full, true)
+				if mix {
+					lf.Entries = nil
+				}
+			}()
 		}
 		f = lookup(fixed, false)
 		wg.Wait()
 		f.Kind = "video"
 		if inList && lf.Error == "" && lf.ListCount > 1 {
-			f.Kind, f.ListTitle, f.ListCount = "inlist", lf.ListTitle, lf.ListCount
+			f.Kind, f.ListTitle, f.ListCount, f.Entries = "inlist", lf.ListTitle, lf.ListCount, lf.Entries
 		}
 		if f.Error == "" && f.ID != "" {
 			if f.ID == id {
@@ -229,10 +252,30 @@ func lookup(link string, flat bool) Facts {
 	slices.Reverse(f.Heights)
 	if flat {
 		f.ListTitle, f.ListCount = v.Title, max(v.PlaylistCount, len(v.Entries))
+		f.Entries = listEntries(v.Entries)
 	} else {
 		f.Sizes = sizes(v.Formats, v.Duration)
 	}
 	return f
+}
+
+// listEntries: a flat playlist's videos as the page shows them for picking; none past maxPick.
+func listEntries(raw []json.RawMessage) []Entry {
+	if len(raw) < 2 || len(raw) > maxPick {
+		return nil
+	}
+	var es []Entry
+	for _, r := range raw {
+		var e struct {
+			Title        string
+			Duration     float64
+			Availability string
+		}
+		json.Unmarshal(r, &e)
+		gone := e.Availability == "private" || e.Title == "[Private video]" || e.Title == "[Deleted video]"
+		es = append(es, Entry{Title: e.Title, Dur: e.Duration, Gone: gone})
+	}
+	return es
 }
 
 // sponsorSegments asks SponsorBlock (the same service yt-dlp uses to cut them) what's known

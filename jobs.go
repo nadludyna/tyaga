@@ -25,15 +25,16 @@ import (
 
 // Options are the switches on the page, the same for every link added together.
 type Options struct {
-	Mode     string `json:"mode"`     // "video" or "audio"
-	Format   string `json:"format"`   // audio: "m4a" or "mp3"
-	Quality  int    `json:"quality"`  // video: max height (4320 … 144), 0 = the best there is
-	Playlist bool   `json:"playlist"` // download the whole playlist if the link points to one
-	Split    bool   `json:"split"`    // audio: split into separate tracks by chapters
-	Edit     bool   `json:"edit"`     // video: H.264 + AAC for video editors
-	Merge    bool   `json:"merge"`    // playlist: glue everything into one file with chapters
-	Sponsors bool   `json:"sponsors"` // cut sponsor segments (and non-music parts of music videos)
-	From     string `json:"from"`     // fragment: download only from…to ("1:20", "0:45", "1:02:03"); empty = start/end
+	Mode     string `json:"mode"`            // "video" or "audio"
+	Format   string `json:"format"`          // audio: "m4a" or "mp3"
+	Quality  int    `json:"quality"`         // video: max height (4320 … 144), 0 = the best there is
+	Playlist bool   `json:"playlist"`        // download the whole playlist if the link points to one
+	Split    bool   `json:"split"`           // audio: split into separate tracks by chapters
+	Edit     bool   `json:"edit"`            // video: H.264 + AAC for video editors
+	Merge    bool   `json:"merge"`           // playlist: glue everything into one file with chapters
+	Items    string `json:"items,omitempty"` // playlist: only these of its videos ("1-3,5,9", yt-dlp's --playlist-items); empty = all
+	Sponsors bool   `json:"sponsors"`        // cut sponsor segments (and non-music parts of music videos)
+	From     string `json:"from"`            // fragment: download only from…to ("1:20", "0:45", "1:02:03"); empty = start/end
 	To       string `json:"to"`
 	Lang     string `json:"lang"` // the page's language: the Video / Audio folder is named in it
 }
@@ -362,6 +363,8 @@ func buildArgs(j *Job) []string {
 		args = append(args, "--yes-playlist")
 		if j.mix {
 			args = append(args, "--playlist-items", fmt.Sprintf("1:%d", mixLimit))
+		} else if j.Items != "" { // the videos picked on the page; progress counts only them
+			args = append(args, "--playlist-items", j.Items)
 		}
 	} else {
 		args = append(args, "--no-playlist")

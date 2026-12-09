@@ -235,7 +235,7 @@
   // not change the page's height (the window would follow) and pass tyagaCheck while open.
   window.tyagaFlyCheck = function () {
     var bad = [], h0 = document.querySelector('main').scrollHeight;
-    document.querySelectorAll('.opts .dd,header .dd').forEach(function (b) {
+    document.querySelectorAll('.opts .dd,header .dd,.pv .chip.pick').forEach(function (b) {
       if (!seen(b)) return;
       b.click();
       // Measured where it ends up: a drop-down that unrolls is clipped (and not hit) while it does.
