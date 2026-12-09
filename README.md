@@ -49,7 +49,7 @@ On Hyprland the window floats by itself, centred, as wide as its buttons and as 
 
 ### // What it does
 
-- **Paste anything.** Several links at once (two download at the same time), a chat message with links in it, links without `https://`, the same video twice: ТЯГА extracts every link, cleans it up and adds each video once.
+- **Paste anything.** Several links at once (two download at the same time), a chat message with links in it, links without `https://`, the same video twice: ТЯГА extracts every link, cleans it up and adds each video once. The × in the box clears it; Ctrl+Z brings the links back.
 - **Preview before downloading.** Each link shows its thumbnail and title right away, then the details: length, chapters, available qualities, sponsor segments that can be cut, and the estimated file size.
 - **Video:** MP4 at the best quality or capped at a resolution you pick. "For editing" (the clapperboard) gives H.264 + AAC, which opens in DaVinci Resolve and any editor (YouTube has H.264 only up to 1080p; 1440p and 4K come in VP9).
 - **Music:** MP3 (the default) or the original audio (M4A), clean tags, and the cover of the album the track actually comes from (via the Apple Music catalogue), not a compilation that includes the same song. A soundtrack or album uploaded track by track by a fan gets its real artist, track names and cover from MusicBrainz or Apple, not the uploader's channel; so does a single song uploaded by someone else's channel (found by its exact name and length). Lyrics from LRCLIB: plain in the tags (every player shows them), timed in a `.lrc` file next to the song (for players with scrolling lyrics).

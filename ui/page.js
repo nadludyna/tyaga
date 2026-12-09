@@ -86,6 +86,7 @@ var RU = {
   "Close to tray": "Свернуть в трей",
   "Copy all files": "Копировать все файлы",
   "Clear finished. Files stay on disk": "Убрать готовые. Файлы останутся",
+  "Clear the box": "Очистить поле",
   "Hide downloads list": "Скрыть список загрузок",
   "Show downloads list": "Показать список загрузок",
   "Copy file": "Копировать файл",
@@ -1099,6 +1100,18 @@ function boxStep(back) {
 $('links').addEventListener('beforeinput', function (e) { // the text box's own menu: Undo, Redo
   if ((e.inputType === 'historyUndo' || e.inputType === 'historyRedo') && boxStep(e.inputType === 'historyUndo')) e.preventDefault();
 });
+// The box's × empties it, the previews go with the links; Ctrl+Z brings them back (a step of its
+// own, as a paste has).
+$('linksX').onclick = function () {
+  var box = $('links');
+  if (!box.value) return;
+  boxUndo.push({ before: box.value, after: '', caret: box.selectionStart });
+  if (boxUndo.length > 50) boxUndo.shift();
+  boxRedo = [];
+  box.value = '';
+  box.focus();
+  box.dispatchEvent(new Event('input')); // the count, the preview and the box's height follow
+};
 function putLinks(add) {
   var box = $('links'), have = linksIn(box.value), keys = have.map(function (l) { return linkKey(l); });
   var all = have.concat(add.filter(function (l) { var k = linkKey(l); if (keys.indexOf(k) >= 0) return false; keys.push(k); return true; }));

@@ -156,6 +156,11 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   replace (`execCommand('insertText')`), whose redo came back with a stray line break in the
   window's width. The box placeholder is only
   "Paste links any way you like" (a longer text was cut off in the narrow Russian window).
+- **A × in the links box empties it** (the owner: links added by mistake could only be deleted
+  by hand). It shows only while the box has text (`:placeholder-shown`), in the corner, with the
+  text kept clear of it all the time (making room only then moved the text). The previews go with
+  the links; the clearing is an undo step of its own, so Ctrl+Z brings them back. The placeholder
+  keeps Chromium's grey in both themes: WebKitGTK's was near white in the dark one.
 - **The preview fills in each part as soon as it's available**: the thumbnail from the video id
   immediately, the title from YouTube's oEmbed (~0.25 s), the rest from yt-dlp, at most four in
   parallel (yt-dlp takes 5–10 s per link, 2.5 s just to start). Download pressed before that:
