@@ -89,7 +89,6 @@ var RU = {
   "Copy all files": "Копировать все файлы",
   "Clear finished. Files stay on disk": "Убрать готовые. Файлы останутся",
   "Clear the box": "Очистить поле",
-  "Update": "Обновить",
   "Updating…": "Обновляюсь…",
   "Update after the downloads finish": "Обновить можно, когда закончатся загрузки",
   "There's no new version to update to.": "Новой версии для обновления нет.",
@@ -111,7 +110,7 @@ var RU_RE = [
   [/^Waiting for YouTube · (\d+) s$/, 'YouTube просит подождать · $1 с'],
   [/^Signed in via (.+)\. Click to sign out$/, 'Вход через $1. Нажми, чтобы выйти'],
   [/^Downloads folder: (.+)$/, 'Папка загрузок: $1'],
-  [/^Update to (v[\d.]+)$/, 'Обновить до $1'], [/^Restart into (v[\d.]+)$/, 'Перезапустить ТЯГУ в версии $1'],
+  [/^Update to (v[\d.]+)$/, 'Обновить до $1'],
   [/^Downloads now go to (.+)\.$/, 'Теперь файлы сохраняются в $1.'],
   [/^This doesn't look like a link: (.+)$/, 'Это не похоже на ссылку: $1'],
   [/^A YouTube Mix never ends, so only the first (\d+) videos\.$/, 'Микс YouTube бесконечный, поэтому только первые $1 видео.'],
@@ -1802,33 +1801,21 @@ function renderAcct() {
 }
 function signIn() { act('/api/login', {}).then(refresh); }
 
-// The version after the name, and a downloaded update (update.go) over the motto: clicked, ТЯГА
+// The version after the name, and a downloaded update (update.go) right after it: clicked, ТЯГА
 // restarts into it, as with "Update to vX now" in the tray. Not while something downloads (the
 // restart would stop it): the button says so under the mouse.
 var updWait = 0;
 function renderUpd() {
   setText($('ver'), /^v\d/.test(state.version || '') ? state.version : '');
-  var u = state.update || '', b = $('updB'), t = b.closest('.title');
+  var u = state.update || '', b = $('updB');
   var busy = (state.jobs || []).some(function (j) { return j.status === 'queued' || j.status === 'running'; });
-  var now = Date.now() < updWait, key = u && LANG + u + now;
-  t.classList.toggle('up', !!u);
-  if (b.dataset.k !== key) {
-    b.dataset.k = key;
-    // (A narrow window has room only for "Update": while it restarts, the button is just greyed.)
-    if (u) [['updL', 'Update to ' + u, 'Updating…'], ['updS', 'Update']].forEach(function (p) {
-      var box = $(p[0]), want = p.slice(1), shown = T(want[now ? want.length - 1 : 0]), was = LANG, words = [];
-      // All its labels, in both languages, lie in one grid cell: the button keeps its width. Only the one meant shows.
-      ['en', 'ru'].forEach(function (l) { LANG = l; want.forEach(function (w) { words.push(T(w)); }); });
-      LANG = was;
-      box.textContent = '';
-      words.forEach(function (w) { var e = document.createElement('span'); e.textContent = w; if (w === shown && !box.querySelector('.on')) e.className = 'on'; box.appendChild(e); });
-    });
-    placeSky(); // the sky makes room for the button
-  }
+  var now = Date.now() < updWait;
+  setText($('updT'), u);
+  if (b.hidden !== !u) { b.hidden = !u; placeSky(); } // the sky makes room for the button
   if (!u) return;
   b.setAttribute('aria-disabled', now || busy ? 'true' : 'false');
-  var tip = now ? '' : busy ? 'Update after the downloads finish' : 'Restart into ' + u;
-  if (tip) b.dataset.tip = tip; else delete b.dataset.tip;
+  var tip = now ? 'Updating…' : busy ? 'Update after the downloads finish' : 'Update to ' + u;
+  if (b.dataset.tip !== tip) b.dataset.tip = tip;
 }
 $('updB').onclick = function () {
   if (this.getAttribute('aria-disabled') === 'true') { tipNow(this); return; }
@@ -1862,7 +1849,7 @@ $('acct').onclick = function () {
 // or not at all when the gap is too small for it (a narrow window).
 function placeSky() {
   var card = document.querySelector('.card.form'), c = card.getBoundingClientRect();
-  var t = document.querySelector('header .title'), l = t.getBoundingClientRect().right, r = document.querySelector('header .hpair').getBoundingClientRect().left;
+  var l = Math.max(document.querySelector('header .title').getBoundingClientRect().right, document.querySelector('header .nm').getBoundingClientRect().right), r = document.querySelector('header .hpair').getBoundingClientRect().left;
   // As wide as the room between the name and the buttons allows (up to 230 px, 8 px clear of
   // each): a fixed 230 px hid it for good once the pin and language buttons took 1.5 px of it.
   var w = Math.min(230, Math.floor(r - l - 16)), fits = c.width > 0 && w >= 150;
@@ -1870,8 +1857,9 @@ function placeSky() {
   if (fits) { card.style.setProperty('--skyw', w + 'px'); card.style.setProperty('--skyx', Math.round((l + r) / 2 - w / 2 - c.left) + 'px'); }
   // The faint sky over the whole header (header::before) leaves the gap to this one, and lies at its height.
   var hd = document.querySelector('header'), h = hd.getBoundingClientRect(), gl = Math.round((l + r) / 2 - w / 2 - h.left), hb = Math.round(r - h.left - 6);
-  hd.classList.toggle('up', t.classList.contains('up')); // (the clouds showed through the update button's tint)
-  hd.style.setProperty('--tl', Math.round(l - h.left) + 'px'); hd.style.setProperty('--hb', hb + 'px');
+  var tl = Math.round(l - h.left), up = !$('updB').hidden;
+  hd.classList.toggle('up', up);
+  hd.style.setProperty('--tl', (up && hb - tl < 50 ? 99999 : tl) + 'px'); hd.style.setProperty('--hb', hb + 'px');
   hd.style.setProperty('--gl', (fits ? gl : hb) + 'px'); hd.style.setProperty('--gr', (fits ? gl + w : hb) + 'px');
   hd.style.setProperty('--skyt', Math.round(c.top + 22 - h.top) + 'px');
 }
