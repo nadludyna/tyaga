@@ -221,13 +221,14 @@ html.app header h1{font-size:22px}
 html.app .wbtns{display:flex;gap:2px;margin-left:auto;align-self:flex-start}
 /* Linux: the page is a browser's app window (window_linux.go), which can't be transparent. The
    cards fill it, with no margin, corners or shadow of their own: the desktop frames and rounds
-   the window. A hairline still parts the list from the options. No minimise (Hyprland has none);
+   the window. No minimise (Hyprland has none);
    × and the pin only where ТЯГА can work the window (Hyprland, data-os=hypr); elsewhere the
    window has the desktop's own title bar. */
 html[data-os],html[data-os] body{background:var(--card)}
 html[data-os] main{padding:0}
 html[data-os] .card{border-color:transparent;border-radius:0;box-shadow:none}
-html[data-os] #jobsCard{border-top-color:var(--line)}
+/* No line between the options and the list or the preview: they're parted by air. */
+html[data-os] #jobsCard,html.app #jobsCard{border-top-color:transparent}
 html[data-os] #wMin,html[data-os=linux] .wbtns,html[data-os=linux] #pin{display:none}
 /* Linux, ТЯГА's own window (GTK): as on Windows, but the pin only on Hyprland (on other Wayland
    desktops a program can't keep its window on top) and no minimise there (Hyprland has none). */
@@ -466,12 +467,12 @@ textarea{resize:none;min-height:68px;height:68px;max-height:150px;padding:10px 1
 .menu.up{top:auto;bottom:calc(100% + 8px)}
 /* Under the options: the empty state or the links' preview. While the list is empty it's never
    shorter than the tallest flyout, so the window keeps one size from empty to a link pasted. */
-.area{margin:14px -18px -18px;padding:0 18px;border-top:1px solid var(--line);position:relative}
+.area{margin:14px -18px -18px;padding:0 18px;position:relative}
 .area:has(>#empty[hidden]):has(>#pv[hidden]){display:none}
 /* The list on screen and the links gone to download: their previews fold up and fade (foldPv),
    the list slides up after them instead of jumping up by their height in one frame. */
-#area.folding{display:block!important;overflow:hidden;transition:height .24s cubic-bezier(.4,0,.2,1),margin .24s cubic-bezier(.4,0,.2,1),border-color .24s,opacity .18s}
-#area.folding.fold{height:0!important;margin-top:0;margin-bottom:0;border-top-color:transparent;opacity:0}
+#area.folding{display:block!important;overflow:hidden;transition:height .24s cubic-bezier(.4,0,.2,1),margin .24s cubic-bezier(.4,0,.2,1),opacity .18s}
+#area.folding.fold{height:0!important;margin-top:0;margin-bottom:0;opacity:0}
 #area .pvgo{animation:none}
 body.solo .area{display:flex;flex-direction:column;justify-content:center}
 .hook0{display:flex;flex-direction:column;align-items:center;color:var(--dim);font-size:14px;animation:comein .25s cubic-bezier(.2,.8,.2,1) both}
@@ -528,11 +529,13 @@ html.app header .logo,html.app header .title{margin-top:8px}
 .opts .seg button{height:100%}
 .opts .ddw.destw{flex:none;margin-left:auto}
 /* an empty item takes a gap of its own: 16 px before the folder instead of 8 */
-/* The empty list: the hook hangs on a line from the top edge, a little higher than the middle,
-   its caption at an even step under it (the owner: it hung by itself). */
+/* The empty list: the hook hangs on a line that comes out from under the options row, fading in
+   at its top, a little higher than the middle, its caption at an even step under it (the owner:
+   it hung by itself; then, hanging off the divider, it looked tied to a UI line: the divider is
+   gone, the zones are parted by air). */
 .area:has(>#empty:not([hidden])){justify-content:flex-start}
 .hook0{gap:0}
-.hook0 .hline{display:block;width:1.5px;height:40px;margin-bottom:-4px;transform:translateX(7.5px);background:color-mix(in srgb,var(--acc) 40%,var(--dim));opacity:.7}
+.hook0 .hline{display:block;width:1.5px;height:54px;margin:-14px 0 -4px;transform:translateX(7.5px);background:linear-gradient(transparent,color-mix(in srgb,var(--acc) 40%,var(--dim)) 22px);opacity:.7}
 .hook0>span{margin-top:14px}
 /* What's in the area (the preview, the hook) is centred over the part above the water at the
    bottom, not over the whole: the preview's lower edge sat on the waves. */
