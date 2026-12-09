@@ -163,8 +163,9 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   keeps Chromium's grey in both themes: WebKitGTK's was near white in the dark one.
 - **A playlist's videos can be picked** (the owner: download a few of a long playlist, and glue
   only those with "As one file"). "All tracks ▾" comes first in the playlist's preview row and
-  opens the list of its videos right under the preview, inside it; "As one file" keeps the row's
-  right end. Six rows show, the rest scroll; the window grows while it's open (a fifth event in
+  opens the list of its videos right under the preview, inside it; "As one file" comes right after
+  it (at the row's far end it left a hole between the two and looked like a switch for the whole
+  window). Six rows show, the rest scroll; the window grows while it's open (a fifth event in
   `ui-principles.md` 1b). Unticking nothing sends nothing; none ticked adds nothing and says so.
   The look (`-J --flat-playlist`) keeps the entries of a list up to 500 videos (`maxPick`: past
   that it's taken whole); not for a mix, which is endless and capped anyway. The picked ones go

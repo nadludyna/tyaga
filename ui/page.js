@@ -501,11 +501,7 @@ function renderPv() {
     if (o.canAds) r.c.append(pvChip(o.sponsors, f.ads > 0 ? tr('Cut the ads (' + clockOf(f.adsSec) + ')', 'Вырезать рекламу (' + clockOf(f.adsSec) + ')')
       : tr('Cut the non-music parts (' + clockOf(f.offtopic) + ')', 'Вырезать не-музыку (' + clockOf(f.offtopic) + ')'),
       'Cut ads marked by SponsorBlock', function () { set('sponsors', !o.sponsors); }));
-    if (o.canMerge) {
-      var glue = pvChip(o.merge, tr('As one file', 'Одним файлом'), 'Join into one file with chapters', function () { set('merge', !o.merge); });
-      if (o.canPick) glue.classList.add('end'); // the videos' list opens on the left, this keeps the right
-      r.c.append(glue);
-    }
+    if (o.canMerge) r.c.append(pvChip(o.merge, tr('As one file', 'Одним файлом'), 'Join into one file with chapters', function () { set('merge', !o.merge); }));
     // A link with a time in it (YouTube's Share → "Start at"): the fragment starts there, said
     // here and switched off in one click.
     var ls = links.length === 1 && !o.whole ? linkStart(link) : 0;
@@ -530,9 +526,10 @@ function renderPv() {
   $('empty').hidden = !!links.length || !document.body.classList.contains('solo');
 }
 // A playlist's videos, to untick the ones not wanted (the owner). "All tracks ▾" comes first in
-// its preview's row and opens the list right under the preview, inside it: it stays with its
-// playlist however many links there are, and the previews' box scrolls as it does anyway. "As one
-// file" keeps the row's right end. Six rows in sight, the rest scroll. Ticking redraws the chip;
+// its preview's row, "As one file" right after it (both about this playlist; pushed to the row's
+// end it left a hole between them), and opens the list right under the preview, inside it: it
+// stays with its playlist however many links there are, and the previews' box scrolls as it does
+// anyway. Six rows in sight, the rest scroll. Ticking redraws the chip;
 // the list itself stays as it is (and where it's scrolled to).
 function trkChip(link, f, o, r) {
   var n = f.entries.length, b = el('button', 'chip pick' + (o.picked < n ? ' on' : ''));
