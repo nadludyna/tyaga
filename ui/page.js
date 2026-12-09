@@ -87,6 +87,11 @@ var RU = {
   "Copy all files": "Копировать все файлы",
   "Clear finished. Files stay on disk": "Убрать готовые. Файлы останутся",
   "Clear the box": "Очистить поле",
+  "Update": "Обновить",
+  "Updating…": "Обновляюсь…",
+  "Update after the downloads finish": "Обновить можно, когда закончатся загрузки",
+  "There's no new version to update to.": "Новой версии для обновления нет.",
+  "Wait for the downloads to finish, then update.": "Дождись конца загрузок, потом обновляй.",
   "Hide downloads list": "Скрыть список загрузок",
   "Show downloads list": "Показать список загрузок",
   "Copy file": "Копировать файл",
@@ -104,6 +109,7 @@ var RU_RE = [
   [/^Waiting for YouTube · (\d+) s$/, 'YouTube просит подождать · $1 с'],
   [/^Signed in via (.+)\. Click to sign out$/, 'Вход через $1. Нажми, чтобы выйти'],
   [/^Downloads folder: (.+)$/, 'Папка загрузок: $1'],
+  [/^Update to (v[\d.]+)$/, 'Обновить до $1'], [/^Restart into (v[\d.]+)$/, 'Перезапустить ТЯГУ в версии $1'],
   [/^Downloads now go to (.+)\.$/, 'Теперь файлы сохраняются в $1.'],
   [/^This doesn't look like a link: (.+)$/, 'Это не похоже на ссылку: $1'],
   [/^A YouTube Mix never ends, so only the first (\d+) videos\.$/, 'Микс YouTube бесконечный, поэтому только первые $1 видео.'],
@@ -1652,7 +1658,6 @@ function renderAcct() {
     : 'Sign in to YouTube. Some videos need it';
   var c = 'logob' + (cls ? ' can ' + cls : '');
   if (b.className !== c) { b.className = c; $('badge').innerHTML = BADGE[cls] || ''; }
-  if (state.version) tip = (tip ? tip + '\n' : '') + 'ТЯГА ' + state.version; // the version lives here, out of the way
   if (tip) { if (b.dataset.tip !== tip) b.dataset.tip = tip; } else delete b.dataset.tip;
   // What came of signing in goes in the message line under the options; it goes away by itself
   // with the next try (a message about something else is left alone).
@@ -1662,6 +1667,46 @@ function renderAcct() {
   }
 }
 function signIn() { act('/api/login', {}).then(refresh); }
+
+// The version after the name, and a downloaded update (update.go) over the motto: clicked, ТЯГА
+// restarts into it, as with "Update to vX now" in the tray. Not while something downloads (the
+// restart would stop it): the button says so under the mouse.
+var updWait = 0;
+function renderUpd() {
+  setText($('ver'), /^v\d/.test(state.version || '') ? state.version : '');
+  var u = state.update || '', b = $('updB'), t = b.closest('.title');
+  var busy = (state.jobs || []).some(function (j) { return j.status === 'queued' || j.status === 'running'; });
+  var now = Date.now() < updWait, key = u && LANG + u + now;
+  t.classList.toggle('up', !!u);
+  if (b.dataset.k !== key) {
+    b.dataset.k = key;
+    if (u) [['updL', 'Update to ' + u], ['updS', 'Update']].forEach(function (p) {
+      var box = $(p[0]), want = [p[1], 'Updating…'], shown = T(want[now ? 1 : 0]), was = LANG, words = [];
+      // All its labels, in both languages, lie in one grid cell: the button keeps its width. Only the one meant shows.
+      ['en', 'ru'].forEach(function (l) { LANG = l; want.forEach(function (w) { words.push(T(w)); }); });
+      LANG = was;
+      box.textContent = '';
+      words.forEach(function (w) { var e = document.createElement('span'); e.textContent = w; if (w === shown && !box.querySelector('.on')) e.className = 'on'; box.appendChild(e); });
+    });
+    placeSky(); // the sky makes room for the button
+  }
+  if (!u) return;
+  b.setAttribute('aria-disabled', now || busy ? 'true' : 'false');
+  var tip = now ? '' : busy ? 'Update after the downloads finish' : 'Restart into ' + u;
+  if (tip) b.dataset.tip = tip; else delete b.dataset.tip;
+}
+$('updB').onclick = function () {
+  if (this.getAttribute('aria-disabled') === 'true') { tipNow(this); return; }
+  // ТЯГА quits and its new version opens the window again; if it's still here after a while,
+  // the restart didn't happen (the log says why) and the button can be clicked again.
+  updWait = Date.now() + 15000;
+  renderUpd();
+  act('/api/update', {}).then(function (r) {
+    if (!r.ok) { updWait = 0; if (r.error) $('msg').textContent = T(r.error); }
+    renderUpd();
+  });
+  setTimeout(renderUpd, 15050);
+};
 $('acct').onclick = function () {
   var L = state.login || {};
   if (!L.can) return;
@@ -1682,14 +1727,15 @@ $('acct').onclick = function () {
 // or not at all when the gap is too small for it (a narrow window).
 function placeSky() {
   var card = document.querySelector('.card.form'), c = card.getBoundingClientRect();
-  var l = document.querySelector('header .title').getBoundingClientRect().right, r = document.querySelector('header .hpair').getBoundingClientRect().left;
+  var t = document.querySelector('header .title'), l = t.getBoundingClientRect().right, r = document.querySelector('header .hpair').getBoundingClientRect().left;
   // As wide as the room between the name and the buttons allows (up to 230 px, 8 px clear of
   // each): a fixed 230 px hid it for good once the pin and language buttons took 1.5 px of it.
-  var w = Math.min(230, Math.floor(r - l - 16)), fits = c.width > 0 && w >= 150;
+  var w = Math.min(230, Math.floor(r - l - 16)), fits = c.width > 0 && w >= 140;
   card.style.setProperty('--sky', fits ? 'block' : 'none');
   if (fits) { card.style.setProperty('--skyw', w + 'px'); card.style.setProperty('--skyx', Math.round((l + r) / 2 - w / 2 - c.left) + 'px'); }
   // The faint sky over the whole header (header::before) leaves the gap to this one, and lies at its height.
   var hd = document.querySelector('header'), h = hd.getBoundingClientRect(), gl = Math.round((l + r) / 2 - w / 2 - h.left), hb = Math.round(r - h.left - 6);
+  hd.classList.toggle('up', t.classList.contains('up')); // (the clouds showed through the update button's tint)
   hd.style.setProperty('--tl', Math.round(l - h.left) + 'px'); hd.style.setProperty('--hb', hb + 'px');
   hd.style.setProperty('--gl', (fits ? gl : hb) + 'px'); hd.style.setProperty('--gr', (fits ? gl + w : hb) + 'px');
   hd.style.setProperty('--skyt', Math.round(c.top + 22 - h.top) + 'px');
@@ -1704,6 +1750,7 @@ function setText(e, t) { if (e.textContent !== t) e.textContent = t; }
 function render() {
   anim.kick();
   renderAcct();
+  renderUpd();
   $('pick').hidden = !state.canPick;
   var nf = (state.jobs || []).reduce(function (a, j) { return a + (j.status === 'done' ? j.files.length : 0); }, 0);
   // The list was all cleared: its header keeps its buttons while it fades (they vanished a frame

@@ -455,6 +455,9 @@ func loginCookies() string { return "chrome:" + loginProfile() }
 
 var findWindowEx = syscall.NewLazyDLL("user32.dll").NewProc("FindWindowExW")
 
+// desktopNotice: a notification that isn't about a download (update.go).
+var desktopNotice = trayBalloon
+
 // trayBalloon shows a Windows notification from ТЯГА's tray icon. Wails has no call for it,
 // so this finds the icon itself: Wails keeps it on a hidden message window of its window
 // class, with id 1 for the first (and only) tray icon. Windows says no to every other window.

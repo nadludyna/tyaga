@@ -334,7 +334,7 @@ func handler(token string) http.Handler {
 				mu.Lock()
 				defer mu.Unlock()
 				writeJSON(w, map[string]any{
-					"version": version, "ready": ready, "setup": status, "problem": problem,
+					"version": version, "update": updateReady(), "ready": ready, "setup": status, "problem": problem,
 					"out": outDir, "outName": folderName(outDir), "picked": outPicked, "canPick": pickFolder != nil,
 					"musicName": folderName(dirFor(true, lastLang)), "videoName": folderName(dirFor(false, lastLang)),
 					"jobs": jobs, "login": loginState(), "hidden": hidden,
@@ -430,6 +430,17 @@ func handler(token string) http.Handler {
 			return
 		case "/api/show": // a second launch: bring up the page of this one
 			showPage()
+		case "/api/update": // the window's "Update to vX": the same restart as the tray's (update.go)
+			switch {
+			case updateReady() == "":
+				writeJSON(w, map[string]string{"error": "There's no new version to update to."})
+			case downloading() > 0:
+				writeJSON(w, map[string]string{"error": "Wait for the downloads to finish, then update."})
+			default:
+				writeJSON(w, map[string]bool{"ok": true})
+				go func() { time.Sleep(200 * time.Millisecond); restartToUpdate() }() // let the answer reach the page first
+			}
+			return
 		case "/api/quit":
 			writeJSON(w, map[string]bool{"ok": true})
 			go func() { time.Sleep(200 * time.Millisecond); quit() }() // let the answer reach the page first

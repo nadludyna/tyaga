@@ -2,10 +2,10 @@ package main
 
 // ТЯГА updates itself. A minute after it starts, and then every 6 hours, it asks GitHub for its
 // latest release. A newer one is downloaded in the background into tyaga-data/update, checked
-// against the SHA-256 GitHub lists for the file, and unpacked there. The tray menu then offers
-// "Update to vX now", a restart into it (not while something downloads: that would stop it); if
-// that isn't clicked, the new version goes in at the next start (applyUpdate). A build without
-// a version (go run, the stand) never updates.
+// against the SHA-256 GitHub lists for the file, and unpacked there. A desktop notification says
+// so, and the window (over the motto) and the tray menu offer a restart into it (not while
+// something downloads: that would stop it); if that isn't clicked, the new version goes in at
+// the next start (applyUpdate). A build without a version (go run, the stand) never updates.
 
 import (
 	"archive/tar"
@@ -171,7 +171,8 @@ func checkUpdate() error {
 		upd.Lock()
 		upd.tag = rel.Tag
 		upd.Unlock()
-		logf("Update: ТЯГА %s is ready, it goes in at the next start (or Update now in the tray menu)", rel.Tag)
+		logf("Update: ТЯГА %s is ready, it goes in at the next start (or Update in the window or the tray menu)", rel.Tag)
+		updateNotice(rel.Tag)
 		return nil
 	}
 	return errors.New("the release " + rel.Tag + " has no " + name)
@@ -340,7 +341,20 @@ func waitGone(pid int) {
 	}
 }
 
-// restartToUpdate: the tray's "Update to vX now". The new version goes in place, everything
+// updateNotice says in a desktop notification that a new version is ready: the window and the
+// tray menu show it only to someone who looks there, and ТЯГА lives in the tray for weeks.
+func updateNotice(tag string) {
+	mu.Lock()
+	ru := lastLang == "ru"
+	mu.Unlock()
+	if ru {
+		desktopNotice("Вышла ТЯГА "+tag, "Обнови кнопкой в окне, или она обновится при следующем запуске.")
+	} else {
+		desktopNotice("ТЯГА "+tag+" is out", "Update with the button in the window, or it goes in at the next start.")
+	}
+}
+
+// restartToUpdate: "Update to vX" in the window or the tray. The new version goes in place, everything
 // stops as on Quit, and the new version starts. (Nothing waiting any more: a second launch of
 // ТЯГА put it in place already, so this restart just starts it.)
 func restartToUpdate() {

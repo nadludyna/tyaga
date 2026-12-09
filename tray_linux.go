@@ -204,6 +204,9 @@ func startTray() bool {
 	return true
 }
 
+// desktopNotice: a notification that isn't about a download (update.go).
+var desktopNotice = notify
+
 // notify shows a desktop notification from ТЯГА.
 func notify(title, text string) {
 	conn, err := dbus.SessionBus()

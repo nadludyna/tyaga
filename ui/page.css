@@ -382,6 +382,31 @@ button.chip{font-family:inherit}
 /* The name: solid, the motto small above it; the version is in the logo's hint. */
 html.app header .title{gap:2px}
 .title .motto{font-size:11.5px;line-height:1;font-weight:500;letter-spacing:.02em;color:var(--dim);text-box:trim-both cap alphabetic;padding-block:.3em;margin-block:-.3em}
+/* The version after the name; a downloaded update takes the motto's place as a tonal button
+   (docs/decisions.md). The two share a cell, and the button's margins keep that cell's height,
+   so the name doesn't move. */
+.nm{display:flex;align-items:baseline;gap:7px}
+.ver{font-size:11px;font-weight:500;line-height:1;color:var(--dim);letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ver:empty{display:none}
+.mt{display:grid;min-width:0}
+.mt>*{grid-area:1/1}
+.title .motto{transition:opacity .2s}
+.title.up .motto{opacity:0;visibility:hidden}
+.upd{display:none;justify-self:start;align-self:start;height:20px;margin:-9px 0 -11px;align-items:center;gap:5px;padding:0 10px 0 7px;border:0;border-radius:10px;background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--tonal);font:inherit;font-size:11.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap;text-align:left;cursor:pointer;transition:background .08s,transform .06s;app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag}
+.title.up .upd{display:flex;animation:updin .2s both}
+@keyframes updin{from{opacity:0}}
+.upd svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.upd:hover{background:color-mix(in srgb,var(--acc) 26%,transparent)}
+.upd:active{transform:scale(.96)}
+.upd[aria-disabled=true]{cursor:default;transform:none;background:color-mix(in srgb,var(--acc) 18%,transparent);color:color-mix(in srgb,var(--tonal) 55%,transparent)}
+/* Its label in a grid with every other one it can have ("Updating…", the other language): the
+   button keeps its width, so the sky beside it doesn't jump. */
+.upd .ul,.upd .us{display:grid;padding-top:3.5px}
+.upd .ul>*,.upd .us>*{grid-area:1/1;visibility:hidden}
+.upd .ul>.on,.upd .us>.on{visibility:visible}
+.upd .us{display:none}
+@media (max-width:560px){.upd .ul{display:none}.upd .us{display:grid}}
+@media (max-width:430px){.title.up .upd{display:none}}
 h1,html.app header h1{font-size:24px;line-height:1;letter-spacing:.08em;font-weight:800}
 /* Pin, language and theme: plain icons side by side (no frame, the owner), like the window buttons. */
 .hpair{margin-left:auto;align-self:flex-start;display:flex;gap:2px;app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag}
@@ -642,6 +667,8 @@ html.lang-swap :is([data-t],#goT,#qualT,#fmtT,#cutT,#dest>span,#lsum,.kind,.nums
    - a drop-down ends in a short wave with a little fish. Not the hints: a line of text that's
      there for a second, sized to fit at the window's edges. */
 html.app header::before{content:"";position:absolute;left:0;right:0;top:var(--skyt,14px);height:38px;z-index:-1;pointer-events:none;opacity:.7;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='38' viewBox='0 0 300 38'%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.4'%3E%3Cpath d='M18 30h34a7 7 0 0 0-3-13 9 9 0 0 0-17-3 7 7 0 0 0-13 4 6 6 0 0 0-1 12z' stroke-opacity='.26'/%3E%3Cpath d='M170 20h24a5 5 0 0 0-2-9 6 6 0 0 0-11-2 5 5 0 0 0-9 3 4 4 0 0 0-2 8z' stroke-opacity='.22'/%3E%3Cg stroke-opacity='.3'%3E%3Cpath d='M86 14c3-3 6-3 8 0c2-3 5-3 8 0'/%3E%3Cpath d='M112 24c2-2 4-2 5 0c1-2 3-2 5 0'/%3E%3Cpath d='M236 10c3-3 6-3 8 0c2-3 5-3 8 0'/%3E%3C/g%3E%3Cpath d='M60 35h12M214 34h16' stroke-opacity='.16'/%3E%3C/g%3E%3Cg fill='%23ff6b2c' fill-opacity='.28'%3E%3Ccircle cx='140' cy='6' r='1'/%3E%3Ccircle cx='280' cy='22' r='1.1'/%3E%3Ccircle cx='70' cy='4' r='.9'/%3E%3C/g%3E%3C/svg%3E") left -40px top 0/300px 38px repeat-x;-webkit-mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.45) 56px,rgba(0,0,0,.45) var(--tl,40%),#000 calc(var(--tl,40%) + 14px),#000 calc(var(--gl,50%) - 14px),transparent var(--gl,50%),transparent var(--gr,50%),#000 calc(var(--gr,50%) + 14px),#000 calc(var(--hb,60%) - 14px),transparent var(--hb,60%),transparent 100%);mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.45) 56px,rgba(0,0,0,.45) var(--tl,40%),#000 calc(var(--tl,40%) + 14px),#000 calc(var(--gl,50%) - 14px),transparent var(--gl,50%),transparent var(--gr,50%),#000 calc(var(--gr,50%) + 14px),#000 calc(var(--hb,60%) - 14px),transparent var(--hb,60%),transparent 100%)}
+/* With the update button over the motto the faint sky stays out of the way of it: only past the big one. */
+html.app header.up::before{-webkit-mask:linear-gradient(90deg,transparent var(--gr,50%),#000 min(calc(var(--gr,50%) + 14px),calc(var(--hb,60%) - 14px)),#000 calc(var(--hb,60%) - 14px),transparent var(--hb,60%));mask:linear-gradient(90deg,transparent var(--gr,50%),#000 min(calc(var(--gr,50%) + 14px),calc(var(--hb,60%) - 14px)),#000 calc(var(--hb,60%) - 14px),transparent var(--hb,60%))}
 .fly{padding-bottom:20px}
 .fly::after{content:"";position:absolute;left:8px;right:8px;bottom:4px;height:14px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14' viewBox='0 0 40 14'%3E%3Cpath d='M8 9c4-4 11-4 15 0-4 4-11 4-15 0zm-5-3.5 5 3.5-5 3.5z' fill='%23ff6b2c' fill-opacity='.24'/%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-opacity='.28' stroke-width='1'%3E%3Ccircle cx='28' cy='6' r='1.5'/%3E%3Ccircle cx='32' cy='3' r='1'/%3E%3C/g%3E%3C/svg%3E") left 22% bottom 0/40px 14px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='10' viewBox='0 0 132 10'%3E%3Cpath d='M0 5c22-4 44-4 66 0s44 4 66 0' fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-opacity='.24' stroke-width='1.4'/%3E%3C/svg%3E") left -30px bottom 0/132px 10px repeat-x;-webkit-mask:linear-gradient(90deg,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%);mask:linear-gradient(90deg,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%)}
 html.app[data-theme=light] header::before,html.app[data-theme=light] .fly::after{filter:drop-shadow(0 0 0 #c2410c)}
