@@ -385,3 +385,35 @@ func testHyprWindow(t *testing.T, lua bool) {
 		t.Error("the page's height should be kept for the next start")
 	}
 }
+
+// The launcher's icon lies next to the program, in no hidden folder: KDE's KRunner shows no icon
+// from one, and the data folder is hidden on Linux. The icon an older version wrote there goes.
+func TestDesktopIcon(t *testing.T) {
+	oldApp, oldData := appDir, dataDir
+	t.Cleanup(func() { appDir, dataDir = oldApp, oldData })
+	appDir = t.TempDir()
+	dataDir = filepath.Join(appDir, ".tyaga-data")
+	os.MkdirAll(dataDir, 0o755)
+	os.WriteFile(filepath.Join(dataDir, "icon.png"), []byte("old"), 0o644)
+
+	var icon string
+	for _, l := range strings.Split(desktopEntry(), "\n") {
+		if v, ok := strings.CutPrefix(l, "Icon="); ok {
+			icon = v
+		}
+	}
+	if want := filepath.Join(appDir, "tyaga.png"); icon != want {
+		t.Fatalf("Icon=%s, want %s", icon, want)
+	}
+	for _, part := range strings.Split(icon, string(filepath.Separator)) {
+		if strings.HasPrefix(part, ".") {
+			t.Errorf("the icon is in a hidden folder: %s", icon)
+		}
+	}
+	if b, err := os.ReadFile(icon); err != nil || !bytes.HasPrefix(b, []byte("\x89PNG")) {
+		t.Errorf("no PNG at %s (%v)", icon, err)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "icon.png")); !os.IsNotExist(err) {
+		t.Errorf("the old icon in the data folder is still there (%v)", err)
+	}
+}

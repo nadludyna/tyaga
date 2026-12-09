@@ -3,7 +3,9 @@ package main
 // Portable: everything ТЯГА keeps lives in one hidden folder next to the program, tyaga-data
 // (.tyaga-data on Linux, where a leading dot is what hides a folder).
 // Copy the program somewhere and it starts clean; delete the folder and nothing of ТЯГА is
-// left on the computer. What's in it, and why:
+// left on the computer. The one file outside it is tyaga.png, the launcher's icon, which
+// tyaga -desktop writes next to the program on Linux: KDE shows no icon from a hidden folder.
+// What's in the folder, and why:
 //
 //	bin\              ffmpeg and Deno, downloaded once (only if they aren't installed);
 //	bin\yt-dlp\       yt-dlp unpacked (it starts faster than the one-file one), kept up to
@@ -29,7 +31,6 @@ package main
 //	                  and on Linux the window's height, so it opens at the size it'll have
 //	update\           a new version of ТЯГА, downloaded and checked, waiting to go in at the
 //	                  next start (update.go); the program it replaced, until the start after
-//	icon.png          Linux: ТЯГА's icon for its launcher, written by tyaga -desktop
 //	window/           Linux: the window's browser profile (window_linux.go; the browser
 //	                  can't run without one); its caches are deleted at every start
 //	webkit/           Linux, ТЯГА's own window: WebKitGTK's data (the page's switches) and

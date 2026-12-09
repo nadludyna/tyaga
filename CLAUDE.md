@@ -20,7 +20,8 @@ are the way they are, and what was tried and rejected. Read both before changing
   `tyaga` only for file and module names; the User-Agent header and environment variables stay
   ASCII.
 - **Portable.** ТЯГА writes only to its hidden `tyaga-data` folder (`.tyaga-data` on Linux; next
-  to the exe, or in the project folder under `go run .`) and to the downloads folder. No AppData,
+  to the exe, or in the project folder under `go run .`) and to the downloads folder; the one
+  exception is the Linux launcher's icon, `tyaga.png` next to the program (`tyaga -desktop`). No AppData,
   no registry, no `%USERPROFILE%\.cache`, no `~/.config` or `~/.local`. Anything new it stores goes into `tyaga-data`, with a line explaining
   why in the comment at the top of `data.go`. WebView2, the Linux window's browser and the external
   tools default to AppData and the user profile: always pass them a folder explicitly (see
