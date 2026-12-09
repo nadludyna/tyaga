@@ -48,6 +48,9 @@ predictable):
    download, up to about five rows, then scrolls inside.
 4. Finished downloads are cleared, or the list is collapsed or expanded: the window shrinks or
    grows.
+5. A playlist's list of videos is opened or closed under its preview ("All tracks ▾"): the
+   window grows by it (six rows, the rest scroll) and shrinks back. The preview stays where it
+   is while the list slides open under it.
 
 Opening the quality, format or fragment drop-down, the folder menu or a tooltip, hovering, or
 changing an option never resizes the window. The pickers are flyouts over the preview card (they

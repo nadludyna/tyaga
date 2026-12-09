@@ -25,17 +25,19 @@ import (
 
 // Options are the switches on the page, the same for every link added together.
 type Options struct {
-	Mode     string `json:"mode"`     // "video" or "audio"
-	Format   string `json:"format"`   // audio: "m4a" or "mp3"
-	Quality  int    `json:"quality"`  // video: max height (4320 … 144), 0 = the best there is
-	Playlist bool   `json:"playlist"` // download the whole playlist if the link points to one
-	Split    bool   `json:"split"`    // audio: split into separate tracks by chapters
-	Edit     bool   `json:"edit"`     // video: H.264 + AAC for video editors
-	Merge    bool   `json:"merge"`    // playlist: glue everything into one file with chapters
-	Sponsors bool   `json:"sponsors"` // cut sponsor segments (and non-music parts of music videos)
-	From     string `json:"from"`     // fragment: download only from…to ("1:20", "0:45", "1:02:03"); empty = start/end
-	To       string `json:"to"`
-	Lang     string `json:"lang"` // the page's language: the Video / Audio folder is named in it
+	Mode     string   `json:"mode"`     // "video" or "audio"
+	Format   string   `json:"format"`   // audio: "m4a" or "mp3"
+	Quality  int      `json:"quality"`  // video: max height (4320 … 144), 0 = the best there is
+	Playlist bool     `json:"playlist"` // download the whole playlist if the link points to one
+	Split    bool     `json:"split"`    // audio: split into separate tracks by chapters
+	Edit     bool     `json:"edit"`     // video: H.264 + AAC for video editors
+	Merge    bool     `json:"merge"`    // playlist: glue everything into one file with chapters
+	Items    string   `json:"items,omitempty"`
+	Picked   []string `json:"picked,omitempty"` // the same videos by id: Items is found again from them when it starts (pickedItems) // playlist: only these of its videos ("1-3,5,9", yt-dlp's --playlist-items); empty = all
+	Sponsors bool     `json:"sponsors"`         // cut sponsor segments (and non-music parts of music videos)
+	From     string   `json:"from"`             // fragment: download only from…to ("1:20", "0:45", "1:02:03"); empty = start/end
+	To       string   `json:"to"`
+	Lang     string   `json:"lang"` // the page's language: the Video / Audio folder is named in it
 }
 
 // typeDir is where one download goes inside the downloads folder: Видео or Аудио (Video or Audio
@@ -166,6 +168,8 @@ type Job struct {
 
 	dir      string            // the folder it downloads into (typeDir), fixed when it starts
 	mix      bool              // a YouTube Mix: only the first mixLimit videos
+	finding  bool              // the playlist is being read again to find the picked videos (findPicked)
+	found    bool              // and they were found: Items is up to date
 	listName string            // the playlist's own name, for the finished row
 	failed   int               // how many errors yt-dlp reported (in a playlist: videos it skipped)
 	part     int               // video: 0 = the picture is downloading, 1 = the sound (a separate file)
@@ -362,6 +366,8 @@ func buildArgs(j *Job) []string {
 		args = append(args, "--yes-playlist")
 		if j.mix {
 			args = append(args, "--playlist-items", fmt.Sprintf("1:%d", mixLimit))
+		} else if j.Items != "" { // the videos picked on the page; progress counts only them
+			args = append(args, "--playlist-items", j.Items)
 		}
 	} else {
 		args = append(args, "--no-playlist")
@@ -953,9 +959,69 @@ func pump() {
 			return
 		}
 		if j.Status == "queued" && procs[j] == nil && !stillEnding(j) {
+			if len(j.Picked) > 0 && !j.found {
+				if !j.finding {
+					j.finding = true
+					go findPicked(j)
+				}
+				return // the queue's order stays: the next ones wait for this one
+			}
 			start(j)
 		}
 	}
+}
+
+// findPicked: the picked videos of a playlist were numbered by their places when it was looked
+// at; a video added at the top since (a channel's newest come first) moves them all down, and
+// the numbers would fetch other videos. So the playlist is read again right before it starts,
+// and the numbers are found from the videos themselves. Not read (no network, a list past
+// maxPick): the numbers from the page stand. None of them there any more: said, nothing fetched.
+func findPicked(j *Job) {
+	full, _, _ := classify(j.URL, true)
+	f := lookup(full, true)
+	mu.Lock()
+	j.finding, j.found = false, true
+	if f.Error == "" && len(f.Entries) > 0 {
+		if items := pickedItems(f.Entries, j.Picked); items != "" {
+			j.Items = items
+		} else if j.Status == "queued" {
+			j.Status, j.Error = "error", "The picked videos are no longer in the playlist."
+		}
+	}
+	mu.Unlock()
+	pump()
+}
+
+// pickedItems: the places (from 1) of the picked videos in the playlist as it is now, as
+// --playlist-items takes them ("1-3,5"); "" when none of them is in it.
+func pickedItems(es []Entry, picked []string) string {
+	var at []int
+	for i, e := range es {
+		if slices.Contains(picked, e.ID) {
+			at = append(at, i+1)
+		}
+	}
+	return itemRanges(at)
+}
+
+// itemRanges: ascending places as ranges, "1-3,5".
+func itemRanges(at []int) string {
+	var b strings.Builder
+	for i := 0; i < len(at); {
+		k := i
+		for k+1 < len(at) && at[k+1] == at[k]+1 {
+			k++
+		}
+		if b.Len() > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(strconv.Itoa(at[i]))
+		if k > i {
+			b.WriteString("-" + strconv.Itoa(at[k]))
+		}
+		i = k + 1
+	}
+	return b.String()
 }
 
 // stillEnding: another download of the same link and mode is still ending (cancelled, it is
@@ -1345,6 +1411,7 @@ func retryJob(id int) {
 			j.Progress, j.Speed, j.ETA, j.Size, j.Wait = 0, "", "", "", 0
 			j.Thumb, j.cover = "", nil // Cover (the counter) stays: the page asks for a new picture by it
 			j.redo = ""
+			j.found = false // the playlist may have changed since: its videos are found again
 			if j.List && j.Merge && len(j.paths) == 1 {
 				j.redo = j.paths[0] // the glued file: the new one, with what was missing, replaces it
 			}

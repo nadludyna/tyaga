@@ -505,6 +505,59 @@ const S = {
     const b = await pg.evaluate(() => state.jobs[state.jobs.length - 1]);
     expect(b.status === 'done' && b.files.length === 1 && b.files[0] === a, `Retry of one file: the same file (${a} → ${b.files.join(', ')})`);
   },
+  // A playlist's videos picked in its list (it opens under the preview): only the ticked ones
+  // download, counted among themselves; "As one file" glues only them; none ticked is said and
+  // nothing is added; videos added at the playlist's top in the meantime don't change which ones
+  // come; a mix (endless) has nothing to pick from.
+  picks: async () => {
+    const pick = async (link, keep) => {
+      await paste(link, 4000);
+      await pg.waitForSelector('.pv .chip.pick', { timeout: 30000 });
+      const h0 = await pg.evaluate(() => document.querySelector('.pvi').offsetHeight);
+      await pg.click('.pv .chip.pick'); await sleep(400);
+      expect(await pg.isVisible('.trkp.open .trks'), 'the list opens under the preview');
+      await pg.click('.trkp .lnk'); await sleep(200); // all ticked: "Untick all"
+      for (const i of keep) await pg.click(`.trkp .trk:nth-child(${i})`);
+      await sleep(200);
+      const chip = await pg.$eval('.pv .chip.pick .tw>span:not(.ghost)', c => c.textContent);
+      expect(chip === `${keep.length} of 31` || chip === `${keep.length} из 31`, `the chip counts the picked ones (${chip})`);
+      await pg.click('.pv .chip.pick'); await sleep(400);
+      const h1 = await pg.evaluate(() => document.querySelector('.pvi').offsetHeight);
+      expect(!(await pg.isVisible('.trkp .trks')) && h1 === h0, `the chip closes it, the preview as it was (${h0} → ${h1})`);
+    };
+    await pick('https://www.youtube.com/playlist?list=PLMANYTINYa' + R, [2, 3]);
+    await go(); await idle(200000);
+    let j = await pg.evaluate(() => state.jobs[state.jobs.length - 1]);
+    const names = j.files.map(f => f.split(/[\\/]/).pop());
+    expect(j.status === 'done' && j.items === '2-3' && names.length === 2 && /^02 /.test(names[0]) && /^03 /.test(names[1]), `only the picked two, in their places (${j.status}, ${j.items}: ${names.join(', ')})`);
+    expect(j.of === 2, `counted among themselves: of ${j.of}`);
+    await clean();
+    await pick('https://www.youtube.com/playlist?list=PLMANYTINYb' + R, [1, 2]);
+    await oneFile(); await go(); await idle(200000);
+    j = await pg.evaluate(() => state.jobs[state.jobs.length - 1]);
+    const fs = require('fs'), path = require('path'), out = await pg.evaluate(() => state.out);
+    const glued = j.files.length === 1 && fs.readdirSync(out, { recursive: true }).find(f => path.basename(String(f)) === j.files[0]);
+    const chapters = glued ? JSON.parse(require('child_process').execFileSync('ffprobe', ['-v', 'error', '-show_chapters', '-of', 'json', path.join(out, String(glued))]).toString()).chapters.length : -1;
+    expect(j.status === 'done' && j.files.length === 1 && chapters === 2, `as one file: the picked two glued, 2 chapters (${j.status}, ${chapters})`);
+    await clean();
+    const before = (await pg.evaluate(() => (state.jobs || []).length));
+    await pick('https://www.youtube.com/playlist?list=PLMANYTINYc' + R, []);
+    await go(); await sleep(800);
+    expect(/Nothing picked in the playlist|В плейлисте ничего не выбрано/.test(await msg()), `none ticked: said (${await msg()})`);
+    expect((await pg.evaluate(() => (state.jobs || []).length)) === before && /PLMANYTINYc/.test(await box()), 'nothing added, the link stays in the box');
+    await pg.fill('#links', ''); await pg.evaluate(() => addMsg(''));
+    await pick('https://www.youtube.com/playlist?list=PLMANYSHIFTTINY' + R, [2, 3]); // two new at the top once looked at
+    await go(); await idle(200000);
+    j = await pg.evaluate(() => state.jobs[state.jobs.length - 1]);
+    const shifted = j.files.map(f => f.split(/[\\/]/).pop());
+    expect(j.status === 'done' && j.items === '4-5' && shifted.length === 2 && shifted.every((f, i) => f.endsWith(`Night Drive 0${i + 2}.mp3`)), `found again where they moved (${j.status}, ${j.items}: ${shifted.join(', ')})`);
+    await clean();
+    await paste('https://www.youtube.com/watch?v=Ab3dEf5Gh7J&list=RDAb3dEf5Gh7J' + R, 4000);
+    await pg.waitForFunction(() => !/Looking at the link|Смотрю, что за ссылка/.test(document.getElementById('pv').textContent), null, { timeout: 30000 });
+    await pg.click('.pvseg button:last-child'); await sleep(400);
+    expect(!(await pg.$('.pv .chip.pick')), 'a mix: nothing to pick from');
+    await pg.fill('#links', ''); await sleep(500);
+  },
   // Clear finished while something downloads: the running one stays; Undo brings the rest back.
   clear: async () => {
     await paste(L('k1', 'TINY')); await go(); await idle();

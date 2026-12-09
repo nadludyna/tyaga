@@ -80,8 +80,13 @@ async function paste(pg, text) {
       await checks(pg, where, 'empty');
       await paste(pg, LINKS[2]);
       await checks(pg, where, 'a link pasted');
+      // A long playlist, its list of videos open (it scrolls, six rows in sight).
+      await paste(pg, 'https://www.youtube.com/playlist?list=PLMANYci');
+      await pg.waitForSelector('.pv .chip.pick', { timeout: 20000 });
+      await pg.click('.pv .chip.pick');
+      await checks(pg, where, 'a long playlist, its videos open');
       fake.update = 'v2.9.0';
-      await pg.waitForSelector('header .title.up', { timeout: 5000 });
+      await pg.waitForSelector('#updB:not([hidden])', { timeout: 5000 });
       await checks(pg, where, 'a new version ready');
       await ctx.close();
     }

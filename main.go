@@ -28,6 +28,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -516,8 +517,20 @@ func cleanOptions(o Options) Options {
 	if _, _, ok := cutRange(o.From, o.To); !ok {
 		o.From, o.To = "", ""
 	}
+	if !o.Playlist || len(o.Items) > 4000 || !itemsRe.MatchString(o.Items) {
+		o.Items = ""
+	}
+	if o.Items == "" || len(o.Picked) > maxPick || slices.ContainsFunc(o.Picked, func(id string) bool { return !videoIDRe.MatchString(id) }) {
+		o.Picked = nil
+	}
 	return o
 }
+
+// videoIDRe: a YouTube video's id.
+var videoIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
+
+// itemsRe: the picked videos of a playlist, numbers and ranges ("1-3,5,9"), nothing else.
+var itemsRe = regexp.MustCompile(`^[1-9][0-9]{0,4}(-[1-9][0-9]{0,4})?(,[1-9][0-9]{0,4}(-[1-9][0-9]{0,4})?)*$`)
 
 // isMedia: a file a player opens (what yt-dlp makes of a video or a song), not a program.
 func isMedia(path string) bool {
