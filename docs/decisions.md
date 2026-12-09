@@ -21,6 +21,9 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   (a leading dot is what hides a folder there); a visible `tyaga-data` from before is renamed.
   Rejected: AppData (it had silently grown to 519 MB), any fallback to the user profile. The
   Linux launcher is printed (`tyaga -desktop`) for the person to save, not installed.
+  Its icon, `tyaga.png`, is written next to the program, not into `.tyaga-data`: KDE's KRunner
+  shows no icon from a hidden folder. Rejected: the icon theme in `~/.local/share/icons` (the
+  usual place, but a file of ТЯГА outside its folder).
 - **English by default**, Russian via the globe button.
 
 ## Window

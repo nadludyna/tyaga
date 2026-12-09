@@ -854,15 +854,18 @@ func loginProfile() string { return filepath.Join(loginDir(), "Default") }
 // ---------------------------------------------------------------------------
 
 // desktopEntry is a .desktop file for this copy of ТЯГА: the program where it is, its icon
-// (written into tyaga-data for it), and the window's name, so the desktop knows the window is
-// this app's.
+// (written next to it), and the window's name, so the desktop knows the window is this app's.
+// The icon isn't in .tyaga-data: KDE's KRunner shows no icon from a hidden folder. The one older
+// versions wrote there goes.
 func desktopEntry() string {
 	exe, err := os.Executable()
 	if err == nil {
 		exe, _ = filepath.EvalSymlinks(exe)
 	}
-	icon := filepath.Join(dataDir, "icon.png")
-	os.WriteFile(icon, icoPNG(iconICO, 256), 0o644)
+	icon := filepath.Join(appDir, "tyaga.png")
+	if os.WriteFile(icon, icoPNG(iconICO, 256), 0o644) == nil {
+		os.Remove(filepath.Join(dataDir, "icon.png"))
+	}
 	// Exec's rules: inside double quotes \, ", ` and $ get a backslash, % is doubled; then the
 	// file's own string rules double every backslash.
 	quote := func(p string) string {
