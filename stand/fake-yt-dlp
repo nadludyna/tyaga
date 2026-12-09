@@ -11,6 +11,8 @@
 # picture; any other is the first one. A playlist link with MANY in it is a long one (31 songs,
 # the 7th private) for picking from; --playlist-items downloads only the picked ones, counted
 # among themselves (item 1 of 2) while playlist_index keeps their place, like the real one.
+# MANY with SHIFT: two new videos appear at its top once it has been looked at (a channel's
+# newest come first), so the picked ones are no longer where they were.
 import sys, os, time, json, random, subprocess
 a = sys.argv[1:]
 if '-U' in a or '--version' in a:
@@ -29,6 +31,12 @@ OST = [('Echo Point Nova OST', 'Amethyst', 'Ep1Amethyst'), ('Echo Point Nova OST
        ('Echo Point Nova OST', 'ultra violence', 'Ep3Ultra000')]
 # MANY: 31 songs; the 7th is private (yt-dlp lists it as "[Private video]", no length).
 MANY = [('Lazy Lizard', f'Night Drive {i:02d}', f'Mn{i:02d}abcdefg'[:11]) for i in range(1, 32)]
+PRIVATE = 'Mn07abcdefg'
+def many(link):
+    mark = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'fake-shift-' + ''.join(c for c in link if c.isalnum())[-40:])
+    if 'SHIFT' not in link: return MANY
+    if not os.path.exists(mark): open(mark, 'w').close(); return MANY
+    return [('Lazy Lizard', 'Brand New 1', 'NewTop0001a'), ('Lazy Lizard', 'Brand New 2', 'NewTop0002a')] + MANY
 def length(i, title): return 301 if title == 'Digital Love' else 200 + i * 7  # in a flat list
 # -J: what the link is, no download (inspect.go). Words in the link pick what it is like:
 # CHAP an album with 10 chapters (Music), SPON a video with ads (SponsorBlock, see inspect.go),
@@ -56,15 +64,16 @@ if '-J' in a:
     if 'FAIL' in link:
         print('ERROR: [youtube] FAILabcdefg: Video unavailable', file=sys.stderr); sys.exit(1)
     def entry(i, v, t):  # a flat entry as the real one gives it; a private video has no title or length
-        if 'MANY' in link and i == 7:
+        if v == PRIVATE:
             return {'_type': 'url', 'id': v, 'title': '[Private video]', 'duration': None, 'availability': None}
         return {'_type': 'url', 'id': v, 'title': t, 'duration': float(length(i, t)), 'availability': None}
     if '--flat-playlist' in a and 'list=' in link and 'OST' in link:
         print(json.dumps({'id': 'PLost', 'title': 'Echo Point Nova OST', 'playlist_count': len(OST),
                           'entries': [entry(i, v, f'Echo Point Nova OST - Track {i} - {t}') for i, (_, t, v) in enumerate(OST, 1)]})); sys.exit(0)
     if '--flat-playlist' in a and 'list=' in link and 'MANY' in link:
-        print(json.dumps({'id': 'PLmany', 'title': 'Night Drive', 'playlist_count': len(MANY),
-                          'entries': [entry(i, v, t) for i, (_, t, v) in enumerate(MANY, 1)]})); sys.exit(0)
+        L = many(link)
+        print(json.dumps({'id': 'PLmany', 'title': 'Night Drive', 'playlist_count': len(L),
+                          'entries': [entry(i, v, t) for i, (_, t, v) in enumerate(L, 1)]})); sys.exit(0)
     if '--flat-playlist' in a and 'list=' in link:
         print(json.dumps({'id': 'PLxyz', 'title': 'My Wife Is Drink Paint - a very long playlist name that goes on and on',
                           'playlist_count': 3, 'entries': [entry(1, 'Ab3dEf5Gh7J', 'Rotten Apple Juice'), entry(2, 'Kl9mNo1Pq3R', 'Digital Love'), entry(3, 'St5uVw7Xy9Z', 'Nice Little Penguin')]})); sys.exit(0)
@@ -95,8 +104,8 @@ def track(final, title, artist, i):  # "one file": --print after_move:TRACK|… 
     if any(x.startswith('after_move:') and 'TRACK|' in x for x in a):
         say('TRACK|' + json.dumps({'filepath': final, 'title': title, 'artist': artist, 'uploader': artist, 'playlist_title': listname, 'playlist_index': i}))
 ost = playlist and any('OST' in x for x in a)
-many = playlist and any('MANY' in x for x in a)
-items = OST if ost else MANY if many else SONGS if playlist else [('Pilotredsky', own(a[-1]), vid_of(a[-1]))] if own(a[-1]) else [song(a[-1]) or SONGS[0]]
+is_many = playlist and any('MANY' in x for x in a)
+items = OST if ost else many(a[-1]) if is_many else SONGS if playlist else [('Pilotredsky', own(a[-1]), vid_of(a[-1]))] if own(a[-1]) else [song(a[-1]) or SONGS[0]]
 # --playlist-items "1-3,5" (or a mix's "1:25"): only those, each keeping its place in the list.
 def picked(spec, count):
     keep = set()
@@ -109,7 +118,7 @@ if playlist and '--playlist-items' in a:
     keep = picked(a[a.index('--playlist-items') + 1], len(items))
     places = [i for i in places if i in keep]
 total_items, n = len(items), len(places)
-listname = 'Echo Point Nova OST' if ost else 'Night Drive' if many else 'My Wife Is Drink Paint - a very long playlist name that goes on and on'
+listname = 'Echo Point Nova OST' if ost else 'Night Drive' if is_many else 'My Wife Is Drink Paint - a very long playlist name that goes on and on'
 folder = os.path.join(out, listname) if playlist else out
 os.makedirs(folder, exist_ok=True)
 if playlist:
@@ -137,7 +146,7 @@ for k, i in enumerate(places, 1):
     if playlist: say(f'[download] Downloading item {k} of {n}')
     if f'youtube {vid}' in recorded:
         say(f'[download] {vid}: {title} has already been recorded in the archive'); continue
-    if (skip and i == 2) or (many and i == 7):
+    if (skip and i == 2) or vid == PRIVATE:
         say(f'[youtube] Extracting URL: https://www.youtube.com/watch?v={vid}')
         say(f'[youtube] {vid}: Downloading webpage'); time.sleep(0.5)
         say(f'ERROR: [youtube] {vid}: Private video. Sign in if you\'ve been granted access to this video', True)
@@ -232,4 +241,4 @@ for k, i in enumerate(places, 1):
         say('SONG|' + json.dumps({'filepath': final, 'artist': artist, 'title': title, 'album': None, 'uploader': 'VideoGameGut5' if ost else f'{artist} - Topic', 'playlist_title': listname if playlist else None, 'duration': 301 if title == 'Digital Love' else 200}))
     track(final, title, artist, i)
 if playlist: say(f'[download] Finished downloading playlist: {listname}')
-if skip or (many and 7 in places): sys.exit(1)
+if skip or any(items[i - 1][2] == PRIVATE for i in places): sys.exit(1)

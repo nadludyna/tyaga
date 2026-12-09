@@ -41,6 +41,7 @@ type Facts struct {
 // Entry is one video of a playlist, in the playlist's order (its number is its place, from 1):
 // the page lets the user untick some (Options.Items).
 type Entry struct {
+	ID    string  `json:"id"`
 	Title string  `json:"title"`
 	Dur   float64 `json:"dur,omitempty"`
 	Gone  bool    `json:"gone,omitempty"` // private or deleted: there's nothing to download
@@ -267,13 +268,14 @@ func listEntries(raw []json.RawMessage) []Entry {
 	var es []Entry
 	for _, r := range raw {
 		var e struct {
+			ID           string
 			Title        string
 			Duration     float64
 			Availability string
 		}
 		json.Unmarshal(r, &e)
 		gone := e.Availability == "private" || e.Title == "[Private video]" || e.Title == "[Deleted video]"
-		es = append(es, Entry{Title: e.Title, Dur: e.Duration, Gone: gone})
+		es = append(es, Entry{ID: e.ID, Title: e.Title, Dur: e.Duration, Gone: gone})
 	}
 	return es
 }

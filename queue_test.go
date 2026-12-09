@@ -153,4 +153,16 @@ func TestOnlyMediaAndKnownOptions(t *testing.T) {
 	if got := cleanOptions(Options{Items: "1-3"}).Items; got != "" {
 		t.Errorf("items without a playlist: %q", got)
 	}
+	o = cleanOptions(Options{Playlist: true, Items: "1-2", Picked: []string{"Ab3dEf5Gh7J", "Kl9mNo1Pq3R"}})
+	if len(o.Picked) != 2 {
+		t.Errorf("picked ids dropped: %v", o.Picked)
+	}
+	for _, bad := range [][]string{{"Ab3dEf5Gh7J", "--exec calc"}, {"short"}} {
+		if o := cleanOptions(Options{Playlist: true, Items: "1", Picked: bad}); o.Picked != nil {
+			t.Errorf("bad ids got through: %v", o.Picked)
+		}
+	}
+	if o := cleanOptions(Options{Playlist: true, Picked: []string{"Ab3dEf5Gh7J"}}); o.Picked != nil {
+		t.Errorf("ids without items: %v", o.Picked)
+	}
 }
