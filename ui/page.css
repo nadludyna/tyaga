@@ -610,6 +610,15 @@ html.app[data-theme=light] .card.form::before,html.app[data-theme=light] body.so
    sun (more sky: the owner), in the empty space between the name and the buttons. Still, like the reeds: drawn once. */
 html.app .card.form::before{content:"";position:absolute;top:22px;left:var(--skyx,180px);width:var(--skyw,230px);aspect-ratio:230/38;pointer-events:none;z-index:0;opacity:.8;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='340' height='56' viewBox='0 0 340 56'%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 44h56a10 10 0 0 0-4-19 14 14 0 0 0-26-5 11 11 0 0 0-20 6 9 9 0 0 0-6 18z' stroke-opacity='.34' stroke-width='1.5'/%3E%3Cpath d='M178 22h36a7 7 0 0 0-3-13 9 9 0 0 0-17-3 7 7 0 0 0-13 4 6 6 0 0 0-3 12z' stroke-opacity='.28' stroke-width='1.4'/%3E%3Cpath d='M232 50h26M240 54h14M80 52h18' stroke-opacity='.22' stroke-width='1.3'/%3E%3Cg stroke-opacity='.43' stroke-width='1.6' transform='translate(92 4)'%3E%3Cpath d='M14 26c6-6 12-6 15 0c3-6 9-6 15 0'/%3E%3Cpath d='M52 14c4-4 8-4 10 0c2-4 6-4 10 0'/%3E%3Cpath d='M2 40c3-3 6-3 8 0c2-3 5-3 8 0'/%3E%3C/g%3E%3Cg stroke-opacity='.36' stroke-width='1.4' transform='translate(174 -2)'%3E%3Ccircle cx='106' cy='30' r='8'/%3E%3Cpath d='M106 16v-4M106 44v4M92 30h-4M120 30h4M96 20l-3-3M116 20l3-3M96 40l-3 3M116 40l3 3'/%3E%3C/g%3E%3C/g%3E%3Cg fill='%23ff6b2c' fill-opacity='.36'%3E%3Ccircle cx='90' cy='10' r='1.3'/%3E%3Ccircle cx='150' cy='4' r='1.1'/%3E%3Ccircle cx='238' cy='14' r='1'/%3E%3Ccircle cx='330' cy='6' r='1.1'/%3E%3Ccircle cx='6' cy='12' r='1'/%3E%3C/g%3E%3C/svg%3E") 0 0/100% 100% no-repeat;display:var(--sky,none)}
 .input #links{width:100%;display:block}
+/* The box's × (it empties the box, previews and all): only while there's something in it, in the
+   corner, the text kept clear of it all the time (making room only then moved the text). */
+.input{position:relative}
+#links{padding-right:42px}
+.input .lx{position:absolute;top:7px;right:12px;margin:0;transition:opacity .12s,background .08s,color .08s,transform .06s}
+#links:placeholder-shown+.lx{opacity:0;pointer-events:none}
+/* Chromium's own placeholder grey, in both themes: WebKitGTK's (ТЯГА's GTK window) is near white
+   in the dark theme. */
+#links::placeholder{color:#757575}
 /* Even steps: links box, options, line, folder and Download, the card's edge: 14 px each. */
 html.app .card.form .opts{margin-top:14px}
 html.app .card.form:has(+#jobsCard:not([hidden])){clip-path:inset(-40px -40px 0 -40px);padding-bottom:14px}

@@ -181,6 +181,29 @@ const S = {
     await ctrlV(B);
     expect((await box()) === B + '\n', `Ctrl+V with the focus elsewhere puts the link in the box (${JSON.stringify(await box())})`);
   },
+  // The box's ×: there only while the box has something in it; a click empties the box and the
+  // previews go with the links; Ctrl+Z brings them back (the owner: no way to drop links added
+  // by mistake but deleting them by hand).
+  boxX: async () => {
+    const shown = () => pg.$eval('#linksX', b => getComputedStyle(b).opacity === '1' && getComputedStyle(b).pointerEvents !== 'none');
+    await pg.fill('#links', ''); await pg.dispatchEvent('#links', 'input'); await sleep(300);
+    expect(!(await shown()), 'no × in an empty box');
+    const A = L('x1', 'TINY'), B = L('x2', 'TINY');
+    await paste(A + '\n' + B, 2500);
+    expect(await shown(), 'the × shows once there are links');
+    const pvBefore = await pg.$$eval('#pv .pvi', e => e.length);
+    const at = await pg.$eval('#links', b => b.getBoundingClientRect().height);
+    await pg.click('#linksX'); await sleep(600);
+    expect((await box()) === '', `a click empties the box (${JSON.stringify(await box())})`);
+    expect(!(await shown()), 'and the × goes');
+    expect(pvBefore === 2 && (await pg.$$eval('#pv .pvi', e => e.length)) === 0, `the previews go with the links (${pvBefore} → ${await pg.$$eval('#pv .pvi', e => e.length)})`);
+    expect(await pg.$eval('#goN', e => e.hidden), 'Download no longer counts them');
+    expect(await pg.evaluate(() => document.activeElement.id === 'links'), 'the box keeps the focus, for the next link');
+    await pg.keyboard.press('Control+Z'); await sleep(500);
+    expect((await box()).trim().split('\n').length === 2, `Ctrl+Z brings the links back (${JSON.stringify(await box())})`);
+    expect(Math.abs((await pg.$eval('#links', b => b.getBoundingClientRect().height)) - at) < 1, 'the box is as tall as before');
+    await pg.fill('#links', ''); await pg.dispatchEvent('#links', 'input'); await sleep(300);
+  },
   // A link put into the middle of another one, or links stuck together: each its own, whole.
   // Ctrl+V goes through the page's paste handling; a link dragged in with the mouse doesn't
   // (a real drop, through Chromium's own drag and drop); a chat message can have them glued.
