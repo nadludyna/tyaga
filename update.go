@@ -1,6 +1,6 @@
 package main
 
-// ТЯГА updates itself. A minute after it starts, and then every 6 hours, it asks GitHub for its
+// ТЯГА updates itself. A few seconds after it starts, and then every 6 hours, it asks GitHub for its
 // latest release. A newer one is downloaded in the background into tyaga-data/update, checked
 // against the SHA-256 GitHub lists for the file, and unpacked there. A desktop notification says
 // so, and the window (next to the version) and the tray menu offer a restart into it (not while
@@ -114,12 +114,13 @@ func updateArchive(tag string) string {
 	return "tyaga-" + tag + "-" + runtime.GOOS + "-" + runtime.GOARCH + ext
 }
 
-// keepUpdated checks for a new version a minute after the start, then every 6 hours.
+// keepUpdated checks for a new version 3 seconds after the start (once the window is up), then
+// every 6 hours.
 func keepUpdated() {
 	if _, ok := semver(version); !ok {
 		return
 	}
-	time.Sleep(time.Minute)
+	time.Sleep(3 * time.Second)
 	for {
 		if err := checkUpdate(); err != nil {
 			logf("Update: %v", err)

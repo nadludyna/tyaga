@@ -132,7 +132,8 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   wave. Picked by the owner from three variants on the stand (the hook; a tonal Material 3
   Expressive menu with icons in tinted tiles, 34 px taller; both). Replaced a plain fish icon. The stand serves it too (`trayCommon`).
 - **ТЯГА updates itself from the tray** (the owner, 2026-12: downloading every release by hand
-  was a chore). A minute after start and every 6 hours it asks GitHub for the latest release;
+  was a chore). 3 seconds after start (a minute until 2026-12: the button seemed late after a
+  restart) and every 6 hours it asks GitHub for the latest release;
   a newer one is downloaded in the background into `tyaga-data/update`, checked against the
   SHA-256 GitHub lists for the file, and unpacked. The tray menu then has "Update to vX now",
   greyed while something downloads (the restart would stop it); not clicked, the new version goes
