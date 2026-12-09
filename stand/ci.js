@@ -32,8 +32,10 @@ async function open(browser, o) {
   // plays a new version downloaded (update.go).
   const fake = { version: 'v2.8.0' };
   await ctx.route('**/api/state*', async r => {
-    const res = await r.fetch();
-    r.fulfill({ response: res, json: Object.assign(await res.json(), fake) });
+    try {
+      const res = await r.fetch();
+      await r.fulfill({ response: res, json: Object.assign(await res.json(), fake) });
+    } catch (e) {} // the page was closed while it asked
   });
   const pg = await ctx.newPage();
   const where = `${o.theme} ${o.lang} ${o.width}px`;

@@ -401,11 +401,12 @@ html.app header .title{gap:2px}
 .upd[aria-disabled=true]{cursor:default;transform:none;background:color-mix(in srgb,var(--acc) 18%,transparent);color:color-mix(in srgb,var(--tonal) 55%,transparent)}
 /* Its label in a grid with every other one it can have ("Updating…", the other language): the
    button keeps its width, so the sky beside it doesn't jump. */
-.upd .ul,.upd .us{display:grid;padding-top:3.5px}
+.upd .ul,.upd .us{display:grid;padding-top:3px}
 .upd .ul>*,.upd .us>*{grid-area:1/1;visibility:hidden}
 .upd .ul>.on,.upd .us>.on{visibility:visible}
 .upd .us{display:none}
-@media (max-width:560px){.upd .ul{display:none}.upd .us{display:grid}}
+/* A narrow window squeezes the name's block to about 84 px: "Update" alone, no arrow. */
+@media (max-width:560px){.upd{padding:0 9px}.upd svg,.upd .ul{display:none}.upd .us{display:grid}}
 @media (max-width:430px){.title.up .upd{display:none}}
 h1,html.app header h1{font-size:24px;line-height:1;letter-spacing:.08em;font-weight:800}
 /* Pin, language and theme: plain icons side by side (no frame, the owner), like the window buttons. */

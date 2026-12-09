@@ -1680,8 +1680,9 @@ function renderUpd() {
   t.classList.toggle('up', !!u);
   if (b.dataset.k !== key) {
     b.dataset.k = key;
-    if (u) [['updL', 'Update to ' + u], ['updS', 'Update']].forEach(function (p) {
-      var box = $(p[0]), want = [p[1], 'Updating…'], shown = T(want[now ? 1 : 0]), was = LANG, words = [];
+    // (A narrow window has room only for "Update": while it restarts, the button is just greyed.)
+    if (u) [['updL', 'Update to ' + u, 'Updating…'], ['updS', 'Update']].forEach(function (p) {
+      var box = $(p[0]), want = p.slice(1), shown = T(want[now ? want.length - 1 : 0]), was = LANG, words = [];
       // All its labels, in both languages, lie in one grid cell: the button keeps its width. Only the one meant shows.
       ['en', 'ru'].forEach(function (l) { LANG = l; want.forEach(function (w) { words.push(T(w)); }); });
       LANG = was;
@@ -1730,7 +1731,7 @@ function placeSky() {
   var t = document.querySelector('header .title'), l = t.getBoundingClientRect().right, r = document.querySelector('header .hpair').getBoundingClientRect().left;
   // As wide as the room between the name and the buttons allows (up to 230 px, 8 px clear of
   // each): a fixed 230 px hid it for good once the pin and language buttons took 1.5 px of it.
-  var w = Math.min(230, Math.floor(r - l - 16)), fits = c.width > 0 && w >= 140;
+  var w = Math.min(230, Math.floor(r - l - 16)), fits = c.width > 0 && w >= 150;
   card.style.setProperty('--sky', fits ? 'block' : 'none');
   if (fits) { card.style.setProperty('--skyw', w + 'px'); card.style.setProperty('--skyx', Math.round((l + r) / 2 - w / 2 - c.left) + 'px'); }
   // The faint sky over the whole header (header::before) leaves the gap to this one, and lies at its height.
