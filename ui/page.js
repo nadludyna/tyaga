@@ -82,6 +82,8 @@ var RU = {
   "Unpin": "Открепить",
   "Change…": "Сменить…", "Music and Videos": "Музыка и Видео",
   'Audio goes to Music, video to Videos': 'Аудио — в «Музыку», видео — в «Видео»', 'Music': 'Музыка', 'Videos': 'Видео',
+  'Pick what to download from the playlist': 'Выбрать, что скачать из плейлиста',
+  'The picked videos are no longer in the playlist.': 'Выбранных видео в плейлисте больше нет.', 'Nothing picked in the playlist': 'В плейлисте ничего не выбрано',
   'Back to Music and Videos.': 'Снова в «Музыку» и «Видео».',
   "Close to tray": "Свернуть в трей",
   "Copy all files": "Копировать все файлы",
@@ -357,7 +359,23 @@ function plan(link, m) {
   o.sponsors = o.canAds ? (p.sponsors !== undefined ? p.sponsors : true) : !(f.ads === 0 && !junk);
   o.canMerge = o.whole;
   o.merge = o.whole && !!p.merge;
+  // Which of a playlist's videos: all of them unless some were unticked (trkChip). items: the rest,
+  // as yt-dlp's --playlist-items takes them ("1-3,5"); empty when it's all of them.
+  var n = o.whole && f.entries ? f.entries.length : 0;
+  o.canPick = n >= 2;
+  o.off = o.canPick && p.off ? p.off : [];
+  o.picked = n - o.off.length;
+  o.items = o.off.length ? pickRanges(n, o.off) : '';
   return o;
+}
+function pickRanges(n, off) {
+  var out = [], from = 0;
+  for (var i = 1; i <= n + 1; i++) {
+    var on = i <= n && off.indexOf(i) < 0;
+    if (on && !from) from = i;
+    if (!on && from) { out.push(from === i - 1 ? '' + from : from + '-' + (i - 1)); from = 0; }
+  }
+  return out.join(',');
 }
 function clockOf(s) { s = Math.round(s || 0); var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + pad(m) : m) + ':' + pad(s % 60); }
 function plural(n, one, few, many) { var a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; }
@@ -438,10 +456,10 @@ function renderPv() {
     var f = facts[link] || { looking: true }, o = plan(link), r = pvRows[link];
     seen[link] = 1;
     if (!r) {
-      r = pvRows[link] = { el: el('div', 'pvi'), pic: el('div', 'pvp'), t: el('div', 'pvt'), ch: el('div', 'pvch'), f: el('div', 'pvf'), c: el('div', 'pvc') };
+      r = pvRows[link] = { el: el('div', 'pvi'), pic: el('div', 'pvp'), t: el('div', 'pvt'), ch: el('div', 'pvch'), f: el('div', 'pvf'), c: el('div', 'pvc'), k: el('div', 'trkp') };
       var b = el('div', 'pvb');
       b.append(r.t, r.ch, r.f, r.c);
-      r.el.append(r.pic, b);
+      r.el.append(r.pic, b, r.k);
     }
     if (box.children[i] !== r.el) box.insertBefore(r.el, box.children[i] || null);
     var key = JSON.stringify([LANG, mode(), f, o, $('cutFrom').value, links.length]);
@@ -477,6 +495,7 @@ function renderPv() {
       });
       r.c.append(seg);
     }
+    if (o.canPick) r.c.append(trkChip(link, f, o, r));
     if (o.canSplit) r.c.append(pvChip(o.split, tr('Split into ' + f.chapters + ' tracks', 'Разбить на ' + f.chapters + ' ' + plural(f.chapters, 'трек', 'трека', 'треков')),
       'Split into tracks by chapters', function () { set('split', !o.split); }));
     if (o.canAds) r.c.append(pvChip(o.sponsors, f.ads > 0 ? tr('Cut the ads (' + clockOf(f.adsSec) + ')', 'Вырезать рекламу (' + clockOf(f.adsSec) + ')')
@@ -493,6 +512,8 @@ function renderPv() {
       }));
     // The row of switches keeps its place in both modes when the other mode has some ("split into
     // tracks" is audio's): switching audio and video never changes the window's height (rule 1b).
+    if (!o.canPick && r.open) trkOpen(link, false, true);
+    if (r.open) trkSync(link);
     var oo = plan(link, mode() === 'audio' ? 'video' : 'audio');
     r.c.hidden = !r.c.firstChild && !(oo.canSplit || oo.canAds);
     r.c.style.minHeight = !r.c.firstChild && !r.c.hidden ? '28px' : '';
@@ -500,8 +521,110 @@ function renderPv() {
   Object.keys(pvRows).forEach(function (l) { if (!seen[l]) { pvRows[l].el.remove(); delete pvRows[l]; } });
   box.hidden = !links.length;
   if (links.length) endFoldPv();
+  trkHold();
   capPv();
   $('empty').hidden = !!links.length || !document.body.classList.contains('solo');
+}
+// A playlist's videos, to untick the ones not wanted (the owner). "All tracks ▾" comes first in
+// its preview's row, "As one file" right after it (both about this playlist; pushed to the row's
+// end it left a hole between them), and opens the list right under the preview, inside it: it
+// stays with its playlist however many links there are, and the previews' box scrolls as it does
+// anyway. Six rows in sight, the rest scroll. Ticking redraws the chip;
+// the list itself stays as it is (and where it's scrolled to).
+function trkChip(link, f, o, r) {
+  var n = f.entries.length, b = el('button', 'chip pick' + (o.picked < n ? ' on' : ''));
+  b.type = 'button';
+  b.setAttribute('aria-expanded', !!r.open);
+  // One width whatever it says, in either language and mode: a new count never moves or wraps the row.
+  var words = el('span', 'tw');
+  words.append(el('span', '', o.picked < n ? tr(o.picked + ' of ' + n, o.picked + ' из ' + n) : mode() === 'audio' ? tr('All tracks', 'Все треки') : tr('All videos', 'Все видео')));
+  ['All tracks', 'Все треки', 'All videos', 'Все видео', n + ' of ' + n, n + ' из ' + n].forEach(function (t) { words.append(el('span', 'ghost', t)); });
+  b.append(words);
+  b.insertAdjacentHTML('beforeend', '<svg class="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>');
+  b.dataset.tip = 'Pick what to download from the playlist';
+  b.onclick = function () { trkOpen(link, !pvRows[link].open); };
+  return b;
+}
+function trkName(e) {
+  return e.title === '[Private video]' ? tr('Private video', 'Закрытое видео') : e.title === '[Deleted video]' ? tr('Deleted video', 'Удалённое видео') : e.title || '—';
+}
+// The list's rows, built when it first opens (and again if the playlist was looked at again).
+function trkFill(link, r) {
+  var es = facts[link].entries, inner = el('div', 'trkin'), head = el('div', 'fh'), list = el('div', 'trks');
+  r.kFor = es;
+  var all = el('button', 'lnk tw');
+  all.type = 'button';
+  all.append(el('span'), el('span', 'ghost'));
+  all.onclick = function () { var off = (picks[link] || {}).off || []; trkSet(link, off.length ? [] : es.map(function (e, i) { return i + 1; })); };
+  head.append(el('b', 'trv'), all);
+  es.forEach(function (e, i) {
+    var b = el('button', 'trk' + (e.gone ? ' gone' : ''));
+    b.type = 'button';
+    b.append(el('i', 'ck'), el('span', 'tn', i + 1), el('span', 'cn', trkName(e)), el('span', 'ct', e.dur ? clockOf(e.dur) : ''));
+    b.onclick = function () {
+      var off = ((picks[link] || {}).off || []).slice(), k = off.indexOf(i + 1);
+      if (k < 0) off.push(i + 1); else off.splice(k, 1);
+      trkSet(link, off.sort(function (a, z) { return a - z; }));
+    };
+    list.append(b);
+  });
+  // The arrows step through the rows, as in a list.
+  list.addEventListener('keydown', function (e) {
+    if (!/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key)) return;
+    var rows = [].slice.call(list.children), i = rows.indexOf(document.activeElement);
+    e.preventDefault();
+    i = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+    rows[i].focus();
+  });
+  inner.append(head, list);
+  r.k.innerHTML = '';
+  r.k.append(inner);
+  trkSync(link);
+}
+function trkSet(link, off) {
+  picks[link] = picks[link] || {};
+  picks[link].off = off;
+  syncBoxes();
+}
+// The rows' ticks and the header's words, from picks.
+function trkSync(link) {
+  var r = pvRows[link], f = facts[link];
+  if (!r || !f || !f.entries || r.kFor !== f.entries) return;
+  var off = (picks[link] || {}).off || [], n = f.entries.length;
+  r.k.querySelectorAll('.trk').forEach(function (b, i) { var on = off.indexOf(i + 1) < 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  setText(r.k.querySelector('.trv'), tr(n - off.length + ' of ' + n + ' picked', 'Выбрано ' + (n - off.length) + ' из ' + n));
+  var sw = r.k.querySelectorAll('.lnk>span'), none = !off.length;
+  setText(sw[0], none ? tr('Untick all', 'Снять все') : tr('Tick all', 'Выбрать все'));
+  setText(sw[1], none ? tr('Tick all', 'Выбрать все') : tr('Untick all', 'Снять все'));
+}
+// Opens and closes by sliding (0.2 s); the window grows at once and shrinks once it's closed.
+function trkOpen(link, on, now) {
+  var r = pvRows[link], f = facts[link];
+  if (!r || !!r.open === on) return;
+  r.open = on;
+  if (on && r.kFor !== f.entries) trkFill(link, r);
+  var chip = r.c.querySelector('.chip.pick');
+  if (chip) chip.setAttribute('aria-expanded', on);
+  clearTimeout(r.kT);
+  var done = function () { r.k.classList.remove('moving'); trkHold(); capPv(); fitLater(); };
+  trkHold(on);
+  if (now || still()) { r.k.classList.toggle('open', on); return done(); }
+  r.k.classList.add('moving');
+  void r.k.offsetHeight;
+  r.k.classList.toggle('open', on);
+  capPv();
+  r.kT = setTimeout(done, 230);
+}
+// With nothing in the list the preview sits in the middle of its area; a list opening under it
+// would push it up as the area outgrows its least height. While one is open (or sliding) the
+// preview is held where it was, and goes back to the middle once none is.
+function trkHold(opening) {
+  var area = $('area'), held = !!area.style.paddingTop;
+  if (opening && !held && document.body.classList.contains('solo')) {
+    var top = $('pv').offsetTop;
+    area.style.justifyContent = 'flex-start';
+    area.style.paddingTop = top + 'px';
+  } else if (!opening && held && !$('pv').querySelector('.trkp.open,.trkp.moving')) area.style.justifyContent = area.style.paddingTop = '';
 }
 // Three previews in sight at most and the top of the fourth, so it's plain there are more: the
 // rest scroll inside the box (the owner: ten links made the window as tall as the screen, and
@@ -812,12 +935,19 @@ function timeOf(id) {
   return n === null || isNaN(n) ? '' : clockOf(n);
 }
 
+// The picked videos by id: ТЯГА finds their places again when the download starts (the playlist
+// may have changed by then).
+function pickedIds(link, o) {
+  var es = (facts[link] || {}).entries;
+  if (!o.items || !es) return [];
+  return es.filter(function (e, i) { return e.id && o.off.indexOf(i + 1) < 0; }).map(function (e) { return e.id; });
+}
 // The switches for one link, for /api/add.
 function options(link) {
   var o = plan(link), cut = cutOn() && !o.whole;
   return {
     text: link, mode: mode(), format: format(), quality: +quality(), edit: $('edit').checked,
-    playlist: o.whole, split: o.split, merge: o.merge, sponsors: o.sponsors,
+    playlist: o.whole, split: o.split, merge: o.merge, sponsors: o.sponsors, items: o.items, picked: pickedIds(link, o),
     from: cut ? timeOf('cutFrom') : '', to: cut ? timeOf('cutTo') : '',
     lang: LANG, // the Video / Audio folder is named in the page's language
   };
@@ -835,12 +965,16 @@ function add() {
   // One left unfinished when ТЯГА closed ("Not finished") is resumed instead of added again.
   var on = {}, dup = [], resume = [], sent = 0;
   (state.jobs || []).forEach(function (j) {
-    var k = linkKey(j.url, j.list) + '|' + j.mode;
+    var k = linkKey(j.url, j.list) + '|' + j.mode + '|' + (j.items || '');
     if (j.status === 'queued' || j.status === 'running') on[k] = j;
     else if (j.status === 'cancelled' && j.stopped && !on[k]) on[k] = { resume: j };
   });
+  // A playlist with every video unticked: nothing to download, said instead.
+  var none = links.length;
+  links = links.filter(function (l) { var o = plan(l); return !o.canPick || o.picked > 0; });
+  none = none - links.length ? T('Nothing picked in the playlist') : '';
   links = links.filter(function (l) {
-    var k = linkKey(l, plan(l).whole) + '|' + mode();
+    var k = linkKey(l, plan(l).whole) + '|' + mode() + '|' + plan(l).items;
     // Still on its way from a click a moment ago (a double-click, Enter twice): the list
     // doesn't know it yet, and it came in two or three times.
     if (adding[k]) { sent++; return false; }
@@ -849,19 +983,19 @@ function add() {
     on[k] = true;
     return true;
   });
-  if (sent && !links.length && !resume.length && !dup.length) return; // the click before does it
+  if (sent && !links.length && !resume.length && !dup.length && !none) return; // the click before does it
   var dupText = !dup.length ? '' : dup.length > 1 ? T('Already in the list') + ': ' + dup.length
     : T('Already in the list') + ': ' + ((dup[0].title || knownTitle(dup[0].url) || '').replace(/^\[\d+\/\d+\] /, '') || dup[0].url.replace(/^https?:\/\/(www\.)?/, ''));
   var go = Promise.resolve({});
   resume.forEach(function (j) { go = go.then(function (r) { return r.error ? r : api('/api/retry', { id: j.id }); }); });
-  if (!links.length) { clearForm(); addMsg(dupText); if (resume.length) go.then(refresh, function () { $('msg').textContent = T(OFFLINE); }); return; }
-  var keys = links.map(function (l) { return linkKey(l, plan(l).whole) + '|' + mode(); });
+  if (!links.length) { if (!none) clearForm(); addMsg(none || dupText); if (resume.length) go.then(refresh, function () { $('msg').textContent = T(OFFLINE); }); return; }
+  var keys = links.map(function (l) { return linkKey(l, plan(l).whole) + '|' + mode() + '|' + plan(l).items; });
   keys.forEach(function (k) { adding[k] = true; });
   links.forEach(function (l) { go = go.then(function (r) { return r.error ? r : api('/api/add', options(l)); }); });
   // Until the list has them: the refresh after adding, or a failure.
   var done = function () { keys.forEach(function (k) { delete adding[k]; }); };
   go.then(function (r) {
-    addMsg(T(r.error) || dupText);
+    addMsg(T(r.error) || dupText || none);
     if (!r.error) { // a fragment is a one-off: the next link is whole again
       // The links that went to download aren't looked up any more: each look is a yt-dlp run
       // and a request to YouTube, next to the downloads, for nothing (the quick peek still
@@ -2103,7 +2237,7 @@ function windowFit() {
   // below the cards, so that's invisible) but shrinks only once it's all settled (each part
   // fits it again at its end): resizing the window every frame is what made it stutter.
   // (Also not while the list card is coming in: the room made ahead is given back after.)
-  if (n < innerHeight - 1 && ($('list').querySelector('.job.grow,.job.bye,.job.lining,.job.notemove') || /settle|folding/.test($('area').className) || Date.now() - comeAt < 600)) {
+  if (n < innerHeight - 1 && ($('list').querySelector('.job.grow,.job.bye,.job.lining,.job.notemove') || /settle|folding/.test($('area').className) || $('pv').querySelector('.trkp.moving') || Date.now() - comeAt < 600)) {
     if (Date.now() - comeAt < 600) setTimeout(fitLater, 650);
     return;
   }

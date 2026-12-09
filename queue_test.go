@@ -143,4 +143,26 @@ func TestOnlyMediaAndKnownOptions(t *testing.T) {
 	if o.Mode != "video" || o.Format != "m4a" || o.Quality != 0 || o.Lang != "ru" || o.From != "" || o.To != "" {
 		t.Errorf("unknown values got through: %+v", o)
 	}
+	// The picked videos go to yt-dlp as --playlist-items: only numbers and ranges, only for a list.
+	for items, want := range map[string]string{"1-3,5,9": "1-3,5,9", "12": "12", "0": "", "1,": "",
+		"1-3;rm": "", "--exec": "", "1:25": "", "-5": "", "1--3": "", "123456": ""} {
+		if got := cleanOptions(Options{Playlist: true, Items: items}).Items; got != want {
+			t.Errorf("items %q: got %q, want %q", items, got, want)
+		}
+	}
+	if got := cleanOptions(Options{Items: "1-3"}).Items; got != "" {
+		t.Errorf("items without a playlist: %q", got)
+	}
+	o = cleanOptions(Options{Playlist: true, Items: "1-2", Picked: []string{"Ab3dEf5Gh7J", "Kl9mNo1Pq3R"}})
+	if len(o.Picked) != 2 {
+		t.Errorf("picked ids dropped: %v", o.Picked)
+	}
+	for _, bad := range [][]string{{"Ab3dEf5Gh7J", "--exec calc"}, {"short"}} {
+		if o := cleanOptions(Options{Playlist: true, Items: "1", Picked: bad}); o.Picked != nil {
+			t.Errorf("bad ids got through: %v", o.Picked)
+		}
+	}
+	if o := cleanOptions(Options{Playlist: true, Picked: []string{"Ab3dEf5Gh7J"}}); o.Picked != nil {
+		t.Errorf("ids without items: %v", o.Picked)
+	}
 }

@@ -161,6 +161,22 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   text kept clear of it all the time (making room only then moved the text). The previews go with
   the links; the clearing is an undo step of its own, so Ctrl+Z brings them back. The placeholder
   keeps Chromium's grey in both themes: WebKitGTK's was near white in the dark one.
+- **A playlist's videos can be picked** (the owner: download a few of a long playlist, and glue
+  only those with "As one file"). "All tracks ▾" comes first in the playlist's preview row and
+  opens the list of its videos right under the preview, inside it; "As one file" comes right after
+  it (at the row's far end it left a hole between the two and looked like a switch for the whole
+  window). Six rows show, the rest scroll; the window grows while it's open (a fifth event in
+  `ui-principles.md` 1b). Unticking nothing sends nothing; none ticked adds nothing and says so.
+  The look (`-J --flat-playlist`) keeps the entries of a list up to 500 videos (`maxPick`: past
+  that it's taken whole); not for a mix, which is endless and capped anyway. The picked ones go
+  to yt-dlp as `--playlist-items` ("1-3,5"), so its count ("video 2 of 5") and `playlist_index`
+  (file names, the order of "one file") stay right. The numbers are found again from the videos'
+  ids right before the download starts (`findPicked`): a video added at the top since the look (a
+  channel's newest come first) moved them all and fetched the wrong ones. Rejected: a drop-down
+  over the window (it hung over the header, detached from its preview, and with several links
+  had nowhere sensible to open); `--match-filter` by id (yt-dlp then counts the skipped ones too,
+  "video 3 of 31"); "As one file" inside the list (a second choice of its own: hidden behind a
+  click, and its state unseen when the list is closed).
 - **The preview fills in each part as soon as it's available**: the thumbnail from the video id
   immediately, the title from YouTube's oEmbed (~0.25 s), the rest from yt-dlp, at most four in
   parallel (yt-dlp takes 5–10 s per link, 2.5 s just to start). Download pressed before that:

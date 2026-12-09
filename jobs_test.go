@@ -92,6 +92,16 @@ func TestBuildArgs(t *testing.T) {
 		t.Error("merge must ask yt-dlp for TRACK lines")
 	}
 
+	picked := &Job{URL: "https://www.youtube.com/playlist?list=PLx", List: true,
+		Options: Options{Mode: "audio", Playlist: true, Items: "1-3,5"}}
+	if got := value(buildArgs(picked), "--playlist-items"); got != "1-3,5" {
+		t.Errorf("picked videos: --playlist-items %q", got)
+	}
+	picked.mix = true
+	if got := value(buildArgs(picked), "--playlist-items"); got != "1:25" {
+		t.Errorf("a mix keeps its limit: --playlist-items %q", got)
+	}
+
 	audio := &Job{URL: "https://www.youtube.com/playlist?list=PLx", List: true,
 		Options: Options{Mode: "audio", Format: "mp3", Split: true, Merge: true, Sponsors: true}}
 	args = buildArgs(audio)
