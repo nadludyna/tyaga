@@ -4,11 +4,11 @@ package main
 
 // ТЯГА's tray icon on Linux, and what else it asks the desktop for over D-Bus:
 //   - the tray icon (StatusNotifierItem: waybar's tray in Omarchy, KDE, GNOME with the
-//     AppIndicator extension): a click opens the window; its menu says what's going on and has
-//     the window, the folder, cancelling the download and Quit (the desktop draws the menu: it
-//     can't be ТЯГА's own little page as on Windows); its tooltip shows the progress;
-//   - notifications (org.freedesktop.Notifications: mako in Omarchy);
+//     AppIndicator extension): a click opens the window; its menu has what the one on Windows
+//     has, in the same words (words.go), only the desktop draws it: it can't be ТЯГА's own little
+//     page; its tooltip shows the progress;
 //   - the folder dialog (the desktop portal's file chooser: the desktop's own dialog).
+// Notifications go the same way: notices_linux.go.
 
 import (
 	"bytes"
@@ -16,9 +16,9 @@ import (
 	"encoding/binary"
 	"fmt"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -63,41 +63,50 @@ func trayHost() bool {
 	return err == nil && has
 }
 
-// trayText is a tray or notification line in the page's language (lastLang).
-func trayText(en string) string {
-	mu.Lock()
-	ru := lastLang == "ru"
-	mu.Unlock()
-	if !ru {
-		return en
-	}
-	if t, ok := map[string]string{
-		"Open ТЯГА":                         "Открыть ТЯГУ",
-		"Open the folder":                   "Открыть папку",
-		"Choose a folder…":                  "Выбрать папку…",
-		"Cancel the download":               "Отменить загрузку",
-		"Quit":                              "Выйти",
-		"Done ✓":                            "Готово ✓",
-		"Failed":                            "Ошибка",
-		"Update to %s now":                  "Обновить до %s сейчас",
-		"Nothing downloading":               "Ничего не качается",
-		"Waiting for YouTube":               "Ждём YouTube",
-		"Starting":                          "Начинаем",
-		"ТЯГА is in the tray":               "ТЯГА в трее",
-		"Where should ТЯГА save downloads?": "Куда ТЯГЕ сохранять загрузки?",
-		"Downloads go on. Click the icon to open ТЯГА; Quit is in its menu.": "Загрузки идут. Нажмите на значок, чтобы открыть ТЯГУ; выход — в его меню.",
-	}[en]; ok {
-		return t
-	}
-	return en
-}
-
-// startTray shows the tray icon, if the desktop has a tray. Says whether it did.
-func startTray() bool {
-	if !trayHost() {
-		logf("No tray on this desktop: ТЯГА quits once its window is closed and nothing is downloading")
+// trayComes waits for the desktop to have a tray: ТЯГА may be started before the bar with it is, or
+// while the bar restarts. False: that can't be told.
+func trayComes() bool {
+	conn, err := dbus.SessionBus()
+	if err != nil {
 		return false
 	}
+	sig := make(chan *dbus.Signal, 4)
+	conn.Signal(sig)
+	defer conn.RemoveSignal(sig)
+	if err := conn.AddMatchSignal(dbus.WithMatchSender("org.freedesktop.DBus"), dbus.WithMatchMember("NameOwnerChanged"),
+		dbus.WithMatchArg(0, "org.kde.StatusNotifierWatcher")); err != nil {
+		return false
+	}
+	for !trayHost() { // (each signal may be about something else: this connection has others)
+		if _, ok := <-sig; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// startTray shows the tray icon, if the desktop has a tray, or as soon as it has one. Says whether it
+// did now.
+func startTray() bool {
+	if trayHost() {
+		return showTray()
+	}
+	logf("No tray on this desktop: ТЯГА quits once its window is closed and nothing is downloading")
+	go func() {
+		if trayComes() {
+			showTray()
+		}
+	}()
+	return false
+}
+
+func showTray() bool {
+	// Before the icon is there: the desktop is told only then what it's called (its id is the same
+	// every time, so that KDE remembers to show it), and that a click is for ТЯГА to handle (else
+	// waybar opens the menu on it).
+	systray.SetTitle("tyaga")
+	systray.SetOnTapped(openWindow)
+	systray.SetIcon(icoPNG(iconICO, 64))
 	ready := make(chan struct{})
 	start, _ := systray.RunWithExternalLoop(func() { close(ready) }, nil)
 	start()
@@ -107,40 +116,29 @@ func startTray() bool {
 		logf("Tray: not ready")
 		return false
 	}
-	systray.SetIcon(icoPNG(iconICO, 64))
-	systray.SetTitle("ТЯГА")
-	systray.SetTooltip(named())
-	systray.SetOnTapped(openWindow)
 
-	name := systray.AddMenuItem(named(), "")
-	name.Disable()
-	status := systray.AddMenuItem(trayText("Nothing downloading"), "")
-	status.Disable()
+	item := func() *systray.MenuItem { return systray.AddMenuItem("", "") } // its words come from show
+	status := item()
 	systray.AddSeparator()
-	open := systray.AddMenuItem(trayText("Open ТЯГА"), "")
-	folder := systray.AddMenuItem(trayText("Open the folder"), "")
-	pick := systray.AddMenuItem(trayText("Choose a folder…"), "")
-	cancel := systray.AddMenuItem(trayText("Cancel the download"), "")
-	cancel.Disable()
+	open, folder, pick, stop := item(), item(), item(), item()
 	systray.AddSeparator()
-	update := systray.AddMenuItem("", "") // shown once a new version is downloaded (update.go)
-	update.Hide()
-	quitItem := systray.AddMenuItem(trayText("Quit"), "")
+	update, quitItem := item(), item()
+	var resume atomic.Bool // stop says Resume now
 	go func() {
-		for {
+		for { // (a click that comes while this isn't waiting is lost, so nothing is done in here)
 			select {
 			case <-open.ClickedCh:
-				openWindow()
+				go openWindow()
 			case <-folder.ClickedCh:
-				mu.Lock()
-				dir := dirFor(lastAudio, lastLang)
-				mu.Unlock()
-				os.MkdirAll(dir, 0o755)
-				openFolder(dir)
+				go openLastFolder()
 			case <-pick.ClickedCh:
 				go chooseFolder()
-			case <-cancel.ClickedCh:
-				trayCommon("cancel")
+			case <-stop.ClickedCh:
+				if resume.Load() {
+					go trayCommon("resume")
+				} else {
+					go trayCommon("stop")
+				}
 			case <-update.ClickedCh:
 				go restartToUpdate()
 			case <-quitItem.ClickedCh:
@@ -148,81 +146,87 @@ func startTray() bool {
 			}
 		}
 	}()
-	go func() { // what's going on: the menu's top line and the tooltip, as the Windows tray has them
-		last := ""
+
+	// say gives an item its words ("": no such item now), and only when they change: after each
+	// change the desktop reads the menu again.
+	type look struct {
+		words string
+		on    bool
+	}
+	looks := map[*systray.MenuItem]look{}
+	say := func(m *systray.MenuItem, words string, on bool) {
+		now := look{words, on}
+		was, known := looks[m]
+		if known && was == now {
+			return
+		}
+		looks[m] = now
+		if words == "" {
+			m.Hide()
+			return
+		}
+		m.SetTitle(strings.ReplaceAll(words, "_", "__")) // (one _ isn't shown: it marks the item's key)
+		if on && m.Disabled() {
+			m.Enable()
+		} else if !on && !m.Disabled() {
+			m.Disable()
+		}
+		if was.words == "" {
+			m.Show()
+		}
+	}
+	tip := ""
+	show := func() {
+		t := trayStatus()
+		line := trayLine(t)
+		if line == "" {
+			line = trayText("Nothing is downloading")
+		}
+		say(status, line, false)
+		say(open, trayText("Open ТЯГА"), true)
+		say(folder, trayText("Open the folder"), true)
+		say(pick, trayText("Another folder…"), true)
+		words, back := trayStop(t)
+		resume.Store(back)
+		say(stop, words, true)
+		upd := ""
+		if t.Update != "" {
+			upd = fmt.Sprintf(trayText("Update to %s now"), t.Update)
+		}
+		// Not while something downloads: the restart would stop it (the new version goes in at the
+		// next start anyway).
+		say(update, upd, t.Busy == 0)
+		say(quitItem, trayText("Quit ТЯГА"), true)
+		if now := trayTip(t); now != tip {
+			tip = now
+			systray.SetTooltip(tip)
+			systray.SetTitle(noMarkup.Replace(tip))
+		}
+	}
+	show()
+	go func() {
 		for range time.Tick(700 * time.Millisecond) {
-			t := trayStatus()
-			line := trayText("Nothing downloading")
-			switch {
-			case t.Title == "":
-			case t.Wait > 0 && t.Item <= 0:
-				line = trayText("Waiting for YouTube") + " · " + t.Title
-			case t.Item <= 0:
-				line = trayText("Starting") + " · " + t.Title
-			default:
-				line = strconv.Itoa(int(t.Item)) + "% · " + t.Title
-			}
-			upd := ""
-			if t.Update != "" {
-				upd = fmt.Sprintf(trayText("Update to %s now"), t.Update)
-			}
-			labels := strings.Join([]string{line, trayText("Open ТЯГА"), trayText("Open the folder"), trayText("Choose a folder…"),
-				trayText("Cancel the download"), trayText("Quit"), fmt.Sprint(t.Busy > 0), upd}, "\n")
-			if labels == last {
-				continue
-			}
-			last = labels
-			status.SetTitle(line)
-			open.SetTitle(trayText("Open ТЯГА"))
-			folder.SetTitle(trayText("Open the folder"))
-			pick.SetTitle(trayText("Choose a folder…"))
-			cancel.SetTitle(trayText("Cancel the download"))
-			quitItem.SetTitle(trayText("Quit"))
-			// Not while something downloads: the restart would stop it (it goes in at the next
-			// start anyway).
-			if upd == "" {
-				update.Hide()
-			} else {
-				update.SetTitle(upd)
-				update.Show()
-				if t.Busy > 0 {
-					update.Disable()
-				} else {
-					update.Enable()
-				}
-			}
-			if t.Title != "" {
-				cancel.Enable()
-				systray.SetTooltip("ТЯГА · " + line)
-			} else {
-				cancel.Disable()
-				systray.SetTooltip(named())
-			}
+			show()
 		}
 	}()
 	trayOn.Store(true)
 	return true
 }
 
-// desktopNotice: a notification that isn't about a download (update.go).
-var desktopNotice = notify
+// noMarkup: waybar shows the icon's title as its tooltip, and up to version 0.15 reads it as
+// markup, which a bare & or < in a song's name breaks.
+var noMarkup = strings.NewReplacer("&", "＆", "<", "‹")
 
-// notify shows a desktop notification from ТЯГА.
-func notify(title, text string) {
-	conn, err := dbus.SessionBus()
-	if err != nil {
-		return
-	}
-	call := conn.Object("org.freedesktop.Notifications", "/org/freedesktop/Notifications").Call(
-		"org.freedesktop.Notifications.Notify", 0, "ТЯГА", uint32(0), "", title, text, []string{},
-		map[string]dbus.Variant{}, int32(-1))
-	if call.Err != nil {
-		logf("Notification: %v", call.Err)
-	}
+// portal is the connection of the folder dialog that's open.
+var portal struct {
+	sync.Mutex
+	conn *dbus.Conn
 }
 
 // portalFolder asks for the downloads folder with the desktop's own folder dialog, through the
-// desktop portal. "" when nothing was picked (or there's no portal).
+// desktop portal. "" when nothing was picked (or there's no portal). Asked again while the dialog is
+// open, it shows it anew: the old one may be on another workspace. The portal takes a dialog away as the
+// connection it was asked for on goes.
 func portalFolder() string {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
@@ -230,13 +234,24 @@ func portalFolder() string {
 		return ""
 	}
 	defer conn.Close()
+	portal.Lock()
+	if portal.conn != nil {
+		portal.conn.Close()
+	}
+	portal.conn = conn
+	portal.Unlock()
 	// The answer comes as a signal on a request object whose name can be worked out ahead
 	// (handle_token): listen first, so it can't come before ТЯГА listens.
 	token := "tyaga" + strconv.FormatInt(time.Now().UnixNano(), 36)
 	sender := strings.ReplaceAll(strings.TrimPrefix(conn.Names()[0], ":"), ".", "_")
 	req := dbus.ObjectPath("/org/freedesktop/portal/desktop/request/" + sender + "/" + token)
-	if err := conn.AddMatchSignal(dbus.WithMatchObjectPath(req), dbus.WithMatchInterface("org.freedesktop.portal.Request"),
-		dbus.WithMatchMember("Response")); err != nil {
+	err = conn.AddMatchSignal(dbus.WithMatchObjectPath(req), dbus.WithMatchInterface("org.freedesktop.portal.Request"),
+		dbus.WithMatchMember("Response"))
+	if err == nil { // and that the portal has ended: then no answer will come
+		err = conn.AddMatchSignal(dbus.WithMatchSender("org.freedesktop.DBus"), dbus.WithMatchMember("NameOwnerChanged"),
+			dbus.WithMatchArg(0, "org.freedesktop.portal.Desktop"))
+	}
+	if err != nil {
 		logf("The folder dialog: %v", err)
 		return ""
 	}
@@ -255,6 +270,10 @@ func portalFolder() string {
 		return ""
 	}
 	for s := range sig {
+		if s.Name == "org.freedesktop.DBus.NameOwnerChanged" && len(s.Body) == 3 && s.Body[2] == "" {
+			logf("The folder dialog: the desktop portal has ended")
+			return ""
+		}
 		if s.Path != req || len(s.Body) < 2 {
 			continue
 		}

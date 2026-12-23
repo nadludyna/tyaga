@@ -8,6 +8,7 @@ package main
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -85,25 +86,42 @@ func editJob(id int, title, artist string) string {
 		mu.Unlock()
 		return ""
 	}
-	_, suffix, cut := j.cut()
-	video, merged := j.Mode == "video", j.List && j.Merge
-	cut = cut && !j.List // only a single video is cut (buildArgs)
+	_, suffix, _ := j.cut()
+	cut := j.cuts() && j.chapter == nil // (one that's a chapter has its name, not its times)
+	video, merged := j.Mode == "video", j.merges()
 	j.editing = true
+	work, leaving := j.work, maps.Clone(dropped)
 	mu.Unlock()
+
+	// It's rewritten in a working folder (temp). A finished row has none any more, so it gets one for this:
+	// if ТЯГА is closed in the middle, the next start deletes it.
+	var err error
+	there, _ := workThere(work)
+	if !there {
+		work, err = newWork(filepath.Dir(path), leaving)
+		mu.Lock()
+		j.work = work
+		mu.Unlock()
+	}
 
 	msg, to := "", path
 	switch {
 	case !fileExists(path):
-		msg = "The file isn't there any more: it was moved or deleted."
-	case !retagFile(path, map[string]string{"artist": artist, "title": title}, video):
+		msg = saidFileGone
+	case err != nil || !retagFile(work, path, map[string]string{"artist": artist, "title": title}, video):
 		msg = failed
 	default:
 		to = renamed(path, title, artist, suffix, cut, video && !merged)
 	}
 
+	glued := gluedAt(to)
+	defer deleteDropped() // (once mu is let go)
 	mu.Lock()
 	defer mu.Unlock()
 	j.editing = false
+	if !there {
+		j.dropWork()
+	}
 	if msg != "" {
 		return msg
 	}
@@ -116,25 +134,27 @@ func editJob(id int, title, artist string) string {
 		j.songs[to] = s
 	}
 	j.paths[0], j.Files[0] = to, filepath.Base(to)
-	archiveMoved(path, to)
-	j.Tags = &fileTag{Artist: artist, Title: title}
-	j.Title = title
-	if artist != "" {
-		j.Channel = artist // the row says whose it is
+	if j.glued != nil && j.glued.Path == path { // Retry replaces it still
+		j.glued = glued
+	}
+	if id, ok := j.mine[path]; ok {
+		delete(j.mine, path)
+		j.mine[to] = id
+	}
+	j.Tags, j.Bytes = &fileTag{Artist: artist, Title: title}, sizeOf(j.paths)
+	j.Title, j.Channel = title, artist // the row says whose it is
+	if j.List {
+		j.ListTitle = title // the row goes by this one
 	}
 	logf("Edited: %s", filepath.Base(to))
 	return ""
 }
 
 // renamed gives an edited file the name a download would have given it: "Artist - Song" (a
-// video: its title alone), a playlist's file keeps its number, a cut piece its times. A song
-// split by chapters keeps its name: the folder of its tracks is named after it. Returns where
+// video: its title alone), a playlist's file keeps its number, a cut piece its times. Returns where
 // the file is now; if it can't be renamed, where it was.
 func renamed(path, title, artist, suffix string, cut, titleOnly bool) string {
 	dir, base, ext := filepath.Dir(path), filepath.Base(path), filepath.Ext(path)
-	if st, err := os.Stat(strings.TrimSuffix(path, ext)); err == nil && st.IsDir() {
-		return path
-	}
 	name := fileSafe(title)
 	if name == "" {
 		return path // a title of dots and spaces alone names no file
@@ -150,22 +170,12 @@ func renamed(path, title, artist, suffix string, cut, titleOnly bool) string {
 	if name == "" || name+ext == base {
 		return path
 	}
-	// What was typed never takes the file out of its folder (fileSafe has no slashes left in it):
-	// checked on the name asked for and on the free one found for it.
-	folder := filepath.Clean(dir) + string(os.PathSeparator)
-	to := filepath.Join(dir, name+ext)
-	if !strings.HasPrefix(to, folder) || filepath.Dir(to)+string(os.PathSeparator) != folder {
+	// What was typed never takes the file out of its folder (fileSafe has no slashes left in it).
+	if filepath.Dir(filepath.Join(dir, name+ext)) != filepath.Clean(dir) {
 		return path
 	}
-	// Only the letters' case changed, on a disk that doesn't tell them apart (Windows): the name
-	// is taken by this very file, not by another one.
-	if a, err := os.Stat(path); err != nil || !sameFile(a, to) {
-		to = freeName(filepath.Join(dir, name), ext)
-		if !strings.HasPrefix(to, folder) || filepath.Dir(to)+string(os.PathSeparator) != folder {
-			return path
-		}
-	}
-	if os.Rename(path, to) != nil {
+	to, _, err := give(path, dir, name, ext, func(to string) { archiveMoved(path, to) }, nil)
+	if err != nil {
 		return path
 	}
 	// The timed lyrics next to it (putLyrics) go with it: players find them by the song's name.

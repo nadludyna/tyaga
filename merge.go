@@ -1,7 +1,9 @@
 package main
 
 // Gluing a downloaded playlist into one file: one long audio or video with chapters,
-// one chapter per playlist item (named after the video).
+// one chapter per playlist item (named after the video). It all happens in the row's working
+// folder: only the glued file comes out of there. Pieces that were downloaded as separate files
+// before (the archive knows them) are only read.
 //
 // If every item has the same format (codec, resolution, sample rate…), the pieces are stuck
 // together as they are, without re-encoding: fast and lossless. Otherwise everything is
@@ -9,6 +11,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,7 +34,7 @@ type track struct {
 	Uploader      string `json:"uploader"`
 	PlaylistTitle string `json:"playlist_title"`
 	Index         int    `json:"playlist_index"`
-	keep          bool   // it was in the folder before (downloaded as separate files): not deleted once glued
+	keep          bool   // another download's file (the same playlist's, as separate files): it stays once glued
 }
 
 // who is the track's artist: the artist tag, otherwise the channel.
@@ -109,8 +112,9 @@ var albumKindRe = regexp.MustCompile(`(?i)^(Album|EP|Single|Mixtape|Compilation|
 
 // fileSafe makes a name usable as a file name on Windows and Linux: no characters Windows
 // refuses, no name it keeps for a device (CON, NUL, COM1…, also as "CON.mp3"), and at most 150
-// characters and 180 bytes, so that with " (2)", the extension and a "~show-…" temporary name it
-// stays under the 255 bytes a Linux disk allows (150 Cyrillic letters are 300).
+// characters and 180 bytes, so that with " (2)" and the extension it
+// stays under the 255 bytes a Linux disk allows (150 Cyrillic letters are 300). On Linux not a
+// hidden one either (visible).
 func fileSafe(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if strings.ContainsRune(`<>:"/\|?*`, r) || r < 32 {
@@ -131,7 +135,7 @@ func fileSafe(s string) string {
 	if reservedName.MatchString(strings.TrimSpace(stem)) {
 		s = strings.TrimSpace(stem) + "_" + s[len(stem):]
 	}
-	return s
+	return visible(s)
 }
 
 var reservedName = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$`)
@@ -225,36 +229,34 @@ func concatEscape(s string) string {
 	return strings.ReplaceAll(s, "'", `'\''`)
 }
 
-// freeName returns path, or "path (2)", "path (3)"… if the file already exists.
-func freeName(base, ext string) string {
-	p := base + ext
-	for i := 2; fileExists(p); i++ {
-		p = fmt.Sprintf("%s (%d)%s", base, i, ext)
-	}
-	return p
-}
-
-// mergePlaylist glues the downloaded items of job j into one file and deletes the pieces it
-// downloaded (the ones that were in the folder before stay).
-// Returns the path of the new file.
+// mergePlaylist glues the pieces of job j's playlist into one file, moves it into the downloads
+// folder and deletes the pieces that are the job's own. Returns the path of the new file.
 func mergePlaylist(j *Job, tracks []track) (string, error) {
 	ffprobe := ffprobePath()
 	if ffprobe == "" {
 		return "", errors.New("ffprobe not found (it comes with ffmpeg)")
 	}
 
-	// Playlist order, whatever order yt-dlp reported them in (the ones that were already
-	// downloaded before may come first).
+	// Playlist order, whatever order yt-dlp reported them in.
 	tracks = slices.Clone(tracks)
 	slices.SortStableFunc(tracks, func(a, b track) int { return a.Index - b.Index })
 
 	var infos []probeInfo
-	var kept []track
+	var kept, broken []track
 	var total float64
+	unread := ""
 	for _, t := range tracks {
 		info, err := probe(ffprobe, t.Filepath)
 		if err != nil {
-			continue // a broken or missing piece is skipped instead of breaking the whole thing
+			// A broken or missing piece is skipped instead of breaking the whole thing.
+			broken = append(broken, t)
+			unread = cmp.Or(unread, fmt.Sprintf("ERROR: %s can't be read: %v", filepath.Base(t.Filepath), err))
+			continue
+		}
+		if t.Title == "" && t.Artist == "" { // downloaded before: what it is, only the file itself says
+			if tag := fileTags(t.Filepath, ""); tag != nil {
+				t.Title, t.Artist = tag.Title, tag.Artist
+			}
 		}
 		infos, kept = append(infos, info), append(kept, t)
 		total += info.duration
@@ -264,13 +266,22 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 	}
 	tracks = kept
 
-	// The pieces lie in the playlist folder; the glued file goes next to the folder, with the same name.
-	dir := filepath.Dir(tracks[0].Filepath)
+	mu.Lock()
+	home, dir, old, title := j.dir, j.work, j.glued, j.ListTitle
+	mu.Unlock()
+	if dir == "" {
+		dir = home // (inPlace)
+	}
+	folder := filepath.Base(filepath.Dir(tracks[0].Filepath)) // the playlist's, with the pieces
 	ext := filepath.Ext(tracks[0].Filepath)
 	// Tags and chapters: one chapter per piece, named after the video.
-	title := tracks[0].PlaylistTitle
-	if title == "" || title == "NA" {
-		title = filepath.Base(dir)
+	for _, t := range tracks {
+		if title == "" && t.PlaylistTitle != "NA" {
+			title = t.PlaylistTitle
+		}
+	}
+	if title == "" {
+		title = folder
 	}
 	artist := albumArtist(tracks)
 	// The file and its title: the artists first, then the name, what it is at the very end
@@ -290,35 +301,11 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 	if artist != "" {
 		base = artist + " - " + full
 	}
-	if base = fileSafe(base); base == "" {
-		base = filepath.Base(dir)
+	if base = fileSafe(wide.Replace(base)); base == "" {
+		base = folder
 	}
-	// Two playlists of the same name can be glued at the same time (two downloads run at once):
-	// the name is taken at once with an empty file (gone again if the gluing fails), and the
-	// working files carry the download's number, so neither picks up the other's.
-	out := freeName(filepath.Join(filepath.Dir(dir), base), ext)
-	// Retry of a playlist glued before: the new file takes the old one's place, not "Name (2)".
-	mu.Lock()
-	redo := j.redo
-	mu.Unlock()
-	if redo != "" && filepath.Dir(redo) == filepath.Dir(dir) && strings.EqualFold(filepath.Ext(redo), ext) && fileExists(redo) {
-		out = redo
-	}
-	for i := 0; i < 20 && out != redo; i++ {
-		f, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-		if err == nil {
-			f.Close()
-			break
-		}
-		out = freeName(filepath.Join(filepath.Dir(dir), base), ext)
-	}
-	defer func() {
-		if st, err := os.Stat(out); err == nil && st.Size() == 0 {
-			os.Remove(out)
-		}
-	}()
-	work := fmt.Sprintf("~%d-", j.ID)
-	tmp := filepath.Join(filepath.Dir(dir), work+filepath.Base(out)) // same extension: ffmpeg picks the format by it
+	work := fmt.Sprintf("~%d-", j.ID)           // what's on the way (the number is for inPlace: there it isn't in a folder of its own)
+	tmp := filepath.Join(dir, work+"glued"+ext) // same extension: ffmpeg picks the format by it
 	title = full
 	// Cover: from the first track that has one (a track whose thumbnail failed has none).
 	cover := ""
@@ -353,9 +340,17 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 	}
 	defer os.Remove(meta)
 
-	// step runs one ffmpeg command. Its progress counts from `done` seconds out of `total`,
-	// so the bar goes smoothly through all the steps.
-	step := func(args []string, label string, done float64) error {
+	// say puts what's being done on the row, in the place of what it said before.
+	say := func(what string) {
+		mu.Lock()
+		if n := len(j.Log); n > 0 {
+			j.Log[n-1] = what
+		}
+		mu.Unlock()
+	}
+
+	// step runs one ffmpeg command; far is told how many seconds of it are done.
+	step := func(args []string, far func(sec float64)) error {
 		args = append([]string{"-y", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1"}, args...)
 		cmd := exec.Command(tools.ffmpeg, args...)
 		hideWindow(cmd)
@@ -374,18 +369,14 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 		}
 		delete(ended, procs[j])
 		procs[j] = cmd // so the × button can stop the gluing too
-		j.Title, j.Speed, j.ETA = label, "", ""
-		j.Progress = math.Min(99.9, done/total*100)
 		mu.Unlock()
 
 		// ffmpeg's -progress: "out_time_us=…" lines tell how far it got.
 		sc := bufio.NewScanner(stdout)
 		for sc.Scan() {
 			if v, ok := strings.CutPrefix(sc.Text(), "out_time_us="); ok {
-				if us, err := strconv.ParseFloat(v, 64); err == nil && us > 0 {
-					mu.Lock()
-					j.Progress = math.Min(99.9, (done+us/1e6)/total*100)
-					mu.Unlock()
+				if us, err := strconv.ParseFloat(v, 64); err == nil && us > 0 && far != nil {
+					far(us / 1e6)
 				}
 			}
 		}
@@ -409,7 +400,7 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 
 	// glue sticks the pieces together as they are (they must all have the same format)
 	// and adds the tags, the chapters and, for audio, the cover of the first track.
-	glue := func(pieces []string, label string, done float64) error {
+	glue := func(pieces []string) error {
 		list := filepath.Join(dir, work+"concat.txt")
 		var b strings.Builder
 		b.WriteString("ffconcat version 1.0\n")
@@ -439,7 +430,8 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 			args = append(args, "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-movflags", "+faststart")
 		}
 		args = append(args, "-map_metadata", "1", "-map_chapters", "1", tmp)
-		err := step(args, label, done)
+		say("Gluing into one file")
+		err := step(args, nil) // (they're only copied: seconds)
 		if err != nil {
 			os.Remove(tmp)
 		}
@@ -466,7 +458,7 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 	}()
 	err := errors.New("")
 	if same {
-		err = glue(originals, "Merging into one file…", 0)
+		err = glue(originals)
 	}
 
 	// Different formats (or gluing as-is failed): first bring every piece to one common format,
@@ -500,8 +492,16 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 				"-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"}
 		}
 
-		label := "Merging into one file (re-encoding, this takes a while)…"
+		// This can take longer than the download did: the row says how far it is.
+		what := "Making the videos alike, this takes a while"
+		if j.Mode == "audio" {
+			what = "Making the tracks alike, this takes a while"
+		}
 		var done float64
+		far := func(sec float64) {
+			say(fmt.Sprintf("%s · %d%%", what, min(99, int((done+sec)/total*100))))
+		}
+		far(0)
 		err = nil
 		for i, t := range tracks {
 			p := filepath.Join(dir, fmt.Sprintf("%s%04d%s", work, i+1, ext))
@@ -512,36 +512,111 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 			}
 			args = append(args, encode...)
 			args = append(args, "-map_metadata", "-1", "-map_chapters", "-1", p)
-			if err = step(args, label, done); err != nil {
+			if err = step(args, far); err != nil {
 				break
 			}
 			done += infos[i].duration
 		}
 		if err == nil {
-			err = glue(pieces, label, total*0.99)
+			err = glue(pieces)
 		}
 	}
 	if err != nil {
 		return "", err
 	}
-	if err := os.Rename(tmp, out); err != nil {
-		os.Remove(tmp)
-		return "", err
+
+	// Out of the working folder, next to where the playlist's own folder is or would be. Retry of a
+	// playlist glued before: in the old file's place, not "Name (2)".
+	out, same := "", false
+	if old != nil && filepath.Dir(old.Path) == filepath.Clean(home) && strings.EqualFold(filepath.Ext(old.Path), ext) && replace(tmp, old) == nil {
+		out = old.Path
+	} else {
+		out, same, err = give(tmp, home, base, ext, nil, func(there string) (bool, string) { return compare(tmp, there, "") })
+		if err != nil {
+			return "", err
+		}
+	}
+	made := gluedAt(out)
+	mu.Lock()
+	if same {
+		set(&j.kept, out, true)
+	} else {
+		set(&j.mine, out, "")
+		j.glued = made
+	}
+	// A piece that couldn't be read is missing from the file, like a private one: Retry downloads it again.
+	if len(broken) > 0 && j.Error == "" {
+		j.Error, j.ErrorRaw = saidUnknown, unread
+	}
+	for range broken {
+		j.whys = append(j.whys, saidUnknown)
+	}
+	// Nothing in the working folder is needed anymore. There can be a piece in it that wasn't glued:
+	// the playlist was downloaded as separate files since, and the archive gave that file instead.
+	j.dropWork()
+	mu.Unlock()
+	for _, t := range broken {
+		archiveForget([]string{t.Filepath})
 	}
 
-	// The pieces aren't needed anymore. Their folders are removed only if nothing else is left there.
-	for _, p := range pieces {
-		os.Remove(p)
-	}
-	os.Remove(meta)
-	for _, t := range tracks {
-		if t.keep {
-			continue
+	// Nor are the pieces. Their folder is removed only if nothing else is left there.
+	for _, t := range append(tracks, broken...) {
+		if !t.keep {
+			os.Remove(t.Filepath)
+			os.Remove(filepath.Dir(t.Filepath))
 		}
-		os.Remove(t.Filepath)
-		os.Remove(filepath.Dir(t.Filepath))
 	}
 	return out, nil
+}
+
+// gluedFile is the file a playlist became: where it is, how big and when it was written, to tell it
+// from another one that has its name since.
+type gluedFile struct {
+	Path string `json:"path"`
+	Size int64  `json:"size"`
+	Time int64  `json:"time"` // seconds
+}
+
+// gluedAt is the one that's there now, nil if there's none.
+func gluedAt(path string) *gluedFile {
+	st, err := os.Stat(path)
+	if err != nil {
+		return nil
+	}
+	return &gluedFile{Path: path, Size: st.Size(), Time: st.ModTime().Unix()}
+}
+
+// replace puts a glued file in the place of the one its row made before, if it's still that one. If it
+// is open in a player, Windows doesn't let it: the new file gets a name of its own then too.
+func replace(tmp string, old *gluedFile) error {
+	nameMu.Lock()
+	defer nameMu.Unlock()
+	// (USB sticks keep the time in steps of two seconds.)
+	if now := gluedAt(old.Path); now == nil || now.Size != old.Size || now.Time < old.Time-2 || now.Time > old.Time+2 {
+		return os.ErrNotExist
+	}
+	return move(tmp, old.Path)
+}
+
+// giveApart: the pieces couldn't be glued, so they are what there is, and go out as the playlist's
+// separate files.
+func (j *Job) giveApart(tracks []track) (err error) {
+	for _, t := range tracks {
+		mu.Lock()
+		there := j.kept[t.Filepath] // out already
+		mu.Unlock()
+		to, e := t.Filepath, error(nil)
+		if !there {
+			if to, e = j.place(t.Filepath, ""); e != nil {
+				err = e
+				continue
+			}
+		}
+		mu.Lock()
+		j.finished(to)
+		mu.Unlock()
+	}
+	return err
 }
 
 var errCancelled = errors.New("cancelled")

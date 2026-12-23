@@ -48,7 +48,6 @@ var windowControl = func(action string, n int) {}
 // A second launch from the same folder doesn't start a second ТЯГА: it brings up the window
 // of the running one (a copy in another folder is a different ТЯГА and runs side by side).
 func runWindow(token string) bool {
-	trimWebview(webviewDataDir())
 	var win *application.WebviewWindow
 	showWin := func() {
 		if win == nil {
@@ -71,7 +70,7 @@ func runWindow(token string) bool {
 		},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID:               "tyaga-" + folderID(),
-			OnSecondInstanceLaunch: func(application.SecondInstanceData) { showWin() },
+			OnSecondInstanceLaunch: func(second application.SecondInstanceData) { giveLinks(second.Args); showWin() },
 		},
 		Windows: application.WindowsOptions{
 			WebviewUserDataPath:           webviewDataDir(),
@@ -80,6 +79,8 @@ func runWindow(token string) bool {
 		},
 	})
 	// Past this point this is the only ТЯГА from this folder: a second one has already exited above.
+	trimWebview(webviewDataDir())
+	giveOwnLinks()
 	openLog()
 	logf("ТЯГА %s is running. Files go to %s", version, filesGoTo())
 	exitApp = func() { app.Quit() }
@@ -141,16 +142,16 @@ func runWindow(token string) bool {
 			win.SetBounds(b)
 		}
 	}
-	// × (or Alt+F4) hides the window to the tray, and says so the first time only: downloads go
-	// on there. Every time was annoying (the owner).
+	// × (or Alt+F4) hides the window to the tray, and says so the first time only. Every time was
+	// annoying (the owner).
+	closesToTray = func() bool { return true }
 	toTray := func() {
 		win.Hide()
 		told := false
 		changeSettings(func(s *settings) { told, s.TrayTold = s.TrayTold, true })
-		if told {
-			return
+		if !told {
+			trayBalloon(closedNotice())
 		}
-		trayBalloon("ТЯГА is in the tray", "Downloads go on. Click the icon to open ТЯГА; Quit is in its menu.")
 	}
 	windowControl = func(action string, n int) {
 		full := int(fullHeight.Load())
@@ -265,7 +266,7 @@ func runWindow(token string) bool {
 	}
 	pickFolder = func() string {
 		dir, err := app.Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true).CanCreateDirectories(true).
-			SetTitle("Where should ТЯГА save downloads?").SetDirectory(downloadsDir()).AttachToWindow(win).PromptForSingleSelection()
+			SetTitle(trayText("Where should ТЯГА save downloads?")).SetDirectory(downloadsDir()).AttachToWindow(win).PromptForSingleSelection()
 		if err != nil {
 			logf("The folder dialog failed: %v", err)
 		}
@@ -281,11 +282,7 @@ func runWindow(token string) bool {
 			showWin()
 		case "folder":
 			menuWin.Hide()
-			mu.Lock()
-			dir := dirFor(lastAudio, lastLang)
-			mu.Unlock()
-			os.MkdirAll(dir, 0o755)
-			openFolder(dir)
+			openLastFolder()
 		case "pick":
 			menuWin.Hide()
 			go chooseFolder()
@@ -314,7 +311,7 @@ func runWindow(token string) bool {
 	go keepQueue()
 	go setupTools()
 	if err := app.Run(); err != nil {
-		fail("Could not open the window: " + err.Error())
+		failToOpen(err)
 	}
 	return true
 }
@@ -322,8 +319,10 @@ func runWindow(token string) bool {
 // The window's size: the page's cards plus a little room for their shadows.
 const winWidth, winHeight = 653, 800 // exactly the options row, the same 8 px between every button (the owner); the page gets ~10 px less than this (Windows' edges, measured on the owner's PC, 23.11)
 
-// The tray menu's window: the menu card (ui/menu.html) plus room for its shadow.
-const menuWidth, menuHeight = 296, 284 // measured: the card is 280×207 with the corner of sky on top and the "what's going on" lines, 28 px more with several downloads (the current one's line and "40 % of all"), 30 more with "Update to … now", plus room for the shadow; 280 wide fits the longest lines ("123 МБ из 456 МБ · ещё 12:34", "99 % от всего · загрузка 10 из 12") beside the ✕
+// The tray menu's window: the card (ui/menu.html) and 8 px around it for its shadow. The card is
+// 298 px tall with everything in it (a download, Stop, "Update to … now"; added up from its
+// styles) and lies at the bottom of the window, next to the mouse; above a shorter one it's empty.
+const menuWidth, menuHeight = 296, 320
 
 // lightWebview: WebView2 is Edge inside, and by itself it downloads Edge's add-ons into its
 // data folder (DRM for Netflix, speech recognition, ad-block lists: some 60 MB) and phones home.
@@ -331,7 +330,8 @@ const menuWidth, menuHeight = 296, 284 // measured: the card is 280×207 with th
 var lightWebview = []string{"--disable-component-update", "--disable-background-networking"}
 
 // trimWebview deletes what WebView2 only keeps to be faster next time or downloaded by itself,
-// before it starts (while it runs, its files are locked). What's left is a few MB: the
+// before its first window starts it (while it runs, some of its files are locked and the others
+// would be taken from under it). What's left is a few MB: the
 // page's switches and the sign-in.
 func trimWebview(dir string) {
 	ebw := filepath.Join(dir, "EBWebView")
@@ -363,6 +363,8 @@ func webviewDataDir() string { return filepath.Join(dataDir, "webview") }
 // ---------------------------------------------------------------------------
 
 const canLogin = true
+
+func hasLoginWindow() bool { return true }
 
 // defaultBrowser is the browser that opens links, as yt-dlp names it ("" = unknown).
 func defaultBrowser() string {
@@ -402,7 +404,6 @@ const signedInJS = `(function () {
 // itself once you're signed in (or when you close it). Started again while open, it brings up
 // the open one.
 func runLogin() {
-	trimWebview(loginDir())
 	var win *application.WebviewWindow
 	var app *application.App
 	app = application.New(application.Options{
@@ -424,8 +425,9 @@ func runLogin() {
 		},
 		Windows: application.WindowsOptions{WebviewUserDataPath: loginDir(), AdditionalBrowserArgs: lightWebview},
 	})
+	trimWebview(loginDir()) // (here only the first one, as in runWindow)
 	win = app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:           "ТЯГА · sign in to YouTube",
+		Title:           trayText("ТЯГА · sign in to YouTube"),
 		Width:           520,
 		Height:          760,
 		InitialPosition: application.WindowCentered,
@@ -487,9 +489,9 @@ func trayBalloon(title, text string) {
 // ---------------------------------------------------------------------------
 
 // showProgress puts the download's progress on ТЯГА's taskbar button (a bar across the icon,
-// like a browser's download), so it can be watched with the window out of the way, and in
-// the tray icon's tooltip. Yellow while YouTube makes it wait, moving while there's no number
-// yet, nothing when nothing downloads.
+// like a browser's download), so it can be watched with the window out of the way: yellow while
+// YouTube makes it wait, moving while there's no number yet, nothing when nothing downloads. And
+// what's going on into the tray icon's tooltip.
 func showProgress(win *application.WebviewWindow, tray *application.SystemTray) {
 	time.Sleep(2 * time.Second) // the window is up by then
 	var tb *taskbarList
@@ -497,35 +499,30 @@ func showProgress(win *application.WebviewWindow, tray *application.SystemTray) 
 	if tb == nil {
 		logf("Taskbar progress: not available")
 	}
-	last := ""
+	last, tip := "", named()
 	for range time.Tick(700 * time.Millisecond) {
-		state, value, tip := 0, 0, named()
-		mu.Lock()
-		for _, j := range jobs {
-			if j.Status != "running" {
-				continue
-			}
-			p := int(j.Progress)
-			switch {
-			case j.Wait > 0 && p <= 0:
-				state, tip = 8, "ТЯГА · waiting for YouTube" // TBPF_PAUSED
-			case p <= 0:
-				state, tip = 1, "ТЯГА · starting" // TBPF_INDETERMINATE
-			default:
-				state, value, tip = 2, p, "ТЯГА · "+strconv.Itoa(p)+"%" // TBPF_NORMAL
-			}
-			if j.Wait > 0 && p > 0 {
-				state = 8
-			}
-			break
+		t := trayStatus()
+		if now := trayTip(t); now != tip {
+			tip = now
+			tray.SetTooltip(tip)
 		}
-		mu.Unlock()
+		state, value := 0, 0
+		if t.Running > 0 {
+			value = int(t.Progress)
+			switch {
+			case t.Wait > 0:
+				state = 8 // TBPF_PAUSED
+			case value <= 0:
+				state = 1 // TBPF_INDETERMINATE
+			default:
+				state = 2 // TBPF_NORMAL
+			}
+		}
 		now := fmt.Sprint(state, value)
 		if now == last {
 			continue
 		}
 		last = now
-		tray.SetTooltip(tip)
 		if tb != nil {
 			hwnd := uintptr(win.NativeWindow())
 			application.InvokeSync(func() { tb.set(hwnd, state, value) })

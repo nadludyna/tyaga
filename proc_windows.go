@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strconv"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -17,6 +18,12 @@ const createNoWindow = 0x08000000
 func hideWindow(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
 }
+
+// folderTaken: the window's own check does that (SingleInstance in runWindow).
+func folderTaken() bool { return false }
+
+// ownGroup: Windows knows what a process started without that (killTree).
+func ownGroup(cmd *exec.Cmd) {}
 
 // killTree stops a process together with its children (yt-dlp starts ffmpeg).
 func killTree(cmd *exec.Cmd) {
@@ -28,16 +35,15 @@ func killTree(cmd *exec.Cmd) {
 	k.Run()
 }
 
-// openURL opens a link in the default browser.
-func openURL(url string) {
-	exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+// openURL opens a link in the default browser; false: it couldn't be started.
+func openURL(url string) bool {
+	unlockForeground()
+	return exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start() == nil
 }
 
-// openFile opens a finished file in the program Windows opens it with (a player).
-func openFile(path string) {
-	unlockForeground()
-	exec.Command("rundll32", "url.dll,FileProtocolHandler", filepath.Clean(path)).Start()
-}
+// openFile opens a finished file in the program Windows opens it with (a player). When there's none
+// for it, Windows itself asks which to take.
+func openFile(path string) bool { return openURL(filepath.Clean(path)) }
 
 var (
 	ole32   = syscall.NewLazyDLL("ole32.dll")
@@ -48,8 +54,8 @@ var (
 // revealFile opens Explorer with the file selected, the way Windows itself does it
 // (SHOpenFolderAndSelectItems). yt-dlp's paths for playlists mix / and \, and Explorer
 // only understands \: with the mix it just opened a folder, so the path is cleaned first.
-// If the shell call fails, "explorer /select" is the fallback.
-func revealFile(path string) {
+// If the shell call fails, "explorer /select" is the fallback; false: that didn't start either.
+func revealFile(path string) bool {
 	path = filepath.Clean(path)
 	unlockForeground()
 
@@ -76,12 +82,13 @@ func revealFile(path string) {
 		ok <- hr == 0 // S_OK
 	}()
 
-	if !<-ok {
-		// explorer wants /select,"path" and doesn't understand Go's usual quoting of the whole argument.
-		cmd := exec.Command("explorer.exe")
-		cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `explorer.exe /select,"` + path + `"`}
-		cmd.Start()
+	if <-ok {
+		return true
 	}
+	// explorer wants /select,"path" and doesn't understand Go's usual quoting of the whole argument.
+	cmd := exec.Command("explorer.exe")
+	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `explorer.exe /select,"` + path + `"`}
+	return cmd.Start() == nil
 }
 
 // unlockForeground lets Explorer come to the front: Windows only lets the program you're
@@ -93,9 +100,6 @@ func unlockForeground() {
 	const anyProcess = ^uint32(0) // ASFW_ANY
 	user32.NewProc("AllowSetForegroundWindow").Call(uintptr(anyProcess))
 }
-
-// copyFile puts the file itself on the clipboard (see copyFiles).
-func copyFile(path string) bool { return copyFiles([]string{path}) }
 
 // copyFiles puts the files themselves on the clipboard, the way Explorer's Copy does
 // (CF_HDROP), so Ctrl+V in a chat (Telegram, Discord…) attaches them. A DROPFILES header, then
@@ -134,7 +138,7 @@ func copyFiles(paths []string) bool {
 	}
 	kernel32.NewProc("RtlMoveMemory").Call(ptr, uintptr(unsafe.Pointer(&buf[0])), size)
 	kernel32.NewProc("GlobalUnlock").Call(h)
-	if r, _, _ := user32.NewProc("OpenClipboard").Call(0); r == 0 {
+	if !openClipboard() {
 		kernel32.NewProc("GlobalFree").Call(h)
 		return false
 	}
@@ -147,10 +151,53 @@ func copyFiles(paths []string) bool {
 	return true
 }
 
-// openFolder opens a folder in Explorer.
-func openFolder(dir string) {
+// openClipboard: another program may have it open for a moment (a clipboard manager, right after a
+// copy), so it's asked for again for 0.2 s.
+func openClipboard() bool {
+	for i := 0; ; i++ {
+		if r, _, _ := user32.NewProc("OpenClipboard").Call(0); r != 0 {
+			return true
+		}
+		if i == 10 {
+			return false
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// clipText is the text on the clipboard ("" when there's a picture or files on it); false: it
+// couldn't be read.
+func clipText() (string, bool) {
+	runtime.LockOSThread() // the clipboard is opened and closed on one thread
+	defer runtime.UnlockOSThread()
+	if !openClipboard() {
+		return "", false
+	}
+	defer user32.NewProc("CloseClipboard").Call()
+	const cfUnicodeText = 13
+	h, _, _ := user32.NewProc("GetClipboardData").Call(cfUnicodeText)
+	if h == 0 {
+		return "", true
+	}
+	kernel32 := syscall.NewLazyDLL("kernel32.dll")
+	ptr, _, _ := kernel32.NewProc("GlobalLock").Call(h)
+	if ptr == 0 {
+		return "", false
+	}
+	defer kernel32.NewProc("GlobalUnlock").Call(h)
+	size, _, _ := kernel32.NewProc("GlobalSize").Call(h)
+	buf := make([]uint16, min(size, maxClip)/2)
+	if len(buf) == 0 {
+		return "", true
+	}
+	kernel32.NewProc("RtlMoveMemory").Call(uintptr(unsafe.Pointer(&buf[0])), ptr, uintptr(2*len(buf)))
+	return syscall.UTF16ToString(buf), true // up to its zero
+}
+
+// openFolder opens a folder in Explorer; false: it couldn't be started.
+func openFolder(dir string) bool {
 	unlockForeground()
-	exec.Command("explorer.exe", dir).Start()
+	return exec.Command("explorer.exe", dir).Start() == nil
 }
 
 // consoleUTF8 makes non-Latin text in the console readable instead of mojibake.

@@ -2,10 +2,13 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestCookieRun: each yt-dlp run reads its own copy of the sign-in, and what it wrote back
@@ -78,5 +81,82 @@ func TestTakeCookies(t *testing.T) {
 	}
 	if !signedIn() {
 		t.Error("the sign-in window's cookies didn't become youtube-cookies.txt")
+	}
+}
+
+// Reading a sign-in with yt-dlp goes as every other run of it: without the person's own config and
+// plugins (one with --quiet, and the browser "couldn't be read"; one with a list of links, and they were
+// downloaded), and not for ever when yt-dlp hangs: Sign in did nothing any more until the next start.
+func TestSignInRuns(t *testing.T) {
+	runs := standInYtdlp(t, `[ ! -e "$0.hangs" ] || exec sleep 5
+while [ $# -gt 0 ]; do if [ "$1" = --cookies ]; then printf '.youtube.com\tTRUE\t/\tTRUE\t0\tSAPISID\tx\n' > "$2"; fi; shift; done
+echo "Extracted 1 cookies from firefox"`)
+	saved := askLimit
+	t.Cleanup(func() { askLimit = saved })
+	t.Chdir(t.TempDir())
+	os.MkdirAll(loginProfile(), 0o700)
+	reads := map[string]func() bool{
+		"the browser's":        func() bool { in, ok := browserSignedIn("firefox"); return in && ok },
+		"the sign-in window's": func() bool { return takeCookies() == "" },
+	}
+	for whose, read := range reads {
+		if !read() {
+			t.Errorf("%s sign-in wasn't read", whose)
+		}
+	}
+	for _, args := range runs() {
+		if !slices.Contains(args, "--ignore-config") || !slices.Contains(args, "--no-plugin-dirs") {
+			t.Errorf("with the person's config and plugins: %q", args)
+		}
+	}
+	os.WriteFile(tools.ytdlp+".hangs", nil, 0o644)
+	askLimit = 100 * time.Millisecond
+	for whose, read := range reads {
+		if from := time.Now(); read() || time.Since(from) > 2*time.Second {
+			t.Errorf("%s: with a yt-dlp that hangs it took %v", whose, time.Since(from))
+		}
+	}
+}
+
+// Both ways to sign in with the real yt-dlp: what it makes of the file it's given can't be seen with a
+// stand-in. (Given an empty one it says "does not look like a Netscape format cookies file" and saves
+// nothing: nobody could sign in, whatever browser they had.) Skipped where it isn't installed (CI has it).
+func TestSignInForReal(t *testing.T) {
+	standInYtdlp(t, "")
+	ytdlp, err := exec.LookPath("yt-dlp")
+	python, err2 := exec.LookPath("python3")
+	if err != nil || err2 != nil {
+		t.Skip("yt-dlp or python3 is not installed")
+	}
+	tools.ytdlp = ytdlp
+	t.Chdir(t.TempDir())
+	sql := func(db string, does ...string) {
+		t.Helper()
+		os.MkdirAll(filepath.Dir(db), 0o700)
+		code := "import sqlite3, sys\nc = sqlite3.connect(sys.argv[1])\nfor s in sys.argv[2:]: c.execute(s)\nc.commit()"
+		if out, err := exec.Command(python, append([]string{"-c", code, db}, does...)...).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	profile := t.TempDir()
+	firefox := filepath.Join(profile, "cookies.sqlite")
+	sql(firefox, "CREATE TABLE moz_cookies (name, value, host, path, expiry, isSecure)",
+		"INSERT INTO moz_cookies VALUES ('PREF', 'x', '.youtube.com', '/', 2000000000, 1)")
+	if in, ok := browserSignedIn("firefox:" + profile); in || !ok {
+		t.Errorf("a browser not signed in to YouTube: signed in %v, could be read %v", in, ok)
+	}
+	sql(firefox, "INSERT INTO moz_cookies VALUES ('SAPISID', 'x', '.youtube.com', '/', 2000000000, 1)")
+	if in, ok := browserSignedIn("firefox:" + profile); !in || !ok {
+		t.Errorf("a browser signed in to YouTube: signed in %v, could be read %v", in, ok)
+	}
+
+	sql(filepath.Join(loginProfile(), "Cookies"), "CREATE TABLE meta (key, value)", "INSERT INTO meta VALUES ('version', '24')",
+		"CREATE TABLE cookies (host_key, name, value, encrypted_value, path, expires_utc, is_secure)",
+		"INSERT INTO cookies VALUES ('.youtube.com', 'SAPISID', 'x', '', '/', 13644473600000000, 1)")
+	if msg := takeCookies(); msg != "" || !signedIn() {
+		t.Errorf("the sign-in window's: signed in %v, it says %q", signedIn(), msg)
+	}
+	if st, err := os.Stat(cookiesFile); err != nil || st.Mode().Perm()&0o077 != 0 {
+		t.Errorf("others may read the sign-in: %v, %v", st.Mode(), err)
 	}
 }

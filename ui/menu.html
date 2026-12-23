@@ -4,213 +4,225 @@
 <style>
 @font-face{font-family:Onest;font-weight:100 900;font-display:block;src:url(/fonts/onest-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:Onest;font-weight:100 900;font-display:block;src:url(/fonts/onest-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-/* The tray icon's menu (Windows): a little window of ТЯГА's own instead of Windows' grey
-   menu, in the same look as the main window: on top what's going on (the download now, how
-   far, how many are left), then the actions with the same coloured icons as in the window.
-   The window is transparent; the card is the menu. */
-:root{color-scheme:dark;--card:#1a1a1c;--fg:#eee;--dim:#8a8a8a;--line:rgba(255,255,255,.08);--hover:rgba(255,255,255,.07);--acc:#ff6b2c;--err:#ff6b6b;--folder:#f0b44c;--info:#79b0ff}
+/* The tray icon's menu (Windows): a little window of ТЯГА's own instead of Windows' grey menu, in
+   the look of the main window's menus. On top what's going on, as a row in the window says it,
+   then the actions. The window is transparent; the card is the menu.
+   One colour per action (the owner: easier to tell apart). Orange otherwise only for progress. */
+:root{color-scheme:light;--card:#fff;--fg:#14191c;--mut:#4f5b62;--line:rgba(12,38,50,.10);--edge:rgba(12,38,50,.13);--hover:rgba(20,70,90,.10);--press:rgba(20,70,90,.17);
+  --acct:#a83a00;--prog:#ef5a12;--trk:#aec6cf;--hook:#3d4d56;--err:#a81f18;--open:#d64f0c;--folder:#a86b00;--info:#2467c4;--go:#17692f}
 /* The theme the main window's button picked (data-theme), else Windows' own. */
-:root[data-theme=light]{color-scheme:light;--card:#fff;--fg:#1b1b1b;--dim:#6f6f6f;--line:rgba(0,0,0,.09);--hover:rgba(0,0,0,.05);--acc:#e8590c;--err:#c92a2a;--folder:#c48412;--info:#2f6fd1}
-@media (prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--card:#fff;--fg:#1b1b1b;--dim:#6f6f6f;--line:rgba(0,0,0,.09);--hover:rgba(0,0,0,.05);--acc:#e8590c;--err:#c92a2a;--folder:#c48412;--info:#2f6fd1}}
+:root[data-theme=dark]{color-scheme:dark;--card:#272c31;--fg:#f2f4f5;--mut:#a3acb3;--line:rgba(255,255,255,.09);--edge:rgba(255,255,255,.10);--hover:rgba(255,255,255,.09);--press:rgba(255,255,255,.15);
+  --acct:#ff8f5c;--prog:#ff6b2c;--trk:#56666e;--hook:#d5dde1;--err:#ff8a80;--open:#ff8f5c;--folder:#f0b44c;--info:#79b0ff;--go:#6fd68c}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--card:#272c31;--fg:#f2f4f5;--mut:#a3acb3;--line:rgba(255,255,255,.09);--edge:rgba(255,255,255,.10);--hover:rgba(255,255,255,.09);--press:rgba(255,255,255,.15);
+  --acct:#ff8f5c;--prog:#ff6b2c;--trk:#56666e;--hook:#d5dde1;--err:#ff8a80;--open:#ff8f5c;--folder:#f0b44c;--info:#79b0ff;--go:#6fd68c}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:transparent;overflow:hidden;-webkit-user-select:none;user-select:none;cursor:default}
-body{font:13px/1.3 Onest,system-ui,sans-serif;color:var(--fg);padding:8px;display:flex;align-items:flex-end}
-.menu{position:relative;width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 5px 5px;box-shadow:0 6px 18px -6px rgba(0,0,0,.55);animation:in .14s ease-out both}
-@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-/* On top: what's going on. An icon in the same style as the window's states, the download
-   now (or that nothing is), and a line under it: how far, how many are left. */
-.now{position:relative;display:flex;align-items:center;gap:9px;padding:6px 9px 8px;margin-bottom:3px;border-bottom:1px solid var(--line)}
-.now svg{width:20px;height:20px;flex:none;color:var(--dim)}
-.now.busy svg{color:var(--acc)}
-.now:not(.busy) .nt b{font-weight:500;color:var(--dim)}
-/* The icon is ТЯГА's hook on a line let down from above the card, as from a rod out of sight: empty
-   while nothing downloads (the main window's "Nothing on the hook yet"), with the fish of ТЯГА's
-   icon on it while something does. It sits at the top of the block so the line (on the card, not
-   on the block: the block clips itself while it grows a line) always meets it. Each opening lowers
-   it on its line a little: a response to the click, not idle motion. */
-#ni{display:grid;flex:none;align-self:flex-start;margin-top:-1px;color:var(--dim)}
-/* Tall enough for the bend at the bottom (with the stroke it reaches 221: a 206-high box cut it flat). */
-#ni .hook{width:22px;height:26px;color:inherit}
-.now.busy #ni{color:var(--fg)}
-.hook .fish{display:none}.now.busy .hook .fish{display:inline}
-.menu::after{content:"";position:absolute;left:33px;top:0;width:1.4px;height:28px;pointer-events:none;transform-origin:top;background:linear-gradient(transparent,var(--dim) 70%);opacity:.75}
-.menu:has(.now.busy)::after{background:linear-gradient(transparent,var(--acc) 70%)}
-.asking .menu::after{display:none}
-.cast #ni{animation:lower .45s cubic-bezier(.2,.8,.2,1) both}
-.cast::after{animation:line .45s cubic-bezier(.2,.8,.2,1) both}
-@keyframes lower{from{transform:translateY(-9px)}to{transform:none}}
-@keyframes line{from{transform:scaleY(.68)}to{transform:none}}
-.nt{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
-.nt b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nt span{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.now.busy .nt span{color:var(--acc)}
-/* The progress is a fishing line with a soft wave in it, on the block's lower edge; the wave
-   stands still (it's drawn as a mask anchored on the left), only its length grows. */
-.bar{position:absolute;left:10px;right:10px;bottom:-3px;height:6px;background:transparent}
-.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .7s linear;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath d='M0 3q3-3 6 0t6 0' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3C/svg%3E") left center/12px 6px repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath d='M0 3q3-3 6 0t6 0' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3C/svg%3E") left center/12px 6px repeat-x}
-/* Several downloads, or a playlist: the line on the edge is all of it, and the one now gets a
-   line of its own under its numbers, with how far everything is under that. */
-.ib{position:relative;height:3px;margin:2px 0 1px;border-radius:2px;background:var(--line)}
-.ib i{display:block;height:100%;width:0;border-radius:2px;background:var(--acc);transition:width .7s linear}
-.now .nt .all{color:var(--dim)}
-/* Cancel the download now, as the ✕ on its row in the window does. */
-/* On one line through the middle with the fish: the fish on the left, the ✕ on the right. */
-#stop{position:absolute;top:50%;right:4px;width:26px;height:26px;margin-top:-13px;padding:0;justify-content:center;color:var(--dim)}
-.now.busy .nt{padding-right:22px}
-#stop svg{width:14px;height:14px}
-#stop:hover,#stop:focus-visible{color:var(--err);background:color-mix(in srgb,var(--err) 12%,transparent)}
-button{position:relative;z-index:1;display:flex;align-items:center;gap:10px;width:100%;height:30px;padding:0 9px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-weight:500;text-align:left;cursor:default;transition:background .12s ease,color .12s ease,transform .1s ease}
-button:hover,button:focus-visible{background:var(--hover);outline:none}
-button:active{transform:scale(.98)}
-button svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:filter .12s ease}
-/* The words sit in the middle by the letters themselves, like in the main window; room for the
-   tails of у, р, g where a label is cut with "…". */
-button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-box:trim-both cap alphabetic;padding-block:.3em;margin-block:-.3em}
-/* Each action its own colour, the same as in the main window: it says at a glance which is which
-   (the owner: one quiet colour made them harder to tell apart, and duller). */
-#open svg{color:var(--acc)}#folder svg{color:var(--folder)}#pick svg{color:var(--info)}#upd svg{color:var(--info)}.quit svg{color:var(--dim)}
-/* Update now (a restart into the new version): greyed while something downloads (the restart would stop it). */
-button:disabled{color:var(--dim);background:transparent;transform:none}
-button:disabled svg{color:var(--dim)!important;filter:none}
-button:hover svg,button:focus-visible svg{filter:brightness(1.15)}
-.sep{height:1px;background:var(--line);margin:3px 6px}
-.quit:hover,.quit:focus-visible{color:var(--err);background:color-mix(in srgb,var(--err) 12%,transparent)}
-.quit:hover svg,.quit:focus-visible svg{color:var(--err)}
-/* A corner of sky top right, the sun and a few strokes, as in the main window's header: still,
-   drawn once. The menu's items, its status included, line up on the left like a Windows menu (the
-   owner: centred items under a left-aligned status, with water below, looked strange and big). */
-.menu::before{content:"";position:absolute;right:12px;top:4px;width:110px;height:20px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='20' viewBox='0 0 110 20'%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.4'%3E%3Cg stroke-opacity='.32' transform='translate(66 10)'%3E%3Ccircle r='4.5'/%3E%3Cpath d='M0-8v-1.5M0 8v1.5M-8 0h-1.5M8 0h1.5M-5.7-5.7l-1-1M5.7-5.7l1-1M-5.7 5.7l-1 1M5.7 5.7l1 1'/%3E%3C/g%3E%3Cpath d='M10 17h14M32 15h8' stroke-opacity='.18'/%3E%3C/g%3E%3Ccircle cx='98' cy='16' r='1' fill='%23ff6b2c' fill-opacity='.32'/%3E%3C/svg%3E") right top/110px 20px no-repeat;-webkit-mask:linear-gradient(90deg,transparent 0,#000 16px);mask:linear-gradient(90deg,transparent 0,#000 16px)}
-:root[data-theme=light] .menu::before{filter:drop-shadow(0 0 0 #c2410c)}
-@media (prefers-color-scheme:light){:root:not([data-theme=dark]) .menu::before{filter:drop-shadow(0 0 0 #c2410c)}}
-/* Quitting while something downloads: the question takes the menu's place, same size. */
-.ask{display:none;padding:6px 6px 2px}
-.ask p{margin:4px 4px 12px;font-size:12.5px;color:var(--dim)}
-.ask p b{display:block;color:var(--fg);font-weight:600;font-size:13.5px;margin-bottom:4px}
-.ask .row{display:flex;gap:6px}
-.ask .row button{flex:1;justify-content:center;white-space:nowrap;border:1px solid var(--line)}
-.ask .row .quit{color:var(--err);border-color:color-mix(in srgb,var(--err) 40%,transparent)}
-.asking .items{display:none}.asking .ask{display:block}
+body{padding:8px;display:flex;align-items:flex-end;color:var(--fg);font:450 13px/18px Onest,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.menu{position:relative;width:100%;padding:6px;border-radius:20px;background:var(--card);box-shadow:0 0 0 1px var(--edge),0 6px 18px -6px rgba(0,0,0,.5);animation:in .14s ease-out both}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}
+/* What's going on: ТЯГА's hook on a line let down from above the card, over the column of the
+   actions' icons: empty while nothing downloads, the fish on it while something does. Each opening
+   lowers it a little (a response to the click; it doesn't move by itself). The words beside it line
+   up with the actions' words. */
+.now{position:relative;padding:12px 12px 11px 44px;margin-bottom:6px}
+.now::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:1px;background:var(--line)}
+.now .l1{display:flex;align-items:baseline;gap:10px}
+.now b{flex:1;min-width:0;font-size:14px;line-height:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now .pc{flex:none;font-size:14px;font-weight:700;color:var(--acct);font-variant-numeric:tabular-nums}
+.now .l3{display:block;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hook{position:absolute;left:8px;top:15px;width:24px;height:28px;overflow:visible;color:var(--hook)}
+.hook .fish{display:none}
+.busy .hook .fish{display:inline}
+.now::before{content:"";position:absolute;left:29px;top:-6px;width:1.2px;height:24px;background:linear-gradient(transparent,var(--mut));opacity:.8}
+.cast .hook{animation:lower .3s cubic-bezier(.2,.8,.2,1) both}
+.cast .now::before{transform-origin:top;animation:line .3s cubic-bezier(.2,.8,.2,1) both}
+@keyframes lower{from{transform:translateY(-9px)}}
+@keyframes line{from{transform:scaleY(.62)}}
+/* How far it is: the window's fishing line, standing still; only the orange part grows. */
+.lane{position:relative;height:14px;background:var(--trk)}
+.lane i{position:absolute;inset:0 auto 0 0;width:0;background:var(--prog);transition:width .7s linear}
+.lane,.lane i{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14'%3E%3Cpath d='M-1 7Q0 7 0 7C5 3.6 15 3.6 20 7S35 10.4 40 7L41 6.4' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3C/svg%3E") left center/40px 14px repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14'%3E%3Cpath d='M-1 7Q0 7 0 7C5 3.6 15 3.6 20 7S35 10.4 40 7L41 6.4' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3C/svg%3E") left center/40px 14px repeat-x}
+.off3 .lane,.off3 .pc{display:none}
+/* The actions: rows as in the window's own menus. */
+.rows{display:grid}
+.rows>div{grid-area:1/1;transition:opacity .12s ease,visibility .12s}
+button{position:relative;display:flex;align-items:center;width:100%;height:32px;padding:0 12px 0 44px;border:0;border-radius:14px;background:none;color:inherit;font:600 13px/18px Onest,system-ui,sans-serif;text-align:left;cursor:default;transition:background .06s,color .06s,border-radius .1s}
+button:hover,button:focus-visible{background:var(--hover);outline:0}
+button:active{background:var(--press);border-radius:9px}
+button svg{position:absolute;left:10px;top:6px;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#open svg{color:var(--open)}
+#folder svg,#pick svg{color:var(--folder)}
+#stop svg,.quit svg{color:var(--mut)}
+#stop.go svg{color:var(--go)}
+#upd svg{color:var(--info)}
+button:disabled{color:var(--mut);background:none;border-radius:14px}
+button:disabled svg{color:var(--mut)!important}
+.sep{height:1px;margin:6px 12px;background:var(--line)}
+.quit:hover,.quit:focus-visible{color:var(--err)}
+.quit:hover svg,.quit:focus-visible svg{color:inherit}
+/* Quitting while something downloads: the question takes the actions' place, the card keeps its
+   size. "Keep going" is where Quit was: the second click of a double-click lands on it. */
+.ask{display:flex;flex-direction:column;justify-content:flex-end;opacity:0;visibility:hidden}
+.ask p{margin:0 12px auto;padding-top:6px;color:var(--mut)}
+.ask p b{display:block;margin-bottom:2px;color:var(--fg);font-weight:600;font-size:14px;line-height:20px}
+.asking .items{opacity:0;visibility:hidden}
+.asking .ask{opacity:1;visibility:visible}
 html.off .menu{opacity:0;animation:none;transition:opacity .08s ease}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style></head><body>
 <div class="menu" id="menu">
-  <div class="items">
-    <div class="now" id="now"><span id="ni"><svg class="hook" viewBox="8 2 190 222" aria-hidden="true"><circle cx="178" cy="36" r="13" fill="none" stroke="currentColor" stroke-width="11"/><path d="M178 50V168A43 43 0 0 1 92 168V44" fill="none" stroke="currentColor" stroke-width="20"/><path d="M79 46 92 10 105 46z" fill="currentColor"/><g class="fish"><g fill="var(--card)" stroke="var(--card)" stroke-width="15" stroke-linejoin="round"><ellipse cx="100" cy="150" rx="60" ry="51"/><path d="M56 150 17 109q11 41 0 82z"/></g><g fill="var(--acc)"><ellipse cx="100" cy="150" rx="60" ry="51"/><path d="M56 150 17 109q11 41 0 82z"/></g><path d="M80 131v38l34-19z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><circle cx="134" cy="133" r="7.5" fill="var(--card)"/></g></svg></span><div class="nt"><b id="nt">&nbsp;</b><span id="ns">&nbsp;</span><div class="ib" id="ib" hidden><i></i></div><span class="all" id="na" hidden></span></div><button id="stop" hidden aria-label="Cancel this download" data-al="Cancel this download"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="bar"><i id="nb"></i></div></div>
-    <button id="open"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg><span data-t="Open ТЯГА">Open ТЯГА</span></button>
-    <button id="folder"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-t="Open the downloads folder">Open the downloads folder</span></button>
-    <button id="pick"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2"/><path d="M3 7v10a2 2 0 0 0 2 2h6.5"/><path d="M14.5 17.5h7m-3-3 3 3-3 3"/></svg><span data-t="Change the folder…">Change the folder…</span></button>
-    <div class="sep"></div>
-    <button id="upd" hidden><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg><span id="updT"></span></button>
-    <button id="quit" class="quit"><svg viewBox="0 0 24 24"><path d="M12 3v8M7 6a8 8 0 1 0 10 0"/></svg><span data-t="Quit ТЯГА">Quit ТЯГА</span></button>
+  <div class="now off3" id="now">
+    <svg class="hook" viewBox="0 0 24 28" aria-hidden="true"><g transform="translate(-.6 -.2) scale(.127)"><circle cx="178" cy="36" r="13" fill="none" stroke="currentColor" stroke-width="11"/><path d="M178 50V168A43 43 0 0 1 92 168V44" fill="none" stroke="currentColor" stroke-width="18"/><path d="M79 46 92 10 105 46z" fill="currentColor"/><g class="fish"><g fill="var(--card)" stroke="var(--card)" stroke-width="15" stroke-linejoin="round"><ellipse cx="100" cy="150" rx="60" ry="51"/><path d="M56 150 17 109q11 41 0 82z"/></g><g fill="var(--prog)"><ellipse cx="100" cy="150" rx="60" ry="51"/><path d="M56 150 17 109q11 41 0 82z"/></g><path d="M80 131v38l34-19z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><circle cx="134" cy="133" r="7.5" fill="#161616"/></g></g></svg>
+    <div class="l1"><b id="nt" dir="auto">&nbsp;</b><span class="pc" id="np"></span></div>
+    <div class="lane"><i id="nb"></i></div>
+    <span class="l3" id="ns" dir="auto">&nbsp;</span>
   </div>
-  <div class="ask">
-    <p><b data-t="Something is still downloading.">Something is still downloading.</b><span data-t="Quit anyway? Unfinished downloads stay in the list for next time.">Quit anyway? Unfinished downloads stay in the list for next time.</span></p>
-    <div class="row"><button id="keep"><span data-t="Keep going">Keep going</span></button><button id="quit2" class="quit"><span data-t="Quit">Quit</span></button></div>
+  <div class="rows">
+    <div class="items" id="items">
+      <button id="open"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3.5"/><path d="M3 9.5h18"/></svg><span data-t="Open ТЯГА"></span></button>
+      <button id="folder"><svg viewBox="0 0 24 24"><path d="M3 8a3 3 0 0 1 3-3h3.2L11.5 7.5H18a3 3 0 0 1 3 3V16a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/></svg><span data-t="Open the folder"></span></button>
+      <button id="pick"><svg viewBox="0 0 24 24"><path d="M21 13v-2.5a3 3 0 0 0-3-3h-6.5L9.200 5H6a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h7"/><path d="M16 17h5.500M19 14.500l2.500 2.500-2.500 2.500"/></svg><span data-t="Another folder…"></span></button>
+      <button id="stop" hidden><svg viewBox="0 0 24 24"><rect class="sq" x="6" y="6" width="12" height="12" rx="3"/><path class="dn" d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 19.500h14"/></svg><span id="stopT"></span></button>
+      <div class="sep"></div>
+      <button id="upd" hidden><svg viewBox="0 0 24 24"><path d="M12 20V6M6 11.500 12 5.500l6 6"/></svg><span id="updT"></span></button>
+      <button id="quit" class="quit"><svg viewBox="0 0 24 24"><path d="M12 3.500v8M7.200 6.500a8 8 0 1 0 9.600 0"/></svg><span data-t="Quit ТЯГА"></span></button>
+    </div>
+    <div class="ask" id="ask" role="alertdialog" aria-labelledby="askT" aria-describedby="askS">
+      <p><b id="askT"></b><span id="askS"></span></p>
+      <button id="quit2" class="quit"><svg viewBox="0 0 24 24"><path d="M12 3.500v8M7.200 6.500a8 8 0 1 0 9.600 0"/></svg><span data-t="Quit"></span></button>
+      <button id="keep"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 19.500h14"/></svg><span data-t="Keep going"></span></button>
+    </div>
   </div>
 </div>
 <script>
-var TOKEN = new URLSearchParams(location.search).get('t'), busy = false;
+var TOKEN = new URLSearchParams(location.search).get('t'), last = {};
 function $(id) { return document.getElementById(id); }
-// The language the main window's button picked (tyaga-lang), else Windows' own.
-var RU = { 'Open the downloads folder': 'Открыть папку загрузок', 'Open ТЯГА': 'Открыть ТЯГУ', 'Change the folder…': 'Сменить папку…',
-  'Quit ТЯГА': 'Выйти из ТЯГИ', 'Something is still downloading.': 'Ещё что-то качается.',
-  'Quit anyway? Unfinished downloads stay in the list for next time.': 'Всё равно выйти? Недокачанное останется в списке до следующего раза.',
-  'Keep going': 'Пусть качает', 'Quit': 'Выйти', 'Cancel this download': 'Отменить эту загрузку',
-  'Joining the picture and the sound': 'Склеиваю картинку и звук', 'Adding the cover': 'Добавляю обложку',
-  'Cutting out the sponsors': 'Вырезаю рекламу', 'Update to %s now': 'Обновить до %s сейчас' }, ru = false;
-function langNow() {
-  var l = null; try { l = localStorage.getItem('tyaga-lang'); } catch (e) {}
-  ru = l === 'ru'; // English until Russian is picked in the main window
-  document.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = ru && RU[e.dataset.t] || e.dataset.t; });
-  document.querySelectorAll('[data-al]').forEach(function (e) { e.setAttribute('aria-label', ru && RU[e.dataset.al] || e.dataset.al); });
-}
-function tray(text) {
-  return fetch('/api/tray', { method: 'POST', headers: { 'x-token': TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ text: text }) })
-    .then(function (r) { return r.json(); }, function () { return {}; });
-}
-// What's going on now, live while the menu is open (every 0.7 s, as the window's list): the
-// download, its numbers as its row in the window has them, how far it is; with several
-// downloads (or a playlist) also how far all of it is: "40 % of all · download 2 of 5".
+// The language the main window's button picked (tyaga-lang); English until then.
+var RU = { 'Open ТЯГА': 'Открыть ТЯГУ', 'Open the folder': 'Открыть папку', 'Another folder…': 'Другая папка…',
+  'Quit ТЯГА': 'Выйти из ТЯГИ', 'Quit': 'Выйти', 'Keep going': 'Пусть качает',
+  'Stop': 'Остановить', 'Stop all': 'Остановить все', 'Resume': 'Докачать', 'Resume all': 'Докачать все',
+  'Quit ТЯГА?': 'Выйти из ТЯГИ?', 'Something is still downloading': 'Ещё не всё скачалось', "What isn't finished stays in the list: press Resume next time.": 'Недокачанное останется в списке: в следующий раз нажми «Докачать».',
+  "The tackle isn't ready yet": 'Снасти ещё не готовы', 'ТЯГА goes on with it the next time.': 'ТЯГА продолжит при следующем запуске.',
+  'Nothing is downloading': 'Ничего не качается', 'Everything is downloaded': 'Всё скачалось', 'In the queue': 'В очереди',
+  'Getting the tackle ready': 'Готовлю снасти', 'Unpacking': 'Распаковываю', 'Less than a minute': 'Меньше минуты', "Couldn't get the programs": 'Программы не скачались', 'Open ТЯГА to try again': 'Открой ТЯГУ, чтобы повторить',
+  'Waiting for YouTube': 'YouTube просит подождать', 'Getting ready': 'Готовлюсь', 'Finishing': 'Завершаю', 'Downloading': 'Скачиваю',
+  'Joining the picture and the sound': 'Склеиваю картинку и звук', 'Adding the cover': 'Добавляю обложку', 'Cutting out the ads': 'Вырезаю рекламу', 'Stopped': 'Остановлено' }, ru = false;
 function T(en) { return ru && RU[en] || en; }
-function nums(s) { // "17 MB of 45 MB · 0:05 left": how much and how long (the speed is in the window; with it the line didn't fit)
-  var t = [s.size, s.eta && s.eta + ' left'].filter(Boolean).join(' · ');
-  return !ru ? t : t.replace(/ of /g, ' из ').replace(/ so far/g, ' пока').replace(/\bGB\b/g, 'ГБ').replace(/\bMB\b/g, 'МБ')
-    .replace(/\bKB\b/g, 'КБ').replace(/\/s\b/g, '/с').replace(/(\d+:\d+(?::\d+)?) left/g, 'ещё $1');
+function tr(en, r) { return ru ? r : en; }
+function text(e, t) { if (e.textContent !== t) e.textContent = t; }
+function language() {
+  var l = null; try { l = localStorage.getItem('tyaga-lang'); } catch (e) {}
+  ru = l === 'ru';
+  document.documentElement.lang = ru ? 'ru' : 'en';
+  document.querySelectorAll('[data-t]').forEach(function (e) { text(e, T(e.dataset.t)); });
+}
+// ТЯГА's answer, or a rejection: with none, nothing on the menu changes.
+function tray(what) {
+  return fetch('/api/tray', { method: 'POST', headers: { 'x-token': TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ text: what }) })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+}
+// The numbers as the window's row has them, without the speed: it didn't fit.
+function units(s) {
+  if (!ru) return s;
+  return s.replace(/(\d)\.(\d)/g, '$1,$2').replace(/ of /g, ' из ').replace(/ so far/g, '').replace(/\bGB\b/g, 'ГБ').replace(/\bMB\b/g, 'МБ').replace(/\bKB\b/g, 'КБ');
+}
+function span(s) { // seconds → "9 s", "3:20", "12 min", "1 h 5 min", as in the window (leftText)
+  if (s < 60) return Math.max(1, Math.round(s)) + tr(' s', ' с');
+  var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  if (h) return h + tr(' h ', ' ч ') + m + tr(' min', ' мин');
+  return s < 600 ? m + ':' + ('0' + Math.floor(s % 60)).slice(-2) : m + tr(' min', ' мин');
+}
+function left(s) {
+  var n = s.left || (s.count > 1 ? 0 : (s.eta || '').split(':').reduce(function (a, x) { return a * 60 + (+x || 0); }, 0));
+  return n ? tr(span(n) + ' left', 'ещё ' + span(n)) : '';
 }
 function doing(s) {
-  if (s.wait > 0) return ru ? 'YouTube просит подождать · ' + s.wait + ' с' : 'Waiting for YouTube · ' + s.wait + ' s';
+  if (s.wait > 0) return T('Waiting for YouTube');
   var conv = /^Converting to (\w+)$/.exec(s.step || '');
-  if (!s.speed && conv) return ru ? 'Конвертирую в ' + conv[1] : s.step;
-  if (!s.speed && /^(Joining|Adding the cover|Cutting out)/.test(s.step || '')) return T(s.step);
-  if (s.speed) return nums(s);
-  if (s.progress >= 100) return ru ? 'Завершаем' : 'Finishing';
-  return s.progress > 0 ? (ru ? 'Скачивается' : 'Downloading') : (ru ? 'Готовимся' : 'Getting ready');
+  if (!s.speed && conv) return tr(s.step, 'Конвертирую в ' + conv[1]);
+  if (!s.speed && RU[s.step]) return T(s.step);
+  if (s.speed) return [units(s.size || ''), left(s)].filter(Boolean).join(' · ');
+  if (s.progress >= 100) return T('Finishing');
+  return s.progress > 0 ? T('Downloading') : T('Getting ready');
 }
-// A line that only grows: a new video of a playlist starts its own from 0 at once, not sliding back.
-function fill(i, v) {
-  v = Math.max(0, Math.min(100, v || 0));
+// A line that only grows: another download starts its own from 0 at once, not sliding back.
+function fill(v) {
+  var i = $('nb'); v = Math.max(0, Math.min(100, v || 0));
   i.style.transition = v < (parseFloat(i.style.width) || 0) ? 'none' : '';
   i.style.width = v + '%';
 }
-function showNow(s) {
-  s = s || {};
-  busy = s.busy > 0;
-  var many = busy && (s.of > 1 || s.count > 1), all = s.of > 1 ? s.all : s.progress;
+// What's going on, live while the menu is open (every 0.7 s, as the window's list). One line for
+// all of it: with several downloads it's how far all of them are, and the words under it say which
+// one is on now; the same for a playlist.
+var had = false, known = false; // something was downloading when the menu opened; ТЯГА has said what's going on
+function show(s) {
+  last = s = s || {};
+  known = true;
+  var over = false, set = s.setup || {}, getting = set.busy && !s.ready, busy = s.busy > 0 || getting, b, c = '', pct = 0;
+  if (getting && !s.running) {
+    var un = set.pct >= 100; // fetched: unpacking, with a percentage of its own, as in the window
+    b = T(un ? 'Unpacking' : 'Getting the tackle ready'); pct = un ? set.unpack : set.pct;
+    c = un ? T('Less than a minute') : set.size > 0 ? units(Math.round(set.got / 1048576) + ' of ' + Math.round(set.size / 1048576) + ' MB') : '';
+  }
+  else if (s.problem) { b = T("Couldn't get the programs"); c = T('Open ТЯГА to try again'); }
+  else if (s.of > 1 && s.busy > 0) { b = tr('Downloading ' + Math.max(1, s.n) + ' of ' + s.of, 'Скачиваю ' + Math.max(1, s.n) + ' из ' + s.of); pct = s.all; c = s.title; }
+  else if (s.busy > 0) { b = s.title; pct = s.progress; c = !s.running ? T('In the queue') : s.count > 1 && !s.wait ? tr(s.pos + ' of ' + s.count, s.pos + ' из ' + s.count) + (s.item ? ' · ' + s.item : '') : doing(s); }
+  else if (had && s.stopped > 0 && s.title) { b = s.title; pct = s.progress; c = s.progress >= 1 ? tr('Stopped at ' + Math.floor(s.progress) + '%', 'Остановлено на ' + Math.floor(s.progress) + '%') : T('Stopped'); }
+  else if (had && s.failed > 0) { b = tr(s.failed + ' failed', 'Не скачалось: ' + s.failed); c = T('Open ТЯГА to try again'); }
+  else if (had) { b = T('Everything is downloaded'); pct = 100; over = true; }
+  else { b = T('Nothing is downloading'); c = s.std ? tr('Files go to Music and Videos', 'Файлы: Музыка и Видео') : s.folder ? tr('Files go to ' + s.folder, 'Файлы: ' + s.folder) : ''; }
+  text($('nt'), (b || '').replace(/^\[\d+\/\d+\] /, '').replace(/^https?:\/\/(www\.)?/, ''));
+  text($('ns'), (c || '\u00a0').replace(/^\[\d+\/\d+\] /, '').replace(/^https?:\/\/(www\.)?/, ''));
+  text($('np'), (busy || over || pct > 0) && !(pct < 0) ? Math.floor(pct || 0) + '%' : ''); // (below 0: not known yet)
   $('now').classList.toggle('busy', busy);
-  $('nt').textContent = busy ? (s.title || '').replace(/^\[\d+\/\d+\] /, '').replace(/^https?:\/\/(www\.)?/, '')
-    : ru ? 'Ничего не качается' : 'Nothing is downloading';
-  $('ns').textContent = busy ? doing(s)
-    : s.std ? (ru ? 'Папки: Музыка и Видео' : 'Folders: Music and Videos')
-    : (s.folder ? (ru ? 'Папка: ' + s.folder : 'Folder: ' + s.folder) : '');
-  if (many) {
-    var which = s.of > 1 ? (ru ? 'загрузка ' + s.n + ' из ' + s.of : 'download ' + s.n + ' of ' + s.of)
-      : s.audio ? (ru ? 'трек ' : 'track ') + s.pos + (ru ? ' из ' : ' of ') + s.count
-      : (ru ? 'видео ' : 'video ') + s.pos + (ru ? ' из ' : ' of ') + s.count;
-    $('na').textContent = Math.floor(all) + (ru ? ' % от всего · ' : ' % of all · ') + which;
-    fill($('ib').firstChild, s.item);
-  }
-  // The two lines come and go with the card growing or folding to its new height, not in a jump
-  // (while it's open: a menu that's just opening shows as it is).
-  if ($('na').hidden === many) {
-    var box = $('now'), h0 = box.offsetHeight;
-    $('ib').hidden = $('na').hidden = !many;
-    var h1 = box.offsetHeight;
-    if (h0 !== h1 && box.animate && Date.now() - shownAt > 400) box.animate([{ height: h0 + 'px', overflow: 'hidden' }, { height: h1 + 'px', overflow: 'hidden' }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' });
-  }
-  fill($('nb'), busy ? (many ? all : s.item) : 0);
-  $('stop').hidden = !busy;
-  $('pick').hidden = s.canPick === false;
-  // A new version is downloaded: restart into it (not while something downloads).
-  $('upd').hidden = !s.update;
+  $('now').classList.toggle('off3', !busy && !had);
+  fill(pct);
+  // Stop, and right there the way back (nothing is lost: what was downloaded stays).
+  var go = !(s.busy > 0) && s.stopped > 0, many = go ? s.stopped > 1 : s.busy > 1;
+  $('stop').classList.toggle('go', go);
+  $('stop').querySelector('.sq').style.display = go ? 'none' : '';
+  $('stop').querySelector('.dn').style.display = go ? '' : 'none';
+  text($('stopT'), T(go ? (many ? 'Resume all' : 'Resume') : many ? 'Stop all' : 'Stop'));
+  $('stop').disabled = !(s.busy > 0 || go);
+  // Not while something downloads: the restart would stop it.
   $('upd').disabled = busy;
-  $('updT').textContent = s.update ? T('Update to %s now').replace('%s', s.update) : '';
+  text($('updT'), s.update ? tr('Update to ' + s.update + ' now', 'Обновить до ' + s.update + ' сейчас') : '');
+}
+// Which rows there are is settled when the menu opens and stays till it closes: nothing moves
+// under the mouse.
+function settle(s) {
+  had = s.busy > 0 || !!(s.setup && s.setup.busy && !s.ready);
+  $('stop').hidden = !(s.busy > 0 || s.stopped > 0);
+  $('pick').hidden = s.canPick === false;
+  $('upd').hidden = !s.update;
 }
 // Asked again every 0.7 s while the menu is open; a new opening (or closing) ends the old round.
 var round = 0;
 function poll(r) {
   if (r !== round) return;
-  tray('busy').then(function (s) { if (r !== round) return; showNow(s); setTimeout(function () { poll(r); }, 700); });
+  tray('busy').then(function (s) { if (r === round) show(s); }).catch(function () {}).then(function () { if (r === round) setTimeout(function () { poll(r); }, 700); });
 }
-// Every time the menu shows: what's going on now, and the plain menu (not the question).
-// It fades in once it knows what's going on now: shown at once, its first frames said what was
-// going on when it was last open ("downloading…", then "Nothing is downloading"), because ТЯГА's
-// answer comes a moment later (longer while it's busy finishing files). Without an answer
-// within 250 ms it shows what it has.
+// Every time the menu shows: what's going on now, and the plain menu (not the question). It fades
+// in once it knows what's going on now: shown at once, its first frames said what was going on when
+// it was last open. Without an answer within 250 ms it shows what it has.
 function fresh() {
   try { var t = localStorage.getItem('tyaga-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
-  langNow();
+  language();
   // A new opening (it was faded out, or it's the first): from now on a "hide" is ignored for a
   // moment (away), as Windows takes the focus to the taskbar and back right after the click.
-  if (document.documentElement.classList.contains('off') || !shownAt) shownAt = Date.now();
+  var first = document.documentElement.classList.contains('off') || !shownAt;
+  if (first) shownAt = Date.now();
   var r = ++round, shown = false;
-  var show = function () { if (!shown && r === round) { shown = true; reveal(); } };
+  var up = function () { if (!shown && r === round) { shown = true; reveal(); } };
   tray('busy').then(function (s) {
     if (r !== round) return;
-    showNow(s); show();
-    setTimeout(function () { poll(r); }, 700);
-  });
-  setTimeout(show, 250);
+    if (first) settle(s);
+    show(s);
+  }).catch(function () {}).then(function () { up(); if (r === round) setTimeout(function () { poll(r); }, 700); });
+  known = false;
+  setTimeout(up, 250);
 }
 var revealedAt = 0;
 function reveal() {
@@ -218,7 +230,7 @@ function reveal() {
   // the click (and "visible" comes with "focus"), and starting it over each time made it blink.
   if (Date.now() - revealedAt < 600 && !document.documentElement.classList.contains('off')) return;
   revealedAt = Date.now();
-  document.body.classList.remove('asking');
+  asking(false);
   document.documentElement.classList.remove('off');
   var m = $('menu'); m.style.animation = 'none'; m.classList.remove('cast'); void m.offsetWidth; m.style.animation = ''; m.classList.add('cast');
 }
@@ -227,23 +239,48 @@ function reveal() {
 // (Right after opening ТЯГА ignores "hide": then it isn't faded, or it'd stay open, invisible.)
 var shownAt = 0;
 function away(what) {
-  if (what === 'hide' && Date.now() - shownAt < 520) { tray('hide'); return; }
+  if (what === 'hide' && Date.now() - shownAt < 520) { ask('hide'); return; }
   document.documentElement.classList.add('off');
   round++; // closed: no more asking
-  setTimeout(function () { tray(what); }, 90);
+  setTimeout(function () { ask(what); }, 90);
 }
+function ask(what) { return tray(what).catch(function () {}); } // (the menu is closed: nowhere to say it failed)
+// The question instead of the actions. A click that comes with it (the second one of a
+// double-click) isn't an answer to it.
+var askedAt = 0;
+function asking(on) {
+  if (on) {
+    var tools = last.setup && last.setup.busy && !last.ready && !(last.busy > 0);
+    text($('askT'), T(!known ? 'Quit ТЯГА?' : tools ? "The tackle isn't ready yet" : 'Something is still downloading'));
+    text($('askS'), T(known && tools ? 'ТЯГА goes on with it the next time.' : "What isn't finished stays in the list: press Resume next time."));
+    askedAt = Date.now();
+  }
+  $('items').inert = on; $('ask').inert = !on;
+  document.body.classList.toggle('asking', on);
+  if (on) $('keep').focus();
+}
+function answer(run) { return function () { if (Date.now() - askedAt > 400) run(); }; }
 document.addEventListener('visibilitychange', function () { if (!document.hidden) fresh(); });
 addEventListener('focus', fresh);
 addEventListener('blur', function () { away('hide'); }); // ТЯГА ignores this right after opening
-addEventListener('keydown', function (e) { if (e.key === 'Escape') away('hide'); });
 addEventListener('contextmenu', function (e) { e.preventDefault(); });
+// Up and down go from one to the next, as in any menu; Esc closes it.
+addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') { if (document.body.classList.contains('asking')) asking(false); else away('hide'); return; }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  var b = [].filter.call(document.querySelectorAll('button'), function (x) { return !x.disabled && x.offsetParent && !x.closest('[inert]'); });
+  var i = b.indexOf(document.activeElement);
+  (b[e.key === 'ArrowDown' ? (i + 1) % b.length : (i <= 0 ? b.length : i) - 1] || b[0]).focus();
+});
 $('open').onclick = function () { away('open'); };
 $('folder').onclick = function () { away('folder'); };
 $('pick').onclick = function () { away('pick'); };
-$('quit').onclick = function () { if (busy) { document.body.classList.add('asking'); $('keep').focus(); } else away('quit'); };
-$('keep').onclick = function () { away('hide'); };
-$('stop').onclick = function () { tray('cancel').then(showNow); };
-$('quit2').onclick = function () { away('quit'); };
+$('stop').onclick = function () { tray(this.classList.contains('go') ? 'resume' : 'stop').then(show, function () {}); }; // (failed: the button stays as it is)
 $('upd').onclick = function () { away('update'); };
+$('quit').onclick = function () { if (!known || $('now').classList.contains('busy')) asking(true); else away('quit'); };
+$('keep').onclick = answer(function () { away('hide'); });
+$('quit2').onclick = answer(function () { away('quit'); });
+asking(false);
 fresh();
 </script></body></html>

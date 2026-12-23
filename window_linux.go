@@ -12,7 +12,7 @@ package main
 //     this computer, the port is the same every time for this folder (listenLocal), so the page
 //     remembers its switches, and the window gets its own name for the desktop.
 //   - On Hyprland (Omarchy) ТЯГА works the window through Hyprland's control socket: it floats,
-//     653 px wide and as tall as the page asks, centred; × closes it, the pin keeps it on every
+//     625 px wide and as tall as the page asks, centred; × closes it, the pin keeps it on every
 //     workspace. Elsewhere the window has the desktop's own title bar and the page sizes it.
 //   - Closing the window leaves ТЯГА in the tray (tray_linux.go), downloads go on; a click on the
 //     icon opens the window again, Quit is in its menu. Without a tray (no StatusNotifierItem
@@ -79,6 +79,7 @@ func firstHeight(saved int) int {
 func init() {
 	startPage = startLinuxPage
 	showPage = openWindow
+	closesToTray = trayOn.Load
 }
 
 // ТЯГА's own window (window_gtk_linux.go, in a build with -tags purego): gtkStart runs it until
@@ -129,6 +130,7 @@ func startLinuxPage(address string) {
 	canLogin = true
 	tray := startTray()
 	openWindow()
+	go tellEnds()
 	win.Lock()
 	tab := win.tab
 	win.Unlock()
@@ -173,7 +175,7 @@ func openWindow() {
 	}
 	trimBrowser(dir)
 	_, inHypr := hyprClientsOK()
-	prepareProfile(dir, page, inHypr)
+	prepareProfile(dir, inHypr)
 	cmd := exec.Command(browser, append(browserArgs(dir), "--app="+page, fmt.Sprintf("--window-size=%d,%d", browserWidth, h))...)
 	if err := cmd.Start(); err != nil {
 		win.tab = true
@@ -204,13 +206,14 @@ func openWindow() {
 }
 
 // windowClosed: the window was closed (×, Super+W). In the tray (said once, as on Windows), or
-// with no tray, ТЯГА quits once nothing is downloading, unless the window is opened again.
+// with no tray, ТЯГА quits once nothing is downloading, unless the window is opened again or there's
+// a tray by then.
 func windowClosed() {
 	if trayOn.Load() {
 		told := false
 		changeSettings(func(s *settings) { told, s.TrayTold = s.TrayTold, true })
 		if !told {
-			notify(trayText("ТЯГА is in the tray"), trayText("Downloads go on. Click the icon to open ТЯГА; Quit is in its menu."))
+			desktopNotice(closedNotice())
 		}
 		return
 	}
@@ -222,10 +225,10 @@ func windowClosed() {
 			win.Lock()
 			again := win.opened != n
 			win.Unlock()
-			if again {
+			if again || trayOn.Load() {
 				return
 			}
-			if !busy() {
+			if !busy() && !lastWords() {
 				logf("The window is closed and nothing is downloading. Bye.")
 				quit()
 			}
@@ -246,14 +249,16 @@ func closeWindow() {
 
 // browserArgs: the browser as ТЯГА's window, with everything it keeps in dir (tyaga-data) and
 // nothing it does by itself: no sync, no component downloads (DRM, speech, ad-block lists), no
-// first-run pages, no keyring.
+// first-run pages, no keyring, and nothing asked of Google (its AI search, what the page's fields are
+// for, the time). With --log-net-log=<file> it writes down every address it asks for; prepareProfile
+// has the rest of what turned up there.
 func browserArgs(dir string) []string {
 	return []string{
 		"--user-data-dir=" + dir,
 		"--disk-cache-dir=" + filepath.Join(dir, "cache"),
 		"--no-first-run", "--no-default-browser-check", "--disable-default-apps",
 		"--disable-sync", "--disable-background-networking", "--disable-component-update",
-		"--disable-features=Translate,MediaRouter,OptimizationHints",
+		"--disable-features=Translate,MediaRouter,OptimizationHints,AimEnabled,AutofillServerCommunication,NetworkTimeServiceQuerying",
 		"--password-store=basic",
 		"--disable-extensions", // a distribution's flags file can load some (Omarchy's loads three)
 		"--ozone-platform-hint=auto",
@@ -262,13 +267,13 @@ func browserArgs(dir string) []string {
 }
 
 // prepareProfile sets what the window's browser can't be told on its command line, in its
-// Preferences (JSON, merged into what it keeps there): the page may show notifications (a
-// download done while the window is away), no "translate this page", no password saving. On
-// Hyprland no title bar of its own (the desktop frames the window; Chromium's own title bar
-// only adds a second one). No size of its own: Chromium opens an app window at its last size,
-// not at --window-size, and after a window KWin had maximised that was the screen's whole
+// Preferences (JSON, merged into what it keeps there): no "translate this page", no password
+// saving, no connections to Google's search ahead of time (network_prediction_options 2: never), no
+// spelling dictionaries from Google (the page's fields don't check spelling). On Hyprland no title bar of its own (the desktop frames the window; Chromium's own
+// title bar only adds a second one). No size of its own: Chromium opens an app window at its last
+// size, not at --window-size, and after a window KWin had maximised that was the screen's whole
 // height, which KWin maximised again (the height is ТЯГА's: firstHeight).
-func prepareProfile(dir, page string, noTitleBar bool) {
+func prepareProfile(dir string, noTitleBar bool) {
 	p := filepath.Join(dir, "Default", "Preferences")
 	prefs := map[string]any{}
 	if b, err := os.ReadFile(p); err == nil {
@@ -282,12 +287,11 @@ func prepareProfile(dir, page string, noTitleBar bool) {
 		m[key] = v
 		return v
 	}
-	u, _ := url.Parse(page)
-	origin := u.Scheme + "://" + u.Host + ",*"
-	sub(sub(sub(sub(prefs, "profile"), "content_settings"), "exceptions"), "notifications")[origin] = map[string]any{"setting": 1}
 	sub(prefs, "translate")["enabled"] = false
 	delete(sub(prefs, "browser"), "app_window_placement")
 	prefs["credentials_enable_service"] = false
+	sub(prefs, "net")["network_prediction_options"] = 2
+	sub(prefs, "spellcheck")["dictionaries"], sub(prefs, "spellcheck")["dictionary"] = []string{}, "" // (without the second, an old setting, it takes the system's language)
 	if noTitleBar {
 		sub(prefs, "browser")["custom_chrome_frame"] = false
 	} else {
@@ -754,13 +758,17 @@ var canLogin = false
 // loginDir is the sign-in window's browser profile, next to the main window's.
 func loginDir() string { return filepath.Join(dataDir, "login") }
 
+// hasLoginWindow: ТЯГА's sign-in window is a window of a Chromium-family browser. With none of them
+// here Sign in did nothing at all.
+func hasLoginWindow() bool { return chromiumProgram() != "" }
+
 // runLogin is ТЯГА started with -login: Google's sign-in page in an app window of the browser,
 // with its own profile and cookies kept with Chromium's basic password (so yt-dlp can read them
 // without the keyring: loginCookies). It closes by itself once YouTube opens with an account
 // (watched through the browser's DevTools pipe, which nothing else can reach), or when you
 // close it.
 func runLogin() {
-	browser := chromiumProgram()
+	browser := chromiumProgram() // (hasLoginWindow)
 	if browser == "" {
 		logf("Sign-in window: no Chromium-family browser")
 		return

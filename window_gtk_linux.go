@@ -19,8 +19,8 @@ package main
 //     press landed (the mousedown handler in ui/page.js), GTK takes it from there.
 //   - WebKit keeps its data (the page's switches, its cache) in tyaga-data/webkit, not in the
 //     user's ~/.local/share and ~/.cache (gtkEnv).
-//   - A download that ends while the window is hidden is said in a desktop notification
-//     (WebKitGTK gives the page no notifications of its own).
+//   - Downloads that end while the window is hidden or minimised are told in a desktop
+//     notification (notices_linux.go).
 
 import (
 	"os"
@@ -67,6 +67,10 @@ func gtkAvailable() string {
 }
 
 var gtkShown atomic.Bool // the window is on the screen (not hidden to the tray)
+
+// gtkMinimised: with the page's button, until the window has the focus again. On Wayland a window
+// isn't told that it's minimised.
+var gtkMinimised atomic.Bool
 
 // startGTKPage opens ТЯГА's own window and runs it until ТЯГА quits. False if it can't be had.
 func startGTKPage(address string) bool {
@@ -123,6 +127,7 @@ func startGTKPage(address string) bool {
 		e.Cancel() // the desktop's close (Super+W, Alt+F4): to the tray, as ×
 		hide()
 	})
+	gw.OnWindowEvent(events.Common.WindowFocus, func(*application.WindowEvent) { gtkMinimised.Store(false) })
 	show := func() {
 		gw.Show()
 		gw.Focus()
@@ -158,6 +163,7 @@ func startGTKPage(address string) bool {
 			hide()
 			return true
 		case "min":
+			gtkMinimised.Store(true)
 			gw.Minimise()
 			return true
 		case "drag": // a press on the header or around the cards (ui/page.js): GTK moves the window
@@ -169,6 +175,7 @@ func startGTKPage(address string) bool {
 		return false // the pin: Hyprland's (window_linux.go)
 	}
 	windowHidden = func() bool { return !gtkShown.Load() }
+	nobodyLooks = func() bool { return !gtkShown.Load() || gtkMinimised.Load() || gw.IsMinimised() || pageAway.Load() }
 	// Shown anyway if the page doesn't say its height (it failed to load: its error shows).
 	time.AfterFunc(3*time.Second, func() {
 		if !asked {
@@ -176,10 +183,10 @@ func startGTKPage(address string) bool {
 			show()
 		}
 	})
-	go notifyEnded()
+	go tellEnds()
 	logf("Window: ТЯГА's own (GTK4, WebKitGTK)")
 	if err := app.Run(); err != nil {
-		fail("Could not open the window: " + err.Error())
+		failToOpen(err)
 	}
 	// Run ends only when GTK does (SIGTERM, as when the desktop session ends): ТЯГА with it,
 	// not left running with no window.
@@ -238,40 +245,4 @@ func hasPointer() bool {
 		}
 	})
 	return ok
-}
-
-// notifyEnded says in a desktop notification that a download ended while the window was hidden,
-// as the page does on Windows.
-func notifyEnded() {
-	last := map[int]string{}
-	for range time.Tick(time.Second) {
-		mu.Lock()
-		type end struct {
-			done  bool
-			title string
-		}
-		var ends []end
-		for _, j := range jobs {
-			was := last[j.ID]
-			last[j.ID] = j.Status
-			if was == "running" && (j.Status == "done" || j.Status == "error") {
-				t := j.Title
-				if t == "" {
-					t = j.URL
-				}
-				ends = append(ends, end{j.Status == "done", t})
-			}
-		}
-		mu.Unlock()
-		if gtkShown.Load() {
-			continue
-		}
-		for _, e := range ends {
-			if e.done {
-				notify(trayText("Done ✓"), e.title)
-			} else {
-				notify(trayText("Failed"), e.title)
-			}
-		}
-	}
 }

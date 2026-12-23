@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -22,6 +23,7 @@ func TestArchive(t *testing.T) {
 		{URL: song.URL, Options: Options{Mode: "audio", Format: "m4a"}, dir: music},
 		{URL: song.URL, Options: Options{Mode: "video"}, dir: music},
 		{URL: song.URL, Options: Options{Mode: "audio", Format: "mp3", Sponsors: true}, dir: music},
+		{URL: song.URL, Options: Options{Mode: "audio", Format: "mp3", Split: true}, dir: music},
 		{URL: "https://www.youtube.com/playlist?list=PLx", List: true, Options: Options{Mode: "audio", Format: "mp3"}, dir: music},
 		{URL: song.URL, Options: Options{Mode: "audio", Format: "mp3"}, dir: t.TempDir()},
 	} {
@@ -29,45 +31,36 @@ func TestArchive(t *testing.T) {
 			t.Errorf("%+v is archived the same way as an MP3 of a single video", other.Options)
 		}
 	}
-	for _, none := range []*Job{
-		{Options: Options{Mode: "audio", From: "0:10", To: "0:20"}},
-		{Options: Options{Mode: "audio", Split: true}},
-		{List: true, Options: Options{Mode: "audio", Merge: true}},
-	} {
-		if none.archiveWay() != "" {
-			t.Errorf("%+v is archived: its files aren't the video's", none.Options)
-		}
+	if cut := (&Job{Options: Options{Mode: "audio", From: "0:10", To: "0:20"}}); cut.archiveWay() != "" {
+		t.Errorf("%+v is archived: its file isn't the video's", cut.Options)
 	}
 
-	// A run downloads it (GOT), the pencil renames it, a second run skips it.
+	// It's downloaded, the pencil renames it, a second run skips it.
 	first := filepath.Join(music, "Pilotredsky - Song.mp3")
 	os.WriteFile(first, []byte("x"), 0o644)
-	gone := filepath.Join(music, "Gone.mp3")
-	song.mark = "~m~"
-	onLine(song, "~m~GOT|Youtube aaaaaaaaaaa|"+first)
-	onLine(song, "~m~GOT|Youtube bbbbbbbbbbb|"+gone)
-	archiveAdd(way, song.ids)
+	archiveAdd(way, "youtube aaaaaaaaaaa", first, nil)
+	archiveAdd(way, "youtube bbbbbbbbbbb", filepath.Join(music, "Gone.mp3"), nil)
 	renamed := filepath.Join(music, "Real Artist - Real Song.mp3")
 	os.Rename(first, renamed)
 	archiveMoved(first, renamed)
 
 	arch, archLoaded = nil, false // read back from downloads.json
-	run, files := archiveRun(way)
+	run, files := archiveRun(way, nil)
 	if run == "" {
 		t.Fatal("no archive for the next run")
 	}
 	defer os.Remove(run)
 	b, _ := os.ReadFile(run)
-	if string(b) != "youtube aaaaaaaaaaa\n" || files["aaaaaaaaaaa"] != renamed {
+	if string(b) != "youtube aaaaaaaaaaa\n" || len(files) != 1 || !slices.Equal(files["aaaaaaaaaaa"], []string{renamed}) {
 		t.Errorf("the next run's archive: %q, files %v (a file that isn't there doesn't count)", b, files)
 	}
-	if r, _ := archiveRun("elsewhere|one|audio mp3"); r != "" {
+	if r, _ := archiveRun("elsewhere|one|audio mp3", nil); r != "" {
 		t.Error("another way got the archive")
 	}
 
 	again := &Job{URL: song.URL, Options: song.Options, dir: music, archived: files}
 	onLine(again, "[download] aaaaaaaaaaa: has already been recorded in the archive")
-	if len(again.paths) != 1 || again.paths[0] != renamed || !again.kept[renamed] || !again.had {
+	if len(again.paths) != 1 || again.paths[0] != renamed || !again.kept[renamed] {
 		t.Errorf("skipped by the archive: paths %v kept %v", again.paths, again.kept)
 	}
 	if !strings.Contains(strings.Join(buildArgs(&Job{URL: song.URL, Options: song.Options, archive: run}), "\n"), "--download-archive\n"+run) {

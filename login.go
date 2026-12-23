@@ -20,10 +20,13 @@ package main
 // A youtube-cookies.txt put next to the program by hand works too, as before.
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -67,12 +70,18 @@ func startLogin() {
 		}
 		return
 	}
-	go func() {
-		msg := signIn()
-		login.Lock()
-		login.open, login.msg = false, msg
-		login.Unlock()
-	}()
+	go func() { loginOver(signIn()) }()
+}
+
+// loginOver ends it, with what to tell the person ("" = signed in, or the window was closed
+// before anything loaded). Once signed in, the downloads that failed for want of it go again.
+func loginOver(msg string) {
+	login.Lock()
+	login.open, login.msg = false, msg
+	login.Unlock()
+	if msg == "" && signedIn() {
+		retrySignIn()
+	}
 }
 
 // signIn does the work of startLogin and returns what to tell the person ("" = signed in).
@@ -104,6 +113,9 @@ func signIn() string {
 		}
 		// Couldn't read it after all: ТЯГА's own window below.
 	}
+	if !hasLoginWindow() {
+		return "ТЯГА takes the sign-in from a browser: install Firefox, sign in to YouTube in it and try again."
+	}
 	cmd := startLoginWindow()
 	if cmd == nil {
 		return "Couldn't open the sign-in window."
@@ -111,7 +123,13 @@ func signIn() string {
 	login.Lock()
 	login.win, login.step = true, "window"
 	login.Unlock()
+	mu.Lock()
+	helpers[cmd] = func() { killTree(cmd) } // (at Quit)
+	mu.Unlock()
 	cmd.Wait()
+	mu.Lock()
+	delete(helpers, cmd)
+	mu.Unlock()
 	login.Lock()
 	login.win = false
 	login.Unlock()
@@ -119,13 +137,10 @@ func signIn() string {
 }
 
 func startLoginWindow() *exec.Cmd {
-	exe, err := os.Executable()
-	if err != nil {
-		return nil
-	}
-	cmd := exec.Command(exe, "-login")
+	cmd := exec.Command(selfExe, "-login") // (os.Executable may name a file that an update has moved aside)
 	cmd.Dir = appDir
 	cmd.Env = userEnviron()
+	ownGroup(cmd)
 	if err := cmd.Start(); err != nil {
 		logf("Sign-in window: %v", err)
 		return nil
@@ -140,7 +155,7 @@ func browserReadable(b string) bool { return b != "chrome" && b != "edge" }
 // browserSignedIn reads the browser's cookies with yt-dlp (into a temporary file, removed
 // right away) and says whether YouTube is signed in there. ok is false when they couldn't
 // be read at all. The file holds every cookie of the browser: it's made in tyaga-data, for this
-// user only (yt-dlp keeps the mode of a file that is there), not in the shared temp folder.
+// user only (privateFile), not in the shared temp folder.
 func browserSignedIn(b string) (in, ok bool) {
 	tmp, err := privateFile("signin-check")
 	if err != nil {
@@ -149,9 +164,8 @@ func browserSignedIn(b string) (in, ok bool) {
 	defer os.Remove(tmp)
 	// No link: yt-dlp complains that a link is missing, but it still reads the cookies and
 	// saves them to the --cookies file on the way out.
-	cmd := exec.Command(tools.ytdlp, append(cacheArgs(), "--cookies-from-browser", b, "--cookies", tmp)...)
-	cmd.Env = toolEnv()
-	hideWindow(cmd)
+	cmd, over := askingYtdlp(append(cacheArgs(), "--ignore-config", "--no-plugin-dirs", "--cookies-from-browser", b, "--cookies", tmp)...)
+	defer over()
 	out, _ := cmd.CombinedOutput()
 	s := string(out)
 	if !strings.Contains(s, "Extracted ") || strings.Contains(s, "could not be decrypted") {
@@ -166,6 +180,26 @@ func browserSignedIn(b string) (in, ok bool) {
 func browserSource() string {
 	b, _ := os.ReadFile(signinFile())
 	return strings.TrimSpace(string(b))
+}
+
+// browserLostRe: yt-dlp couldn't read the browser's cookies, in its own words or its database's.
+var browserLostRe = regexp.MustCompile(`(?i)\bcookies? database\b|\bcookies\.sqlite\b|[\\/]cookies'|\bDPAPI\b|\bnot a database\b|\bdatabase (?:is locked|disk image is malformed)\b`)
+
+// forgetBrowser forgets the browser the sign-in comes from when that's what yt-dlp's error is about:
+// it was uninstalled since, or keeps its cookies to itself now. Nothing could be downloaded any more,
+// whether it needs a sign-in or not. args is how yt-dlp was started. True: the same can be asked
+// again, without a sign-in (most videos need none, and for one that does the page offers it).
+func forgetBrowser(args []string, said string) bool {
+	if !slices.Contains(args, "--cookies-from-browser") || !browserLostRe.MatchString(said) {
+		return false
+	}
+	if b := browserSource(); b != "" && os.Remove(signinFile()) == nil {
+		logf("Sign-in: %s's cookies can't be read any more, going on without: %s", browserName(b), said)
+		login.Lock()
+		login.msg = "ТЯГА can't read the sign-in from your browser any more. Sign in again if a video asks for it."
+		login.Unlock()
+	}
+	return browserSource() == ""
 }
 
 // signinFile remembers which browser to read the sign-in from.
@@ -188,22 +222,19 @@ func takeCookies() string {
 	if !dirExists(loginProfile()) {
 		return "" // the window was closed before anything loaded: nothing to say
 	}
-	tmp := cookiesFile + ".new"
-	os.Remove(tmp)
-	// Made first, for this user only: yt-dlp writes into it and keeps its mode (it made its own
-	// readable by everyone).
-	if f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600); err == nil {
-		f.Close()
+	tmp, err := privateFile("signin-window")
+	if err != nil {
+		logf("Sign-in: %v", err)
+		return "Couldn't save the sign-in next to the program."
 	}
+	defer os.Remove(tmp)
 	// No link: yt-dlp complains that a link is missing, but it still reads the cookies and
 	// saves them to the --cookies file on the way out.
-	cmd := exec.Command(tools.ytdlp, append(cacheArgs(), "--cookies-from-browser", loginCookies(), "--cookies", tmp)...)
-	cmd.Env = toolEnv()
-	hideWindow(cmd)
+	cmd, over := askingYtdlp(append(cacheArgs(), "--ignore-config", "--no-plugin-dirs", "--cookies-from-browser", loginCookies(), "--cookies", tmp)...)
+	defer over()
 	out, _ := cmd.CombinedOutput()
 	data, _ := os.ReadFile(tmp)
 	if !hasSignIn(data) {
-		os.Remove(tmp)
 		if s := string(out); strings.Contains(s, "ERROR") && !strings.Contains(s, "provide at least one URL") {
 			logf("Sign-in: yt-dlp couldn't read the cookies:\n%s", s)
 			return "Couldn't take the sign-in from that window. Try once more."
@@ -211,7 +242,6 @@ func takeCookies() string {
 		return "Not signed in: the window was closed before YouTube opened with your account."
 	}
 	if err := os.Rename(tmp, cookiesFile); err != nil {
-		os.Remove(tmp)
 		logf("Sign-in: %v", err)
 		return "Couldn't save the sign-in next to the program."
 	}
@@ -294,23 +324,27 @@ var (
 	cookieGen  atomic.Int64 // signed in or out: a run's old copy must not come back over it
 	cookieRuns atomic.Int64
 	cookieMu   sync.Mutex
-	cookieDir  sync.Once
 )
 
-// privateFile makes an empty file only this user can read, in tyaga-data's cookies-runs folder
-// (cleaned at start, see cookieRun), and returns its path.
+// cookieDir is where they are. What's in there goes with the runs that use it: at Quit (stopAll), and
+// at start what a crash left (sweepLeftovers).
+func cookieDir() string { return filepath.Join(dataDir, "cookies-runs") }
+
+// privateFile makes a cookies file with no cookies in it, for yt-dlp to write a sign-in into, and
+// returns its path: in cookieDir, and only this user can read it (yt-dlp keeps the mode of a file that's
+// there). It has the first line of such a file: yt-dlp reads it before it writes, and with an empty one
+// it only says that's no cookies file.
 func privateFile(name string) (string, error) {
-	dir := filepath.Join(dataDir, "cookies-runs")
-	cookieDir.Do(func() { os.RemoveAll(dir) })
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(cookieDir(), 0o700); err != nil {
 		return "", err
 	}
-	f, err := os.CreateTemp(dir, name+"-*.txt")
+	f, err := os.CreateTemp(cookieDir(), name+"-*.txt")
 	if err != nil {
 		return "", err
 	}
 	f.Chmod(0o600)
-	return f.Name(), f.Close()
+	_, err = f.WriteString("# Netscape HTTP Cookie File\n")
+	return f.Name(), errors.Join(err, f.Close())
 }
 
 // cookieRun: the copy of the cookies file for one yt-dlp run, and what to call when it has
@@ -320,10 +354,8 @@ func cookieRun() (string, func()) {
 	if err != nil || !hasSignIn(data) {
 		return "", func() {}
 	}
-	dir := filepath.Join(dataDir, "cookies-runs")
-	cookieDir.Do(func() { os.RemoveAll(dir) }) // copies left by a run that was killed with ТЯГА
-	os.MkdirAll(dir, 0o700)
-	p := filepath.Join(dir, fmt.Sprintf("%d.txt", cookieRuns.Add(1)))
+	os.MkdirAll(cookieDir(), 0o700)
+	p := filepath.Join(cookieDir(), fmt.Sprintf("%d.txt", cookieRuns.Add(1)))
 	if os.WriteFile(p, data, 0o600) != nil {
 		return "", func() {}
 	}

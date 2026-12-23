@@ -88,7 +88,7 @@ func TestPutLyrics(t *testing.T) {
 		if out, err := exec.Command(ffmpeg, args...).CombinedOutput(); err != nil {
 			t.Fatalf("%v %s", err, out)
 		}
-		if !putLyrics(p, l, 5) || !putLyrics(p, l, 5) {
+		if !putLyrics("", p, l, 5) || !putLyrics("", p, l, 5) {
 			t.Fatalf("%s: no lyrics put in", c.name)
 		}
 		got := tags(p)
@@ -106,7 +106,7 @@ func TestPutLyrics(t *testing.T) {
 	// Shorter than the recording (SponsorBlock cut its intro): the times would be off.
 	p := filepath.Join(dir, "cut.mp3")
 	exec.Command(ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=2", p).Run()
-	putLyrics(p, l, 2)
+	putLyrics("", p, l, 2)
 	if _, err := os.Stat(filepath.Join(dir, "cut.lrc")); err == nil {
 		t.Errorf("a .lrc for a song shorter than the recording it's timed for")
 	}

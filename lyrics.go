@@ -97,7 +97,7 @@ func findLyrics(artist, title, album string, sec float64) *lyrics {
 // putLyrics puts the lyrics into a finished song: the plain ones into its tags, the timed ones
 // into a .lrc next to it when the file is as long as the recording they're timed for (SponsorBlock
 // may have cut the song's intro: then the times would be off). Returns whether anything went in.
-func putLyrics(path string, l *lyrics, fileSec float64) bool {
+func putLyrics(work, path string, l *lyrics, fileSec float64) bool {
 	if l == nil {
 		return false
 	}
@@ -108,14 +108,16 @@ func putLyrics(path string, l *lyrics, fileSec float64) bool {
 	put := false
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".mp3":
-		put = addUSLT(path, plain)
+		put = addUSLT(work, path, plain)
 	case ".m4a":
-		put = retag(path, map[string]string{"lyrics": plain})
+		put = retag(work, path, map[string]string{"lyrics": plain})
 	}
 	if l.Synced != "" && math.Abs(fileSec-l.Sec) <= 2 {
+		// (One that's there already is the person's own, or this song's from before: it stays.)
 		lrc := strings.TrimSuffix(path, filepath.Ext(path)) + ".lrc"
-		if os.WriteFile(lrc, []byte(strings.TrimSpace(l.Synced)+"\n"), 0o644) == nil {
-			put = true
+		if f, err := os.OpenFile(lrc, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644); err == nil {
+			_, err = f.WriteString(strings.TrimSpace(l.Synced) + "\n")
+			put = f.Close() == nil && err == nil || put
 		}
 	}
 	return put
@@ -124,7 +126,7 @@ func putLyrics(path string, l *lyrics, fileSec float64) bool {
 // addUSLT writes the lyrics into an MP3's ID3 tag as the lyrics frame (USLT) players read.
 // ffmpeg can't: its "lyrics" ends up as a user-defined text field (TXXX) that no player shows.
 // The tag is rebuilt with its other frames as they were; any lyrics frame before is replaced.
-func addUSLT(path, text string) bool {
+func addUSLT(work, path, text string) bool {
 	if text == "" {
 		return false
 	}
@@ -138,7 +140,7 @@ func addUSLT(path, text string) bool {
 	for _, u := range utf16.Encode([]rune(text)) {
 		body.Write([]byte{byte(u), byte(u >> 8)})
 	}
-	return putFrames(path, []id3Frame{{id: "USLT", body: body.Bytes()}}, func(f id3Frame) bool { return f.id != "USLT" })
+	return putFrames(work, path, []id3Frame{{id: "USLT", body: body.Bytes()}}, func(f id3Frame) bool { return f.id != "USLT" })
 }
 
 // keepUSLT: the lyrics frames of an MP3, to put back after ffmpeg has copied it (retagFile):
@@ -169,7 +171,7 @@ func putUSLT(path string, frames []id3Frame) bool {
 	if len(frames) == 0 {
 		return true
 	}
-	return putFrames(path, frames, func(f id3Frame) bool {
+	return putFrames(filepath.Dir(path), path, frames, func(f id3Frame) bool {
 		return f.id != "USLT" && !(f.id == "TXXX" && strings.HasPrefix(strings.ToLower(txxxName(f.body)), "lyrics"))
 	})
 }
@@ -212,7 +214,7 @@ func readID3(b []byte) (ver byte, frames []id3Frame, end int, ok bool) {
 }
 
 // putFrames rewrites an MP3's tag: the frames keep says yes to, then add. The audio is untouched.
-func putFrames(path string, add []id3Frame, keep func(id3Frame) bool) bool {
+func putFrames(work, path string, add []id3Frame, keep func(id3Frame) bool) bool {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return false
@@ -232,7 +234,7 @@ func putFrames(path string, add []id3Frame, keep func(id3Frame) bool) bool {
 	}
 	out := append([]byte{'I', 'D', '3', ver, 0, 0}, sizeBytes(len(tag), true)...)
 	out = append(append(out, tag...), b[end:]...)
-	tmp := filepath.Join(filepath.Dir(path), "~"+filepath.Base(path))
+	tmp := temp(work, path, filepath.Ext(path))
 	if os.WriteFile(tmp, out, 0o644) != nil {
 		os.Remove(tmp)
 		return false

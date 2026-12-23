@@ -1,6 +1,7 @@
 # The Go side, on every pull request and push to main that touches it: formatting, vet, tests,
-# and that ТЯГА still builds for Windows and Linux, the systems it's released for. A change to the docs,
-# the page or the stand alone doesn't run it (page.yml checks those).
+# and that ТЯГА still builds for Windows and Linux, the systems it's released for. The page (ui/) too:
+# it's built into the program, and the tests compare its Russian with the program's. A change to the
+# docs or the stand alone doesn't run it (page.yml checks those).
 # `check` is required to merge, so on pull requests it must report every time: there the filter
 # is the `changes` job, not `paths` (a skipped job counts as passed; a workflow that never starts
 # leaves the pull request waiting forever). Pushes to main keep `paths`: nothing waits on them.
@@ -14,6 +15,7 @@ on:
       - '**.go'
       - 'go.mod'
       - 'go.sum'
+      - 'ui/**'
       - 'winres/**'
       - '*.syso'
       - '.github/workflows/ci.yml'
@@ -30,7 +32,7 @@ jobs:
       - id: diff
         run: |
           if [ "${{ github.event_name }}" != pull_request ] \
-            || git diff --name-only HEAD^1 HEAD | grep -qE '\.go$|^go\.(mod|sum)$|^winres/|^[^/]*\.syso$|^\.github/workflows/ci\.yml$'; then
+            || git diff --name-only HEAD^1 HEAD | grep -qE '\.go$|^go\.(mod|sum)$|^(ui|winres)/|^[^/]*\.syso$|^\.github/workflows/ci\.yml$'; then
             echo run=true >> "$GITHUB_OUTPUT"
           else
             echo run=false >> "$GITHUB_OUTPUT"

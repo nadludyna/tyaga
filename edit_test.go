@@ -92,9 +92,9 @@ func TestEditJob(t *testing.T) {
 	if fileExists(filepath.Join(dir, "VideoGameGut5 - amethyst.mp3")) {
 		t.Error("the song's old file is still there")
 	}
-	// No author: the file is named by the title alone.
-	if msg := editJob(a.ID, "Amethyst", ""); msg != "" || a.Files[0] != "Amethyst.mp3" {
-		t.Errorf("without an author: %q %q", msg, a.Files[0])
+	// No author: the file is named by the title alone, and the row has none either.
+	if msg := editJob(a.ID, "Amethyst", ""); msg != "" || a.Files[0] != "Amethyst.mp3" || a.Channel != "" {
+		t.Errorf("without an author: %q %q, on the row %q", msg, a.Files[0], a.Channel)
 	}
 	// Nothing changed: the file is left alone.
 	before, _ := os.Stat(a.paths[0])
@@ -179,7 +179,7 @@ func TestEditKeepsLyrics(t *testing.T) {
 		"-metadata", "artist=VideoGameGut5", "-metadata", "title=amethyst", p).CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
-	if !putLyrics(p, &lyrics{Plain: "la la la", Synced: "[00:00.50] la la la", Sec: 1}, 1) {
+	if !putLyrics("", p, &lyrics{Plain: "la la la", Synced: "[00:00.50] la la la", Sec: 1}, 1) {
 		t.Fatal("no lyrics went in")
 	}
 	mu.Lock()

@@ -6,29 +6,104 @@
 # Sizes: a link with TINY in it is a short clip (done in a second or two), with LONG a long video
 # in many pieces that takes at least a minute; anything else is the usual few-minutes size. NEW
 # in a video link gives it a title of its own ("Song 07" from the link's last two letters), so
-# several downloads aren't all the same file ("already there"). A link to one of the playlist's
+# several downloads aren't all called the same. A link to one of the playlist's
 # songs by its id (Kl9mNo1Pq3R, St5uVw7Xy9Z) is that song, with its own title, channel and
-# picture; any other is the first one. A playlist link with MANY in it is a long one (31 songs,
-# the 7th private) for picking from; --playlist-items downloads only the picked ones, counted
+# picture; any other is another video called like the first one. A playlist link with MANY in it is
+# a long one (31 songs, the 7th private) for picking from; --playlist-items downloads only the picked ones, counted
 # among themselves (item 1 of 2) while playlist_index keeps their place, like the real one.
+# A mix (list=RD…) and a channel with HUGE in its name have as many videos as are asked for; any other
+# channel (youtube.com/@name) has the playlist's three.
 # MANY with SHIFT: two new videos appear at its top once it has been looked at (a channel's
 # newest come first), so the picked ones are no longer where they were.
-import sys, os, time, json, random, subprocess
+# What isn't finished is in the folder of -P temp: (ТЯГА's working folder), like the real one's: the
+# .part grows with the download (a file with nothing in it), and a run that finds one goes on from it.
+# A fragment (--download-sections) is ffmpeg's: its progress in key=value lines, no yt-dlp's own but
+# the last. Refused (FAIL, REF1, REF2) or out of space (FULL), ffmpeg says so; LOST it gets over by itself.
+# Files are called what -o says, in the folder of -P. What's inside is the same every time for one
+# video (and piece of it) in one quality and different for any other, because ТЯГА compares it; a video
+# is as high as asked for. CHAP is an album with 10 chapters, and --split-chapters makes 10 files of it.
+#   TWIN   two links with it finish in the same moment
+#   ODD    a title with all that a file name can't have, or that means something in -o or to a shell
+#   MIXED  a playlist whose second video is of another size: "one file" has to convert them first
+# How a download can go wrong, by a word in its link:
+#   FAIL  YouTube refuses it (403), every time
+#   REF1, REF2  refuses it once, 40 % of the way, or twice (the second time at once); then it's fine
+#   LOST  the connection breaks off at 40 %; the next run goes on and is fine
+#   FULL  the disk is full at 40 %, every time
+#   NOSB  SponsorBlock doesn't answer: "cut out sponsors" gets the whole video, and exit code 1
+#   LIVE  it's on air: left out (--match-filter), and yt-dlp ends as if all were well
+#   EMPTY there's nothing at the link, a playlist without videos: the same
+#   PRIV, GONE, MEMB, PREM, PAID, DRM, LAND, COPY, SOON, BUSY, ALTER, NOPAGE, SIGN, CAPT, ADULT: fails
+#   with that reason (WHY); the last three are let in with a YouTube sign-in (a youtube-cookies.txt)
+#   NOLIST  a playlist that isn't there, or is private
+# A link to a video whose id has fewer than 11 characters is cut short, and fails with that.
+# A search (ytsearch15:words) finds FOUND, whatever the words; with NOTHING among them no videos,
+# with FAIL it fails as without internet, with BUSY as after too many searches.
+import sys, os, re, time, json, random, subprocess, zlib
 a = sys.argv[1:]
 if '-U' in a or '--version' in a:
     print('Latest version: 2026.11.10 from yt-dlp/yt-dlp\nyt-dlp is up to date (2026.11.10 from yt-dlp/yt-dlp)'); sys.exit(0)
 out = a[a.index('-P') + 1] if '-P' in a else '.'
+temp = next((y[5:] for x, y in zip(a, a[1:]) if x == '-P' and y.startswith('temp:')), out)
 def vid_of(link): return (link.split('v=')[-1].split('&')[0] if 'v=' in link else link.split('?')[0].rstrip('/').split('/')[-1])[:11]
-def own(link): return 'Song ' + vid_of(link).split('NEW', 1)[1] if 'NEW' in vid_of(link) else None
+def own(link):
+    if 'ODD' in vid_of(link): return '...And "Justice" for 100% of $HOME: %(id)s <a/b>?'
+    return 'Song ' + vid_of(link).split('NEW', 1)[1] if 'NEW' in vid_of(link) else None
 # The playlist's songs (artist, title, id); a link to one of them by its id is that song.
 SONGS = [('Pilotredsky', 'Rotten Apple Juice', 'Ab3dEf5Gh7J'), ('Daft Punk', 'Digital Love', 'Kl9mNo1Pq3R'),
          ('Lazy Lizard', 'Nice Little Penguin (Official Video)', 'St5uVw7Xy9Z')]
-def song(link): return next((x for x in SONGS if x[2] == vid_of(link)), None)
+# FOUND: what a search finds (channel, title, id, seconds, views), as ytsearch lists it. One is on
+# air now, which ТЯГА leaves out. Two are the playlist's songs; a link to any of them is that video.
+FOUND = [('Daft Punk', 'Digital Love', 'Kl9mNo1Pq3R', 301, 73351120),
+         ('Daft Punk', 'Digital Love (Official Video)', 'Fd1gitalLov', 291, 26072103),
+         ('radio around the clock', 'French house radio - music to code to', 'L1veRadio00', None, 18000),
+         ('Lazy Lizard', 'Nice Little Penguin (Official Video)', 'St5uVw7Xy9Z', 214, 983211),
+         ('Vinyl Rips & Rarities', 'Daft Punk - Discovery (Full Album) [2001] Digital Love, One More Time, Harder Better Faster Stronger', 'D1scoveryFA', 3639, 4539258),
+         ('Alive Archive', 'Digital Love (live at Bercy)', 'L1veBercy07', 336, 262093),
+         ('Piano Tutorials', 'How to play Digital Love on piano', 'P1anoDigLov', 612, 15820),
+         ('Cover Band', 'Digital Love (cover)', 'C0verDigLov', 259, 1204),
+         ('Bedroom Producer', 'Digital Love but it\'s lofi', 'L0fiDigLove', 187, 802),
+         ('Drum Covers', 'Digital Love - drum cover', 'DrumDigLove', 305, 51)]
+def song(link):
+    known = [x[:3] for x in SONGS] + [x[:3] for x in FOUND]
+    return next((x for x in known if x[2] == vid_of(link)), None)
 # OST: a soundtrack a fan uploaded track by track ("Echo Point Nova OST - Track 1 - Amethyst" on
 # the channel VideoGameGut5), as yt-dlp leaves it after ТЯГА's tag rules: the album where the
 # artist goes. Its real album is in MusicBrainz (album.go; Floating Door).
 OST = [('Echo Point Nova OST', 'Amethyst', 'Ep1Amethyst'), ('Echo Point Nova OST', 'Apogee', 'Ep2Apogee00'),
        ('Echo Point Nova OST', 'ultra violence', 'Ep3Ultra000')]
+# WHY: words for what can't be downloaded, with what the real one says (2026.12.12); -J fails with
+# it: private, removed, for the channel's members, for YouTube Music Premium, sold, protected, not in
+# this country (the message goes on after its first line; COPY: because of the music in it), not
+# started yet, taken for a bot (CAPT: for sure), for adults, BUSY: too many requests for now, and
+# ALTER: YouTube has changed something.
+SEE = ' See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies.'
+WHY = {'PRIV': "Private video. Sign in if you've been granted access to this video. Use --cookies-from-browser or --cookies for the authentication." + SEE,
+       'GONE': 'Video unavailable. This video has been removed by the uploader',
+       'MEMB': 'Join this channel to get access to members-only content like this video, and other exclusive perks.',
+       'PREM': 'This video is only available to Music Premium members',
+       'PAID': 'This video requires payment to watch',
+       'DRM': 'This video is DRM protected',
+       'LAND': 'The uploader has not made this video available in your country\nThis video is available in Germany, Austria.\n'
+               'You might want to use a VPN or a proxy server (with --proxy) to workaround.',
+       'COPY': 'Video unavailable. This video contains content from SME, who has blocked it in your country on copyright grounds',
+       'SOON': 'Premieres in 3 hours',
+       'SIGN': 'Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication.' + SEE,
+       'CAPT': 'Video unavailable. YouTube is requiring a captcha challenge before playback',
+       'ADULT': 'Sign in to confirm your age. This video may be inappropriate for some users. Use --cookies-from-browser or --cookies for the authentication.' + SEE,
+       'ALTER': 'Failed to extract any player response; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U',
+       'BUSY': "Video unavailable. This content isn't available, try again later. The current session has been rate-limited by YouTube for up to an hour."}
+def why(link):  # NOPAGE: a page of another site with nothing yt-dlp knows
+    if 'NOPAGE' in link: return 'ERROR: Unsupported URL: ' + link
+    vid = vid_of(link)
+    if ('youtube.com/watch' in link or 'youtu.be/' in link) and len(vid) < 11:
+        return f'ERROR: [youtube:truncated_id] {vid}: Incomplete YouTube ID {vid}. URL {link} looks truncated.'
+    signed = '--cookies' in a or '--cookies-from-browser' in a
+    return next((f'ERROR: [youtube] {vid}: {said}' for word, said in WHY.items() if word in link and not (word in ('SIGN', 'CAPT', 'ADULT') and signed)), None)
+def channel(link):  # what its list is called
+    m = re.search(r'youtube\.com/(?:@|c/|channel/)([^/?#]+)(?:/(\w+))?', link)
+    return m and f'{m[1]} - {(m[2] or "videos").capitalize()}'
+NOLIST = 'ERROR: [youtube:tab] PLxyz: YouTube said: The playlist does not exist.'
 # MANY: 31 songs; the 7th is private (yt-dlp lists it as "[Private video]", no length).
 MANY = [('Lazy Lizard', f'Night Drive {i:02d}', f'Mn{i:02d}abcdefg'[:11]) for i in range(1, 32)]
 PRIVATE = 'Mn07abcdefg'
@@ -37,10 +112,19 @@ def many(link):
     if 'SHIFT' not in link: return MANY
     if not os.path.exists(mark): open(mark, 'w').close(); return MANY
     return [('Lazy Lizard', 'Brand New 1', 'NewTop0001a'), ('Lazy Lizard', 'Brand New 2', 'NewTop0002a')] + MANY
+# CHAP: the real album's tracks with their real lengths, as yt-dlp gives chapters (start, end, title).
+T = [('Speak to Me', 67), ('Breathe (In the Air)', 169), ('On the Run', 225), ('Time', 413), ('The Great Gig in the Sky', 276),
+     ('Money', 382), ('Us and Them', 469), ('Any Colour You Like', 206), ('Brain Damage', 226), ('Eclipse', 147)]
+ALBUM, t0 = [], 0
+for name, sec in T:
+    ALBUM.append({'start_time': float(t0), 'end_time': float(min(t0 + sec, 2580)), 'title': name}); t0 += sec
 def length(i, title): return 301 if title == 'Digital Love' else 200 + i * 7  # in a flat list
+def seconds(link): return 2580 if 'CHAP' in link else next((d for _, _, v, d, _ in FOUND if v == vid_of(link) and d), 200)  # a single one
 # -J: what the link is, no download (inspect.go). Words in the link pick what it is like:
-# CHAP an album with 10 chapters (Music), SPON a video with ads (SponsorBlock, see inspect.go),
-# HD720 only up to 720p, FAIL fails; a playlist link (list=) gives 3 entries with --flat-playlist.
+# CHAP an album with 10 chapters (Music), SPON a video with ads (SponsorBlock, see inspect.go; a
+# download cuts them out), HD720 only up to 720p, VERT a Short, taller than wide, up to 1080x1920,
+# LIVE a stream on air (so is the search's), FAIL and WHY's words fail; a playlist link (list=)
+# gives 3 entries with --flat-playlist.
 # The formats as YouTube lists them in -J (format id, codecs, kbit/s; a size known for the DASH
 # ones, an estimate for the old one-file 18): H.264 up to 1080p, VP9 above, AV1 at the top,
 # two sounds, and the storyboard (a height, no codecs).
@@ -57,16 +141,33 @@ def formats(dur, top):
         if h <= top:
             out.append({'format_id': fid, 'height': h, 'fps': 30, 'vcodec': vc, 'acodec': 'none', 'dynamic_range': 'SDR',
                         'ext': 'mp4' if vc.startswith(('avc1', 'av01')) else 'webm', 'tbr': kbps, 'filesize': size(kbps)})
+    for f in out:
+        short = f['height']
+        if short:
+            long = round(short * 8 / 9) * 2
+            f['width'], f['height'] = (short, long) if 'VERT' in a[-1] else (long, short)
     return out
 if '-J' in a:
     link = a[-1]
     time.sleep(1.0)
+    if link.startswith('ytsearch'):
+        words = link.split(':', 1)[1]
+        offline = "HTTPSConnection(host='www.youtube.com', port=443): Failed to resolve 'www.youtube.com' ([Errno -3] Temporary failure in name resolution)"
+        for word, said in ('FAIL', f'{offline} (caused by TransportError("{offline}"))'), ('BUSY', 'HTTP Error 429: Too Many Requests (caused by <HTTPError 429: Too Many Requests>)'):
+            if word in words: print(f'ERROR: [youtube:search] {words}: Unable to download API page: {said}', file=sys.stderr); sys.exit(1)
+        L = [] if 'NOTHING' in words else FOUND
+        print(json.dumps({'id': words, 'title': words, '_type': 'playlist', 'playlist_count': len(L), 'extractor': 'youtube:search',
+                          'entries': [{'_type': 'url', 'ie_key': 'Youtube', 'id': v, 'url': f'https://www.youtube.com/watch?v={v}', 'title': t, 'duration': d,
+                                       'channel': c, 'uploader': c, 'view_count': n, 'live_status': None if d else 'is_live', 'availability': None} for c, t, v, d, n in L]})); sys.exit(0)
     if 'FAIL' in link:
-        print('ERROR: [youtube] FAILabcdefg: Video unavailable', file=sys.stderr); sys.exit(1)
+        print('ERROR: [youtube] FAILabcdefg: Unable to download API page: HTTP Error 403: Forbidden (caused by <HTTPError 403: Forbidden>)', file=sys.stderr); sys.exit(1)
+    if why(link) and '--flat-playlist' not in a:  # (a playlist can be fine when the video in the link isn't)
+        print(why(link), file=sys.stderr); sys.exit(1)
     def entry(i, v, t):  # a flat entry as the real one gives it; a private video has no title or length
         if v == PRIVATE:
             return {'_type': 'url', 'id': v, 'title': '[Private video]', 'duration': None, 'availability': None}
         return {'_type': 'url', 'id': v, 'title': t, 'duration': float(length(i, t)), 'availability': None}
+    if '--flat-playlist' in a and 'NOLIST' in link: print(NOLIST, file=sys.stderr); sys.exit(1)
     if '--flat-playlist' in a and 'list=' in link and 'OST' in link:
         print(json.dumps({'id': 'PLost', 'title': 'Echo Point Nova OST', 'playlist_count': len(OST),
                           'entries': [entry(i, v, f'Echo Point Nova OST - Track {i} - {t}') for i, (_, t, v) in enumerate(OST, 1)]})); sys.exit(0)
@@ -74,23 +175,27 @@ if '-J' in a:
         L = many(link)
         print(json.dumps({'id': 'PLmany', 'title': 'Night Drive', 'playlist_count': len(L),
                           'entries': [entry(i, v, t) for i, (_, t, v) in enumerate(L, 1)]})); sys.exit(0)
-    if '--flat-playlist' in a and 'list=' in link:
-        print(json.dumps({'id': 'PLxyz', 'title': 'My Wife Is Drink Paint - a very long playlist name that goes on and on',
+    # A mix never ends, and a big channel's list doesn't say how long it is: as many as are asked for
+    # (--playlist-end), or 1710 after half a minute.
+    if '--flat-playlist' in a and ('list=RD' in link or 'HUGE' in link):
+        n = int(a[a.index('--playlist-end') + 1]) if '--playlist-end' in a else time.sleep(30) or 1710
+        print(json.dumps({'id': 'RDx' if 'list=RD' in link else 'UChuge', 'title': 'Mix - Rotten Apple Juice' if 'list=RD' in link else 'HUGE - Videos', 'playlist_count': None,
+                          'entries': [entry(i, f'Huge{i:07d}', f'Video {i}') for i in range(1, n + 1)]})); sys.exit(0)
+    if '--flat-playlist' in a and ('list=' in link or channel(link)):
+        print(json.dumps({'id': 'PLxyz', 'title': channel(link) or 'My Wife Is Drink Paint - a very long playlist name that goes on and on',
                           'playlist_count': 3, 'entries': [entry(1, 'Ab3dEf5Gh7J', 'Rotten Apple Juice'), entry(2, 'Kl9mNo1Pq3R', 'Digital Love'), entry(3, 'St5uVw7Xy9Z', 'Nice Little Penguin')]})); sys.exit(0)
     vid = (link.split('v=')[-1] if 'v=' in link else link.rstrip('/').split('/')[-1])[:11]
     chap = 'CHAP' in link
-    # The real album's tracks with their real lengths, as yt-dlp gives chapters (start, end, title).
-    T = [('Speak to Me', 67), ('Breathe (In the Air)', 169), ('On the Run', 225), ('Time', 413), ('The Great Gig in the Sky', 276),
-         ('Money', 382), ('Us and Them', 469), ('Any Colour You Like', 206), ('Brain Damage', 226), ('Eclipse', 147)]
-    ALBUM, t0 = [], 0
-    for name, sec in T:
-        ALBUM.append({'start_time': float(t0), 'end_time': float(min(t0 + sec, 2580)), 'title': name}); t0 += sec
     known = song(link) or SONGS[0]
+    secs = seconds(link)
     info = {'id': vid, 'title': 'Pink Floyd - The Dark Side of the Moon (Full Album)' if chap else own(link) or known[1],
-            'channel': 'Pink Floyd' if chap else 'Pilotredsky' if own(link) else known[0], 'duration': 2580 if chap else 200,
-            'thumbnail': '', 'categories': ['Music'] if (chap or 'MUSIC' in link) else ['Entertainment'],
+            'channel': 'Pink Floyd' if chap else 'Pilotredsky' if own(link) else known[0], 'duration': secs,
+            'thumbnail': f'https://i.ytimg.com/vi/{vid}/hqdefault.jpg', 'categories': ['Music'] if (chap or 'MUSIC' in link) else ['Entertainment'],
             'chapters': ALBUM if chap else [],
-            'formats': formats(2580 if chap else 200, 720 if 'HD720' in link else 2160)}
+            'formats': formats(secs, 720 if 'HD720' in link else 1080 if 'VERT' in link else 2160)}
+    if 'LIVE' in link or vid == 'L1veRadio00':  # the title gets the time it is now, no length or sizes yet
+        info.update(title=info['title'] + time.strftime(' %Y-%m-%d %H:%M'), fulltitle=info['title'], duration=None, is_live=True, live_status='is_live',
+                    formats=[{k: v for k, v in f.items() if 'filesize' not in k} for f in formats(0, 1080)])
     print(json.dumps(info)); sys.exit(0)
 audio = '-x' in a
 fmt = a[a.index('--audio-format') + 1] if '--audio-format' in a else 'mp4'
@@ -98,14 +203,58 @@ playlist = '--yes-playlist' in a
 # ТЯГА marks its own service lines with a mark of each run (in front of POS| in its --print).
 MARK = next((x.split(':', 1)[1].split('POS|')[0] for x in a if x.startswith('before_dl:') and 'POS|' in x), '')
 def say(s, err=False):
-    if s.split('|')[0] in ('POS', 'ITEM', 'THUMB', 'CHAN', 'FILE', 'GOT', 'PROG', 'TRACK', 'SONG', 'DONE'): s = MARK + s
+    if s.split('|')[0] in ('POS', 'ITEM', 'THUMB', 'CHAN', 'CUT', 'FILE', 'GOT', 'PROG', 'TRACK', 'SONG', 'DONE'): s = MARK + s
     print(s, file=sys.stderr if err else sys.stdout, flush=True)
 def track(final, title, artist, i):  # "one file": --print after_move:TRACK|… (after ТЯГА's mark)
     if any(x.startswith('after_move:') and 'TRACK|' in x for x in a):
         say('TRACK|' + json.dumps({'filepath': final, 'title': title, 'artist': artist, 'uploader': artist, 'playlist_title': listname, 'playlist_index': i}))
+link = a[-1]
+REFUSED = 'ERROR: unable to download video data: HTTP Error 403: Forbidden'
+# A fragment: from, to (None: the end), and how ffmpeg says it's refused or out of space.
+cut = [float(x) if x != 'inf' else None for x in a[a.index('--download-sections') + 1][1:].split('-')] if '--download-sections' in a else None
+if cut:
+    REFUSED = ('[http @ 0x5620769bd540] HTTP error 403 Forbidden\n[in#0 @ 0x562076a08680] Error opening input: Server returned 403 Forbidden (access denied)\n'
+               'Error opening input file https://rr1---sn-4g5e6nzz.googlevideo.com/videoplayback?ip=203.0.113.7&itag=136.\n'
+               'Error opening input files: Server returned 403 Forbidden (access denied)\n\n\nERROR: ffmpeg exited with code 8')
+# REF1, REF2: which run of this link it is, kept in a file until it's let through (as with SHIFT).
+refusals = next((k for k in (1, 2) if f'REF{k}' in link), 0)
+run = 1
+if refusals:
+    mark = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'fake-ref-' + ''.join(c for c in link if c.isalnum())[-40:])
+    if os.path.exists(mark): run = int(open(mark).read()) + 1
+    if run <= refusals: open(mark, 'w').write(str(run))
+    elif os.path.exists(mark): os.remove(mark)
+# With 40 % of a file there: what breaks off now, if anything does.
+def trouble(resumed):
+    if run <= refusals: return REFUSED
+    if 'LOST' in link and not resumed:
+        return "ERROR: unable to download video data: HTTPSConnectionPool(host='rr1---sn-4g5e6nzz.googlevideo.com', port=443): Read timed out."
+    if 'FULL' in link and cut:
+        return ('[out#0/mp4 @ 0x5648f87cfc80] Error muxing a packet\n[out#0/mp4 @ 0x5648f87cfc80] Error writing trailer: No space left on device\n'
+                'Conversion failed!\n\n\nERROR: ffmpeg exited with code 228')
+    if 'FULL' in link: return 'ERROR: unable to write data: [Errno 28] No space left on device'
+# ffmpeg's progress in a fragment of span seconds (-progress pipe:1): a block twice a second, with
+# nothing known in the first and only the file's beginning in the next.
+def ffmpeg(part, span, total, took):
+    begun, at = time.time(), 0
+    while at < span:
+        time.sleep(0.5)
+        gone = time.time() - begun
+        last, at = at, min(span, span * max(0, gone - 0.6) / took)
+        size = 0 if not at else 48 if not last else int(total * at / span)
+        with open(part, 'wb') as f: f.truncate(size)
+        us, hms = int(at * 1e6), f'{int(at / 3600):02d}:{int(at / 60) % 60:02d}:{at % 60:09.6f}'
+        broke = trouble(False) if at > span * 0.4 and 'FULL' in link else None
+        if not audio: print(f'frame={int(at * 30)}\nfps={at * 30 / gone:.2f}\nstream_0_0_q={29.0 if at else 0.0}')
+        print(f'bitrate={f"{size * 8 / at / 1000:6.1f}kbits/s" if at else "N/A"}\ntotal_size={size}\nout_time_us={us or "N/A"}\nout_time_ms={us or "N/A"}\nout_time={hms if at else "N/A"}')
+        if not audio: print('dup_frames=0\ndrop_frames=0')
+        print(f'speed={f"{at / gone:4.3g}x" if at else "N/A"}\nprogress={"end" if at == span or broke else "continue"}', flush=True)
+        if broke: say(broke, True); sys.exit(1)
+    say(f'PROG|{total}|{total}|NA|{total / gone}|NA|NA|NA')
 ost = playlist and any('OST' in x for x in a)
 is_many = playlist and any('MANY' in x for x in a)
-items = OST if ost else many(a[-1]) if is_many else SONGS if playlist else [('Pilotredsky', own(a[-1]), vid_of(a[-1]))] if own(a[-1]) else [song(a[-1]) or SONGS[0]]
+album = 'Pink Floyd', ('' if audio else 'Pink Floyd - ') + 'The Dark Side of the Moon (Full Album)', vid_of(link)  # (ТЯГА's rules for audio part the two)
+items = OST if ost else many(a[-1]) if is_many else SONGS if playlist else [album] if 'CHAP' in link else [('Pilotredsky', own(a[-1]), vid_of(a[-1]))] if own(a[-1]) else [song(a[-1]) or (*SONGS[0][:2], vid_of(a[-1]))]
 # --playlist-items "1-3,5" (or a mix's "1:25"): only those, each keeping its place in the list.
 def picked(spec, count):
     keep = set()
@@ -118,27 +267,67 @@ if playlist and '--playlist-items' in a:
     keep = picked(a[a.index('--playlist-items') + 1], len(items))
     places = [i for i in places if i in keep]
 total_items, n = len(items), len(places)
-listname = 'Echo Point Nova OST' if ost else 'Night Drive' if is_many else 'My Wife Is Drink Paint - a very long playlist name that goes on and on'
-folder = os.path.join(out, listname) if playlist else out
-os.makedirs(folder, exist_ok=True)
+listname = 'Echo Point Nova OST' if ost else 'Night Drive' if is_many else channel(link) or 'My Wife Is Drink Paint - a very long playlist name that goes on and on'
+# -o, as far as ТЯГА uses it: %(title)s, %(title).200B (bytes), %(playlist_index)03d. What a file name
+# can't have on Windows gets a wide twin (--windows-filenames).
+WIDE = str.maketrans('"*:<>?|/\\', '＂＊：＜＞？｜⧸⧹')
+templates = [y for x, y in zip(a, a[1:]) if x == '-o']
+def called(chapter, **fields):
+    t = next((t for t in templates if t.startswith('chapter:') == chapter), '%(title)s.%(ext)s').removeprefix('chapter:')
+    def one(m):
+        if m[2]: return f'{int(fields[m[1]]):{m[2]}}'
+        return str(fields[m[1]]).encode()[:int(m[3] or 999)].decode(errors='ignore').translate(WIDE)
+    return re.sub(r'%\((\w+)\)(?:(0\d+)d|\.(\d+)B|s)', one, t)
+def there(path): os.makedirs(os.path.dirname(path) or '.', exist_ok=True); return path
+section = a[a.index('--download-sections') + 1] if '--download-sections' in a else ''
 if playlist:
     say('[youtube:tab] Extracting URL: https://www.youtube.com/playlist?list=PLxyz')
     say('[youtube:tab] PLxyz: Downloading webpage'); time.sleep(0.6)
+    if 'NOLIST' in link: say(NOLIST, True); sys.exit(1)
     say('[download] Downloading playlist: ' + listname)
-    say(f'[youtube:tab] Playlist {listname}: Downloading {n} items of {total_items}')
+    say(f'[youtube:tab] Playlist {listname}: Downloading {0 if "EMPTY" in link else n} items of {total_items}')
+if 'EMPTY' in link: sys.exit(0)
+if not playlist and why(link):
+    say('[youtube] Extracting URL: ' + link); time.sleep(0.6)
+    say(why(link), True); sys.exit(1)
+if not playlist and ('LIVE' in link or vid_of(link) == 'L1veRadio00'):
+    say('[youtube] Extracting URL: ' + link); time.sleep(0.6)
+    say(f'[download] {items[0][1]} {time.strftime("%Y-%m-%d %H:%M")} does not pass filter (!is_live), skipping ..'); sys.exit(0)
 if any('FAIL' in x for x in a):
     say('[youtube] Extracting URL: https://www.youtube.com/watch?v=FAILabcdefg')
     say('[youtube] FAILabcdefg: Downloading webpage'); time.sleep(1)
-    say('ERROR: [youtube] FAILabcdefg: unable to download video data: HTTP Error 403: Forbidden', True)
-    sys.exit(1)
+    say(REFUSED, True); sys.exit(1)
 skip = playlist and any('SKIP' in x for x in a)
 # --download-archive: videos in it are skipped, by id, as the real one says it.
 arch = a[a.index('--download-archive') + 1] if '--download-archive' in a else None
 recorded = set(open(arch).read().split('\n')) if arch else set()
-def got(vid, final):
+silent = '--sponsorblock-remove' in a and 'NOSB' in link
+NOSB = 'Unable to communicate with SponsorBlock API: HTTP Error 500: Internal Server Error'
+def finished(final, artist, title, vid, i):  # what ТЯГА has it print after_move, in the order it asks for
     say(f'GOT|Youtube {vid}|{final}')
     if arch:
         with open(arch, 'a') as f: f.write(f'youtube {vid}\n')
+    track(final, title, artist, i)
+    if audio:
+        say('SONG|' + json.dumps({'filepath': final, 'artist': artist, 'title': title, 'album': None, 'uploader': 'VideoGameGut5' if ost else f'{artist} - Topic', 'playlist_title': listname if playlist else None, 'duration': 2580 if 'CHAP' in link else 301 if title == 'Digital Love' else 200}))
+    if '--split-chapters' in a: say('DONE|' + json.dumps({'filepath': final, 'album': None, 'title': title, 'artist': artist, 'chapters': split(final, vid)}))
+    say(f'FILE|{final}')
+def split(final, vid):
+    if 'CHAP' not in link: say('WARNING: [SplitChapters] Chapter information is unavailable', True); return None
+    say(f'[SplitChapters] Splitting video by chapters; {len(ALBUM)} chapters found')
+    for n, c in enumerate(ALBUM, 1):  # (a second of the file each)
+        c['filepath'] = there(os.path.join(out, called(True, id=vid, section_number=n, ext=fmt)))
+        say(f'[SplitChapters] Chapter {n:03d}; Destination: {c["filepath"]}')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(n - 1), '-t', '1', '-i', final, '-map', '0', '-c', 'copy', c['filepath']], check=False)
+    return ALBUM
+def together():  # TWIN: waits for the other one
+    mark = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'fake-twin-')
+    open(mark + str(os.getpid()), 'w').close()
+    twins = lambda: [f for f in os.listdir(os.path.dirname(mark)) if f.startswith('fake-twin-') and time.time() - os.path.getmtime(os.path.join(os.path.dirname(mark), f)) < 60]
+    for _ in range(600):
+        if len(twins()) > 1: break
+        time.sleep(0.05)
+    time.sleep(0.3); os.remove(mark + str(os.getpid()))
 if not playlist and items and f'youtube {items[0][2]}' in recorded:
     say(f'[download] {items[0][2]}: has already been recorded in the archive'); sys.exit(0)
 for k, i in enumerate(places, 1):
@@ -154,45 +343,71 @@ for k, i in enumerate(places, 1):
     say(f'[youtube] Extracting URL: https://www.youtube.com/watch?v={vid}')
     for step in ['Downloading webpage', 'Downloading tv client config', 'Downloading player 4fcd6e4a', 'Downloading tv player API JSON', 'Downloading m3u8 information']:
         say(f'[youtube] {vid}: {step}'); time.sleep(0.25)
+    if silent:
+        for k3 in 1, 2, 3: say(f'WARNING: {NOSB}. Retrying ({k3}/3)...', True); time.sleep(0.3)
+        say(f'ERROR: Preprocessing: {NOSB}', True)
+    elif '--sponsorblock-remove' in a:
+        say('[SponsorBlock] Fetching SponsorBlock segments'); time.sleep(0.5)
+        say('[SponsorBlock] ' + ('Found 2 segments' if 'SPON' in link else 'No matching segments were found') + ' in the SponsorBlock database')
     say(f'[info] {vid}: Downloading 1 format(s): ' + ('251' if audio else '299+140'))
-    base = os.path.join(folder, f'{i:03d} - {title}' if ost else (f'{i:02d} - ' if playlist else '') + f'{artist} - {title}')
+    kind = fmt if audio else 'mp4'
+    if cut:
+        begin, end = cut[0], min(cut[1] or 1e9, seconds(link))
+        say(f'[info] {vid}: Downloading 1 time ranges: {begin}-{end:.1f}')
+    name = called(False, title=title, tyaga_name=f'{artist} - {title}', playlist_title=listname, playlist_index=i, ext=kind)
+    final = there(os.path.join(out, name))
+    base = there(os.path.join(temp, name))[:-len(kind) - 1]
     say(f'[info] Downloading video thumbnail 44 ...')
     say(f'[info] Writing video thumbnail 44 to: {base}.webp')
+    open(base + '.webp', 'wb').close()
     say(f'POS|{k if playlist else "NA"}|{n if playlist else "NA"}')
-    say(f'ITEM|{i if playlist else "NA"}|{n if playlist else "NA"}|{title}')
+    say(f'ITEM|{k if playlist else "NA"}|{n if playlist else "NA"}|{title}')
     say(f'THUMB|Youtube|{vid}|https://i.ytimg.com/vi_webp/{vid}/maxresdefault.webp')
     say(f'CHAN|{"VideoGameGut5" if ost else artist + " - Topic"}')
-    final = f'{base}.{fmt if audio else "mp4"}'
+    if cut: say(f'CUT|{begin:g}|{end:g}')
     if os.path.exists(final):  # downloaded before: --no-overwrites skips it, like the real one
+        os.remove(base + '.webp')
         say(f'[download] {final} has already been downloaded'); time.sleep(0.3)
-        say(f'FILE|{final}'); got(vid, final)
-        if audio:
-            say('SONG|' + json.dumps({'filepath': final, 'artist': artist, 'title': title, 'album': None, 'uploader': 'VideoGameGut5' if ost else f'{artist} - Topic', 'playlist_title': listname if playlist else None, 'duration': 301 if title == 'Digital Love' else 200}))
-        track(final, title, artist, i)  # after_move runs for a file that was there too
+        finished(final, artist, title, vid, i)  # after_move runs for a file that was there too
         continue
     say('[download] Sleeping 5.00 seconds as required by the site...'); time.sleep(5)
     scale = 0.06 if any('TINY' in x for x in a) else 5 if any('LONG' in x for x in a) else 1
-    parts = [('webm', int(4_000_000 * scale))] if audio else [('f299.mp4', int(40_000_000 * scale)), ('f140.m4a', int(3_000_000 * scale))]
+    parts = [('m4a' if fmt == 'm4a' else 'webm', int(4_000_000 * scale))] if audio else [('f299.mp4', int(40_000_000 * scale)), ('f140.m4a', int(3_000_000 * scale))]
     frags = 400 if scale > 1 else 80
     # LONG is long in time, not only in size: its sound alone is 20 MB, gone in a few seconds at
     # the top speed. Capped, it takes at least a minute in either mode, so a scenario can count
     # on it still downloading (the tray scenario failed on runs where it happened to be fast).
     top = sum(t for _, t in parts) / 60 if scale > 1 else 12e6
-    for part_no, (ext, total) in enumerate(parts):
+    if cut:  # both files at once, and always from the start; one file comes of it
+        ext, total = parts[0][0] if audio else 'mp4', int(sum(t for _, t in parts) * (end - begin) / seconds(link))
+        say(f'[download] Destination: {base}.{ext}')
+        if run <= refusals: say(REFUSED, True); sys.exit(1)
+        ffmpeg(f'{base}.{ext}.part', end - begin, total, 1.5 if scale < 1 else 60 if scale > 1 else min(20, (end - begin) / 4))
+        os.replace(f'{base}.{ext}.part', f'{base}.{ext}')
+        parts = [(ext, total)]
+    for part_no, (ext, total) in enumerate([] if cut else parts):
         # A video's picture comes in pieces (HLS) with only a size guess that starts far too
         # low, like real YouTube; everything else has an exact size.
         pieces = not audio and part_no == 0
+        file = f'{base}.{ext}'
+        part = file + '.part'  # like yt-dlp: the file grows as .part, renamed once whole
+        if os.path.exists(file):  # the last run got further than this
+            say(f'[download] {file} has already been downloaded'); continue
+        done, v = os.path.getsize(part) if os.path.exists(part) else 0, min(3e6, top)
+        resumed = done > 0
         if pieces:
             say('[hlsnative] Downloading m3u8 manifest')
             say(f'[hlsnative] Total fragments: {frags}')
-        say(f'[download] Destination: {base}.{ext}')
-        part = f'{base}.{ext}.part'  # like yt-dlp: the file grows as .part, renamed once whole
-        open(part, 'wb').close()
-        done, v = 0, min(3e6, top)
+        elif resumed: say(f'[download] Resuming download at byte {done}')
+        say(f'[download] Destination: {file}')
+        open(part, 'ab').close()
         while done < total:
             r = random.random()
             v = 0.05e6 if r < 0.06 else max(0.2e6, min(top, v * random.uniform(0.75, 1.3)))
             done = min(total, done + v * 0.5)
+            broke = trouble(resumed) if part_no == 0 and (done > total * 0.4 or run > 1) else None
+            if broke and run == 1: done = total * 0.4  # (a short one is past that in one step)
+            os.truncate(part, int(done))
             eta = int((total - done) / v)
             if pieces:
                 frag = int(done / total * frags)
@@ -201,17 +416,21 @@ for k, i in enumerate(places, 1):
             else:
                 say(f'PROG|{int(done)}|{total}|NA|{v}|{eta}|NA|NA')
             time.sleep(0.5 if r >= 0.06 else 1.5)
-        os.remove(part)
+            if broke: say(broke, True); sys.exit(1)
+        os.replace(part, file)
         say(f'[download] 100% of {total/1e6:.2f}MiB in 00:00:0{random.randint(2,9)} at {v/1e6:.2f}MiB/s')
-    final = f'{base}.{fmt if audio else "mp4"}'
+    made = f'{base}.{kind}'  # the finished file, still in the working folder
     if audio and fmt == 'm4a':  # Original: YouTube's own M4A stream, which yt-dlp leaves as it is
-        say(f'[ExtractAudio] Not converting audio {final}; file is already in target format m4a')
+        say(f'[ExtractAudio] Not converting audio {made}; file is already in target format m4a')
     elif audio:
-        say(f'[ExtractAudio] Destination: {final}')
+        say(f'[ExtractAudio] Destination: {made}')
         say(f'Deleting original file {base}.webm (pass -k to keep)')
+    elif cut:
+        say(f'[VideoRemuxer] Not remuxing media file "{made}"; already is in target format mp4')
     else:
-        say(f'[Merger] Merging formats into "{final}"')
+        say(f'[Merger] Merging formats into "{made}"')
         say(f'Deleting original file {base}.f299.mp4 (pass -k to keep)')
+    if '--sponsorblock-remove' in a and 'SPON' in link: say(f'[ModifyChapters] Removing chapters from {made}'); time.sleep(1)
     # A thumbnail like YouTube's: 16:9; the first song (and a NEW one) has album art between
     # plain bars, the others a picture of their own. Drawn with ffmpeg (already needed), so the
     # stand needs no Python packages.
@@ -222,23 +441,32 @@ for k, i in enumerate(places, 1):
     else:
         src, draw = 'gradients=s=1280x720:c0=0x283c8c:c1=0x2ab478:seed=7', 'drawbox=x=100:y=500:w=600:h=140:color=white:t=fill'
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', src, '-vf', draw, '-frames:v', '1', '-q:v', '3', thumb], check=False)
+    # A sound of its own, another note every second.
+    note = 200 + zlib.crc32(f'{vid} {section}'.encode()) % 1000
+    sound = f'aevalsrc=sin(2*PI*({note}+40*floor(t))*t):s=44100:d={10 if "CHAP" in link and not section else 2}'
+    asked = re.search(r'\bres:(\d+)', a[a.index('-S') + 1]) if '-S' in a else None
+    high = 360 if 'MIXED' in link and i == 2 else min(int(asked[1]) if asked else 1080, 720 if 'HD720' in link else 1080)
     if audio:
-        cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=d=2', '-i', thumb, '-map', '0:a', '-map', '1:0',
-               '-c:v', 'copy', '-disposition:v:0', 'attached_pic', '-id3v2_version', '3', final]
+        cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', sound, '-i', thumb, '-map', '0:a', '-map', '1:0',
+               '-c:v', 'copy', '-disposition:v:0', 'attached_pic', '-id3v2_version', '3', made]
         if fmt == 'm4a': cmd[cmd.index('-c:v'):cmd.index('-c:v')] = ['-c:a', 'aac']
     else:
-        cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=d=2:s=320x180', '-f', 'lavfi', '-i', 'sine=d=2', '-i', thumb,
-               '-map', '0:v', '-map', '1:a', '-map', '2:0', '-c:v:0', 'mpeg4', '-c:v:1', 'copy', '-disposition:v:1', 'attached_pic', final]
+        cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f'testsrc=d=2:r=10:s={high * 16 // 9 // 2 * 2}x{high}', '-f', 'lavfi', '-i', sound, '-i', thumb,
+               '-map', '0:v', '-map', '1:a', '-map', '2:0', '-c:v:0', 'mpeg4', '-c:v:1', 'copy', '-disposition:v:1', 'attached_pic', made]
     # The tags yt-dlp's --embed-metadata writes: the pencil on a finished row starts from them.
-    cmd[-1:] = ['-metadata', f'artist={artist}', '-metadata', f'title={title}', final]
+    cmd[-1:] = ['-metadata', f'artist={artist}', '-metadata', f'title={title}', made]
+    if 'TWIN' in link: together()
     subprocess.run(cmd, check=False); os.remove(thumb)
+    for ext, _ in parts:  # what it was made from
+        if f'{base}.{ext}' != made: os.remove(f'{base}.{ext}')
     time.sleep(1.2)
     say(f'[ThumbnailsConvertor] Converting thumbnail "{base}.webp" to jpg')
-    say(f'[EmbedThumbnail] ffmpeg: Adding thumbnail to "{final}"')
-    say(f'[Metadata] Adding metadata to "{final}"'); time.sleep(0.4)
-    say(f'FILE|{final}'); got(vid, final)
-    if audio:
-        say('SONG|' + json.dumps({'filepath': final, 'artist': artist, 'title': title, 'album': None, 'uploader': 'VideoGameGut5' if ost else f'{artist} - Topic', 'playlist_title': listname if playlist else None, 'duration': 301 if title == 'Digital Love' else 200}))
-    track(final, title, artist, i)
+    os.remove(base + '.webp')
+    say(f'[EmbedThumbnail] ffmpeg: Adding thumbnail to "{made}"')
+    say(f'[Metadata] Adding metadata to "{made}"'); time.sleep(0.4)
+    if made != final:
+        say(f'[MoveFiles] Moving file "{made}" to "{final}"'); os.replace(made, final)
+    finished(final, artist, title, vid, i)
 if playlist: say(f'[download] Finished downloading playlist: {listname}')
-if skip or any(items[i - 1][2] == PRIVATE for i in places): sys.exit(1)
+if silent: say(f'ERROR: Preprocessing: {NOSB}', True)
+if silent or skip or any(items[i - 1][2] == PRIVATE for i in places): sys.exit(1)

@@ -101,16 +101,11 @@ func coverOf(path string) []byte {
 	if path == "" || tools.ffmpeg == "" {
 		return nil
 	}
-	pic := filepath.Join(filepath.Dir(path), "~show-"+filepath.Base(path)+".img")
-	defer os.Remove(pic)
 	// "-map 0:v -map -0:V": video streams minus real video = only the attached picture.
-	cmd := exec.Command(tools.ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path,
-		"-map", "0:v", "-map", "-0:V", "-frames:v", "1", "-c", "copy", "-f", "image2", "-update", "1", pic) // (-update: a "%d" in the name is just letters)
+	cmd := exec.Command(tools.ffmpeg, "-hide_banner", "-loglevel", "error", "-i", path,
+		"-map", "0:v", "-map", "-0:V", "-frames:v", "1", "-c", "copy", "-f", "image2pipe", "-")
 	hideWindow(cmd)
-	if cmd.Run() != nil {
-		return nil
-	}
-	b, err := os.ReadFile(pic)
+	b, err := cmd.Output()
 	if err != nil || len(b) == 0 {
 		return nil
 	}
@@ -119,28 +114,12 @@ func coverOf(path string) []byte {
 
 // squareCover takes the cover out of an audio file and, if it's album art between bars,
 // puts back just the art. The audio is not re-encoded. Any failure leaves the file as it was.
-func squareCover(path string) {
+func squareCover(work, path string) {
 	ext := strings.ToLower(filepath.Ext(path))
 	if ext != ".mp3" && ext != ".m4a" {
 		return
 	}
-	dir, name := filepath.Dir(path), filepath.Base(path)
-	pic := filepath.Join(dir, "~cover-"+name+".img")
-	defer os.Remove(pic)
-	run := func(args ...string) error {
-		cmd := exec.Command(tools.ffmpeg, append([]string{"-y", "-hide_banner", "-loglevel", "error"}, args...)...)
-		hideWindow(cmd)
-		return cmd.Run()
-	}
-	// No cover (the thumbnail failed) → ffmpeg fails here, and that's the end of it.
-	if run("-i", path, "-map", "0:v:0", "-c", "copy", "-f", "image2", "-update", "1", pic) != nil {
-		return
-	}
-	data, err := os.ReadFile(pic)
-	if err != nil {
-		return
-	}
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, _, err := image.Decode(bytes.NewReader(coverOf(path)))
 	if err != nil {
 		return
 	}
@@ -158,20 +137,18 @@ func squareCover(path string) {
 	if jpeg.Encode(&buf, sub.SubImage(box), &jpeg.Options{Quality: 93}) != nil {
 		return
 	}
-	art := filepath.Join(dir, "~cover-"+name+".jpg")
-	defer os.Remove(art)
-	if os.WriteFile(art, buf.Bytes(), 0o644) != nil {
-		return
-	}
-
-	putCover(path, art)
+	putCover(work, path, buf.Bytes())
 }
 
-// putCover replaces the cover of an audio file with the picture in the file pic.
-// The audio is not re-encoded; on any failure the file stays as it was.
-func putCover(path, pic string) bool {
-	dir, name := filepath.Dir(path), filepath.Base(path)
-	tmp := filepath.Join(dir, "~"+name) // same extension: ffmpeg picks the format by it
+// putCover replaces the cover of an audio file. The audio is not re-encoded; on any failure the file
+// stays as it was. work: see temp.
+func putCover(work, path string, art []byte) bool {
+	pic := temp(work, path, ".jpg")
+	defer os.Remove(pic)
+	if os.WriteFile(pic, art, 0o644) != nil {
+		return false
+	}
+	tmp := temp(work, path, filepath.Ext(path)) // same extension: ffmpeg picks the format by it
 	args := []string{"-y", "-hide_banner", "-loglevel", "error",
 		"-i", path, "-i", pic, "-map", "0:a", "-map", "1:0", "-c", "copy",
 		"-disposition:v:0", "attached_pic", "-metadata:s:v", "comment=Cover (front)"}
@@ -202,6 +179,7 @@ type song struct {
 	Uploader string  `json:"uploader"`       // the channel: often not the artist (album.go)
 	List     string  `json:"playlist_title"` // the playlist it came in: often the album's name
 	Duration float64 `json:"duration"`       // the video's length: finds the song's real artist (songArtist) and the lyrics of the right recording
+	found    bool    // retitle: this recording was there under its new name already, and Filepath is that file
 }
 
 var (
@@ -439,21 +417,16 @@ func getCode(u string) ([]byte, int) {
 }
 
 // realCover puts the album's real cover into an audio file. False if there's none.
-func realCover(path string, art []byte) bool {
-	if art == nil {
-		return false
-	}
-	pic := filepath.Join(filepath.Dir(path), "~art-"+filepath.Base(path)+".jpg")
-	defer os.Remove(pic)
-	return os.WriteFile(pic, art, 0o644) == nil && putCover(path, pic)
+func realCover(work, path string, art []byte) bool {
+	return art != nil && putCover(work, path, art)
 }
 
 // fixCover: the real album cover if there is one, otherwise the thumbnail, squared if it's art between bars.
 // Returns true when the real cover went in.
-func fixCover(path string, art []byte) bool {
-	if realCover(path, art) {
+func fixCover(work, path string, art []byte) bool {
+	if realCover(work, path, art) {
 		return true
 	}
-	squareCover(path)
+	squareCover(work, path)
 	return false
 }

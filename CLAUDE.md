@@ -40,7 +40,7 @@ are the way they are, and what was tried and rejected. Read both before changing
    listed in `docs/decisions.md`: don't bring one back without a new reason.
 2. **Review your own work before showing it.** Nobody should have to point out a problem you
    could have found yourself. The checks are listed below. CI runs only what a PR touches: `Go`
-   (`ci.yml`) for Go code, `Page` (`page.yml`, the stand) for everything except docs. On a
+   (`ci.yml`) for Go code and the page, `Page` (`page.yml`, the stand) for everything except docs. On a
    docs-only PR both workflows skip themselves (decided by each workflow's `changes` job) and
    count as passed; `check` and `page` are required to merge. Any new file type the program or
    the stand uses must not match the docs filter in `page.yml`.
@@ -76,16 +76,17 @@ long Windows paths), so every state can be tested without YouTube. `stand/run.sh
   same video linked three ways, ten links, cancel, a failure, a playlist, Clear during a
   download, the fishing line frame by frame). If you find a case by hand that it misses, add it.
 - `node stand/snapshot.js <address> <dir>` before a change and
-  `node stand/snapshot.js <address> <dir2> --compare <dir>` after: 184 screenshots compared
+  `node stand/snapshot.js <address> <dir2> --compare <dir>` after: 320 screenshots compared
   pixel by pixel. Use it for any clean-up or refactor that must not change the look. Every
   differing pixel is either intended (say which) or a bug.
 
 **Look at the result, don't only run checks.** Go through the whole page, not only the part you
-changed, in every state: empty; one link pasted; several links; queued; waiting (YouTube's pause);
-downloading; converting; done (audio, video, a playlist as one file); a finished row's title and
-author being edited (the pencil); failed with Retry;
-cancelled; "not finished" after a restart; drop-downs and the folder menu open; the list
-collapsed. Wide (653 px) and narrow (~440 px), dark and light, English and Russian. Also check
+changed, in every state: empty; the first start (fetching, unpacking, failed); one link's card, its
+fragment and its playlist open; several links; a video that can't be downloaded; search (looking,
+found, nothing found); queued; waiting (YouTube's pause); downloading; converting; done (audio,
+video, a playlist as one file); a file that's gone; a finished row's title and author being edited
+(the pencil); failed with Retry; stopped with Resume; drop-downs, the folder menu and a row's menu
+open; the list folded. Wide (653 px) and narrow (~440 px), dark and light, English and Russian. Also check
 sizes at Windows 125 % scaling (1536×824 work area), a common laptop setup. Look for: empty gaps,
 misaligned elements, developer text on screen (paths, ids, `[youtube]` tags), status text that
 doesn't match what is actually happening.
@@ -109,19 +110,23 @@ and `ci.js`, `scenarios.js` and `snapshot.js` take it too.
 - **Material 3 Expressive** is the design reference. Dark theme first; light must work too.
 - **A downloader, not a show.** The window answers four questions and nothing else: where to
   paste, what I'll get, is it downloading and how long is left, where is the file. One compact
-  two-line row per download, no step-by-step log, no decorations that compete with that.
+  row per download, no step-by-step log, no decorations that compete with that.
 - **No empty gaps.** When an element is added or removed, rebalance its neighbours so the layout
   still fits together.
 - **No layout shift on click.** A toggle must not change the size or position of any control.
   Each button reserves space for its label in both languages (the other one hidden), so
   switching the language doesn't shift anything.
 - **An app, not a document.** Buttons and labels can't be selected with Ctrl+A or a stray click;
-  only content worth copying can (the links box, titles, errors).
-- **Orange marks the main action**: solid only for Download and progress; selected toggles are
-  tonal (a light tint with orange text). No orange borders or glows elsewhere.
+  only content worth copying can (the box, titles, errors).
+- **Orange marks the next step**: solid for one button at a time (Paste in the empty window, Download
+  once there is something to download, Sign in where nothing works without it) and for progress;
+  selected toggles are tonal (a light tint with orange text). No orange borders or glows elsewhere,
+  and the scene is water blue, not orange.
+- **A value is written on its button** ("1080p", "MP3", the folder's name). A hint explains; it is
+  never the only place that says what will happen.
 - **Plain words in the UI.** This rule is about what users see in the window, not about how
   developer text is written. No paths, ids, tags or stack traces on the page. Errors say what
-  happened and what to do; technical details only behind "Copy error". Every UI string has a
+  happened and what to do; technical details only behind "Copy the error". Every UI string has a
   Russian translation in the `RU` table (or `RU_RE` for messages with numbers), and the layout
   check reports any string left in English.
 - **No idle animation.** The window is transparent: any movement makes Windows redraw what's
@@ -157,7 +162,7 @@ and `ci.js`, `scenarios.js` and `snapshot.js` take it too.
   a Chromium whose cookies are locked with the keyring (yt-dlp's standalone Linux build has no
   keyring support).
 - `exeName("yt-dlp")` returns plain `yt-dlp` on Linux, the same as the unpacked yt-dlp's folder
-  name: on Linux an old one-file `bin/yt-dlp` gives way to the folder (`setupUnpackedYtdlp`), and
+  name: on Linux an old one-file `bin/yt-dlp` gives way to the folder (`swapYtdlp`), and
   tests that run on CI (Linux) must not assume `.exe`.
 - ffmpeg's Linux builds are `.tar.xz` packed with a 256 MB dictionary: the xz reader needs
   `DictCap` raised (`untarFiles`).

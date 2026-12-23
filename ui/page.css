@@ -1,785 +1,648 @@
+/* ТЯГА's window: one surface. Above the waterline the tackle (the header, the field, the options,
+   what's about to be downloaded), under it the catch (the downloads).
+
+   Colour has two jobs only. Orange: the next step (one solid button at a time) and progress (the
+   fish and its line). Green, red: how a download ended. Everything else is the surface's greys and
+   the water's blues, so the fishing line is the one bright thing that moves.
+
+   Text colours are apart from drawing colours (--acct and --acc, --ok, --err): small text needs
+   4.5:1 on its background, a line doesn't. */
+
 /* The font: Onest, inside the program (fonts/, SIL OFL), so it needs no internet. */
 @font-face{font-family:Onest;font-style:normal;font-weight:100 900;font-display:block;src:url(/fonts/onest-cyrillic-ext.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
 @font-face{font-family:Onest;font-style:normal;font-weight:100 900;font-display:block;src:url(/fonts/onest-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:Onest;font-style:normal;font-weight:100 900;font-display:block;src:url(/fonts/onest-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:Onest;font-style:normal;font-weight:100 900;font-display:block;src:url(/fonts/onest-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-:root{color-scheme:light dark;--bg:#f6f5f2;--card:rgba(255,255,255,.93);--fg:#1b1b1b;--dim:#6f6f6f;--line:rgba(0,0,0,.09);--acc:#e8590c;--acc2:#ff922b;--ok:#2b8a3e;--err:#c92a2a;--glow:rgba(232,89,12,.28);--line2:color-mix(in srgb,var(--fg) 17%,transparent);--folder:#c48412;--info:#2f6fd1;--tonal:color-mix(in srgb,var(--acc) 72%,var(--fg))}
-/* The theme follows Windows until the theme button picks one (data-theme, remembered). */
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark;--folder:#f0b44c;--info:#79b0ff;--bg:#0f0f10;--card:rgba(26,26,28,.94);--fg:#eee;--dim:#8a8a8a;--line:rgba(255,255,255,.08);--acc:#ff6b2c;--acc2:#ffa94d;--ok:#51cf66;--err:#ff6b6b;--glow:rgba(255,107,44,.35)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--folder:#f0b44c;--info:#79b0ff;--bg:#0f0f10;--card:rgba(26,26,28,.94);--fg:#eee;--dim:#8a8a8a;--line:rgba(255,255,255,.08);--acc:#ff6b2c;--acc2:#ffa94d;--ok:#51cf66;--err:#ff6b6b;--glow:rgba(255,107,44,.35)}}
+
+/* ---------- colours ---------- */
+/* The theme follows the system until the theme button picks one (data-theme, remembered). */
+:root{color-scheme:light;
+  --bg:#fdfefe;--s1:#eff3f4;--s2:#dfe6e8;--s3:#d0d9dc;--pop:#fff;--line:rgba(12,38,50,.09);--edge:rgba(12,38,50,.13);
+  --fg:#14191c;--mut:#4f5b62;--acct:#a83a00;--ok:#17692f;--err:#a81f18;
+  --acc:#ff6b2c;--on:#1f0b00;--prog:#ef5a12;--tb:#ffd8c4;--tf:#8a3000;--eb:#ffe1de;
+  --far:#c4e0e9;--g0:#def0f5;--g1:#c8e2ea;--sil:#9fcbd9;--sil2:#b1d6e2;--lum:#ffd2ae;--hook:#3d4d56;--trk:#aec6cf;
+  --act:rgba(255,255,255,.78);--wh:rgba(20,70,90,.10);--wh2:rgba(20,70,90,.17);--tile:#15181b;
+  --sh:0 6px 18px -8px rgba(20,50,70,.5)}
+:root[data-theme=dark]{color-scheme:dark;
+  --bg:#15181b;--s1:#1f2327;--s2:#2b3035;--s3:#363c42;--pop:#272c31;--line:rgba(255,255,255,.075);--edge:rgba(255,255,255,.10);
+  --fg:#f2f4f5;--mut:#a3acb3;--acct:#ff8f5c;--ok:#6fd68c;--err:#ff8a80;
+  --prog:#ff6b2c;--tb:#472413;--tf:#ffb28d;--eb:#3b2426;
+  --far:#23454f;--g0:#142e38;--g1:#0d1b21;--sil:#24505d;--sil2:#1c3f4a;--lum:#7b858b;--hook:#d5dde1;--trk:#4a5b63;
+  --act:rgba(255,255,255,.065);--wh:rgba(255,255,255,.10);--wh2:rgba(255,255,255,.17);--tile:#2b3137;
+  --sh:0 6px 18px -8px rgba(0,0,0,.6)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
+  --bg:#15181b;--s1:#1f2327;--s2:#2b3035;--s3:#363c42;--pop:#272c31;--line:rgba(255,255,255,.075);--edge:rgba(255,255,255,.10);
+  --fg:#f2f4f5;--mut:#a3acb3;--acct:#ff8f5c;--ok:#6fd68c;--err:#ff8a80;
+  --prog:#ff6b2c;--tb:#472413;--tf:#ffb28d;--eb:#3b2426;
+  --far:#23454f;--g0:#142e38;--g1:#0d1b21;--sil:#24505d;--sil2:#1c3f4a;--lum:#7b858b;--hook:#d5dde1;--trk:#4a5b63;
+  --act:rgba(255,255,255,.065);--wh:rgba(255,255,255,.10);--wh2:rgba(255,255,255,.17);--tile:#2b3137;
+  --sh:0 6px 18px -8px rgba(0,0,0,.6)}}
+
+/* ---------- the page ---------- */
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-/* The scrollbar's place is kept even without one, so the page doesn't shift sideways when the list gets long. */
-html{min-height:100%;scrollbar-gutter:stable}
-/* An app, not a document: Ctrl+A or a stray click doesn't paint the buttons and labels blue.
-   What's worth copying stays selectable: the links box, download titles, errors and the log. */
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.45 Onest,system-ui,sans-serif;overflow-x:hidden;-webkit-user-select:none;user-select:none}
-textarea,.name,.sub{-webkit-user-select:text;user-select:text}
-/* A download finished: the fish jumps on the hook. */
-body.caught .logo .catch{animation:jump .9s cubic-bezier(.3,1.5,.5,1)}
-@keyframes jump{0%{transform:none}35%{transform:translateY(-18px) rotate(-10deg)}70%{transform:translateY(3px) rotate(4deg)}100%{transform:none}}
-/* Just finished: the whole row glows green for a moment, softly in and out (an element of
-   its own behind the row, so the row's picture and text stay as they are). */
-.job{position:relative}
-.job.just{isolation:isolate}
-.job.just::before{content:"";position:absolute;inset:1px -7px;z-index:-1;border-radius:10px;pointer-events:none;background:color-mix(in srgb,var(--ok) 13%,transparent);box-shadow:inset 0 0 16px color-mix(in srgb,var(--ok) 22%,transparent);animation:glow 1.7s ease both}
-@keyframes glow{0%{opacity:0}15%{opacity:1}45%{opacity:1}100%{opacity:0}}
-main{max-width:760px;margin:0 auto;padding:56px 18px 40px}
-header{display:flex;align-items:center;gap:16px;margin:0 0 26px;animation:rise .35s cubic-bezier(.2,.8,.2,1) both}
-.logo{width:58px;height:58px;flex:none;border-radius:15px;box-shadow:0 10px 30px -8px var(--glow),0 0 0 1px var(--line);transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
-.logo:hover{transform:rotate(-6deg) scale(1.06)}
-/* Nothing in the window moves by itself while nothing happens: in a transparent window every
-   moving pixel makes Windows redraw what's under it (DWM), which cost 5–17 % of the CPU idle. */
-.logo .catch{transform-origin:176px 0}
-.logo .fish{transform-origin:100px 124px}
-h1{font-size:24px;letter-spacing:.42em;margin:0;font-weight:800;line-height:1.1;color:var(--fg)}
-/* The name with its version above it and the motto beside it. */
-.title{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
-.title small{font-size:11px;line-height:1.1;color:var(--dim);letter-spacing:.02em;font-variant-numeric:tabular-nums}
-.motto{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;letter-spacing:.01em;color:var(--tonal);white-space:nowrap;min-width:0;overflow:hidden}
-.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 20px 50px -30px rgba(0,0,0,.6);animation:rise .35s cubic-bezier(.2,.8,.2,1) both}
-.card+.card{margin-top:16px}
-main>.card:nth-of-type(2){animation-delay:.05s}
-main>.card:nth-of-type(3){animation-delay:.1s}
-@keyframes rise{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
-.note{border-color:var(--acc);font-size:14px;white-space:pre-line}
-.note.err{border-color:var(--err);color:var(--err)}
-textarea{width:100%;background:rgba(127,127,127,.06);color:inherit;border:1px solid var(--line);border-radius:10px;font:inherit;outline:none;transition:border-color .1s,box-shadow .1s,background .1s}
-body.drop textarea{border-color:var(--acc);border-style:dashed;box-shadow:0 0 0 4px var(--glow)}
-textarea:focus{border-color:var(--acc);box-shadow:0 0 0 4px var(--glow);background:transparent}
-.row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:14px}
-.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;background:transparent}
-.seg button{border:0;background:transparent;color:inherit;height:32px;padding:0 12px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:500;transition:background .08s ease,color .08s ease,transform .06s ease}
-.seg button:active{transform:scale(.97)}
-/* Selected: a tonal orange (Material 3's secondary container), so only Download is solid orange. */
-.seg button.on{background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--tonal);font-weight:600}
-label{color:var(--dim);cursor:pointer;user-select:none;transition:color .1s}
-label:hover{color:var(--fg)}
-.opts{grid-template-columns:1fr 2fr}
-.opts .seg{display:flex}
-@media (max-width:560px){.opts{grid-template-columns:1fr}}
-@media (max-width:430px){.motto{display:none}}
-.chip{background:transparent}
-.chip{min-width:0;display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 28px;border:1px solid var(--line2);border-radius:8px;color:var(--fg);font-size:13.5px;font-weight:500;white-space:nowrap;cursor:pointer;transition:border-color .08s ease,background .08s ease,color .08s ease,transform .06s ease;position:relative}
-.chip::before{content:"";position:absolute;left:9px;top:50%;margin-top:-9px;width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;opacity:0;transform:scale(.4);transition:opacity .08s ease,transform .1s cubic-bezier(.2,.8,.2,1)}
-.chip:active{transform:scale(.97)}
-.input{display:flex;gap:12px}
-.input textarea{flex:1}
-@media (max-width:560px){.input{flex-direction:column}.input .go{flex-direction:row;padding:12px}}
-/* Every button answers the same calm way: a little lighter under the mouse, a little smaller
-   while pressed. No jumps, no flashes. */
-.go{flex:none;min-width:132px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#1a0c04;border:0;border-radius:10px;padding:9px 26px;font:inherit;font-weight:700;letter-spacing:.02em;cursor:pointer;transition:filter .08s ease,transform .06s ease;display:flex;align-items:center;justify-content:center;font-size:15.5px;box-shadow:0 8px 22px -8px var(--glow),inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.08)}
-.go .goi{flex:none;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
-.go .goi .ga{transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
-.go:hover .goi .ga{transform:translateY(2.5px)}
-@keyframes pop2{from{transform:scale(.3);opacity:0}}
-.msg{color:var(--err);margin-top:8px;font-size:14px}
-.msg:empty{margin:0}
-/* its height, set while it opens or folds, includes this padding */
-/* One download = one compact row, the way mature downloaders do it (Seal, 4K Video
-   Downloader): the picture, then two lines. The title with its state on the right; under it
-   what it is, or while it downloads the bar and the numbers. Its buttons sit at the right of
-   the second line. No log: what's happening right now is said in the numbers' place. */
-.job{display:flex;flex-wrap:wrap;column-gap:12px;row-gap:0;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);border-radius:10px}
-.job:last-child{border-bottom:0}
-.job.grow{overflow:hidden;transition:height .32s cubic-bezier(.2,.8,.2,1),padding .32s cubic-bezier(.2,.8,.2,1),opacity .25s ease}
-.job .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;position:relative;z-index:1}
-/* over the fishing line's canvas: a jumping fish goes behind the picture, not over it */
-/* The picture: while downloading, the video's preview; done, the cover that's really in the
-   file; else an icon of what it is. Always the same box, so the text never moves; what's in it
-   cross-fades. */
-.side{flex:none;position:relative;z-index:1;width:104px;height:58.5px}
-/* 16:9; bigger so what downloads is seen (the owner, build 29: it was 72) */
-@media (max-width:560px){.side{width:88px;height:49.5px}}
-.side>*{position:absolute;inset:0;width:100%;height:100%;transition:opacity .25s ease}
-/* A cover: 16:9 as it is; a square album cover in the middle, over a blurred copy of itself
-   (no black bars). */
-.cover{border-radius:8px;overflow:hidden;background:var(--line);box-shadow:0 0 0 1px var(--line);opacity:0;transform:scale(.94);transition:opacity .35s,transform .35s cubic-bezier(.3,1.5,.5,1)}
-.cover img{position:absolute;inset:0;width:100%;height:100%}
-.cover .bg{object-fit:cover;filter:blur(7px) brightness(.75);transform:scale(1.25)}
-.cover .fg{object-fit:contain}
-.cover.ok{opacity:1;transform:none}
-/* Fade-ins that end where the element already is fill "backwards", not "both": an animation that
-   keeps filling after its end keeps its element on a layer of its own for good (a row's picture,
-   each preview), and every frame while downloading paid for those layers. */
-.ph{animation:fadein .25s ease backwards;border-radius:8px;display:grid;place-items:center;background:rgba(127,127,127,.08);box-shadow:0 0 0 1px var(--line);color:var(--dim)}
-.ph svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.job.running .ph{color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
-.job.error .ph{color:var(--err);background:color-mix(in srgb,var(--err) 9%,transparent)}
-.top{display:flex;gap:10px;align-items:center;min-height:24px}
-.name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}
-.name.link{color:var(--dim)}
-.st{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--dim);white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
-.st svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.st.running{color:var(--acc)}
-.st.waiting{color:var(--dim)}
-.st.done{color:var(--ok)}
-.st.error{color:var(--err)}
-.st.cancelled,.st.queued{color:var(--dim)}
-.st.pop{animation:pop .35s ease}
-@keyframes pop{0%{opacity:0}100%{opacity:1}}
-/* Small icon buttons in a row: cancel, copy the file. */
-.ibtn{flex:none;width:28px;height:28px;margin:-2px -4px -2px 0;border:0;border-radius:8px;padding:0;background:transparent;color:var(--dim);display:grid;place-items:center;cursor:pointer;transition:background .08s,color .08s,transform .06s}
-.ibtn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ibtn:hover{background:color-mix(in srgb,var(--fg) 11%,transparent);color:var(--fg)}
-.ibtn:active{transform:scale(.92);background:color-mix(in srgb,var(--fg) 17%,transparent)}
-.ibtn.x:hover{color:var(--err);background:color-mix(in srgb,var(--err) 12%,transparent)}
-.ibtn.acc{color:var(--tonal)}
-.ibtn.acc:hover{color:var(--tonal);background:color-mix(in srgb,var(--acc) 16%,transparent)}
-/* Retry: the way out of a failure */
-.ibtn.x{overflow:hidden;transition:width .25s cubic-bezier(.2,.8,.2,1),margin .25s cubic-bezier(.2,.8,.2,1),opacity .15s ease,background .15s,color .15s}
-.ibtn.x.off{width:0;margin:-2px 0 -2px -10px;opacity:0;pointer-events:none}
-.ibtn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.line2{display:flex;align-items:center;gap:8px 10px;min-height:28px;flex-wrap:wrap}
-.kind{flex:1;min-width:0;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* While it downloads: what's happening ("3 MB of 5 MB · 1.2 MB/s · 0:02 left") and, on the
-   right, how far it is all together; the fishing line full width under the row. */
-.nums{flex:1;min-width:0;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.ovr{flex:none;font-size:12.5px;font-weight:600;color:var(--acc);white-space:nowrap;font-variant-numeric:tabular-nums}
-.kind,.nums,.ovr{animation:fadein .2s ease backwards}
-/* The lane opens when the download starts and folds after its last moment (the catch, the
-   snapped line); the canvas is taller than the lane, so the fish can jump without the row
-   growing, and never takes the mouse. */
-.lane{flex:0 0 100%;position:relative;height:46px;transition:height .32s cubic-bezier(.2,.8,.2,1)}
-.lane.shut{height:0}
-/* The line and the fish go as one: the picture fades out first, then the place folds (cutting
-   the canvas with the folding edge showed half a fish and a stub of line: the owner); opening,
-   the place opens first, then the picture fades in. */
-.wave{transition:opacity .16s ease .12s}
-/* Folded away, the line also takes no room: its 46 px canvas hanging out of a 0 px lane made
-   the list scroll by a few pixels with nothing to scroll to (a scrollbar under one row). */
-.lane.shut .wave{opacity:0;height:0;transition:opacity .12s ease,height 0s .45s}
-.lane.shut{transition:height .32s cubic-bezier(.2,.8,.2,1) .1s}
-.wave{position:absolute;left:0;top:6px;width:100%;height:46px;display:block;pointer-events:none}
-.acts{flex:none;display:flex;gap:6px;margin-left:auto}
-.acts .btn{height:28px;padding:0 10px 0 8px;font-size:12.5px;gap:6px}
-.acts .btn svg{width:15px;height:15px}
-.acts .ibtn{margin:0}
-.sub{font-size:12px;color:var(--dim);word-break:break-word}
-.sub.err{color:var(--err)}
-/* Buttons: soft pills with an icon; the accent one is for the thing you most likely want. */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:32px;padding:0 13px 0 11px;border:1px solid var(--line2);border-radius:8px;background:color-mix(in srgb,var(--fg) 4%,transparent);color:var(--fg);font:inherit;font-size:13.5px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;transition:border-color .08s ease,background .08s ease,color .08s ease,transform .06s ease}
-.btn svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-/* Icons with a meaning get a quiet colour of it: folders, copying; clearing turns red on hover. */
-.btn:active{transform:scale(.97)}
-.btn.acc{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,transparent);background:color-mix(in srgb,var(--acc) 12%,transparent)}
-.btn.acc:hover{background:color-mix(in srgb,var(--acc) 22%,transparent);border-color:var(--acc)}
-.times{color:var(--dim);display:inline-flex;gap:6px;align-items:center;animation:rise .3s both}
-.times input{width:58px;background:rgba(127,127,127,.06);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:5px 4px 5px 8px;font:inherit;font-variant-numeric:tabular-nums;outline:none;transition:border-color .1s,box-shadow .1s}
-.times input:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--glow)}
-.times b{font-weight:400;margin:0 -3px}
-.form{z-index:2}
-/* Hints, only where the label doesn't say it all (the page turns title="" into data-tip): one
-   bubble for the whole page (#tip), placed by the script below or above the thing so it always
-   fits in the window, a solid plate like Material 3's plain tooltip. */
-#tip{position:fixed;left:0;top:0;z-index:60;max-width:280px;padding:7px 10px;border-radius:8px;background:#2b2b2e;color:#f1f1f1;box-shadow:0 8px 24px -8px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06);font:12.5px/1.45 Onest,system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .08s ease,transform .08s cubic-bezier(.2,.8,.2,1)}
-#tip.on{opacity:1}
-:root[data-theme=light] #tip{background:#2f2f33}
-.seg{overflow:visible}
-.seg button:first-child{border-radius:7px 0 0 7px}
-.seg button:last-child{border-radius:0 7px 7px 0}
-/* Signing in to YouTube (ТЯГА's own window on Windows): one button on the right of the header.
-   It keeps one width whatever it says, so nothing next to it moves. */
-header{position:relative;z-index:5}
-/* above the options row: the folder menu hangs over it */
-/* The YouTube account lives in the logo: a little badge in its corner says whether ТЯГА
-   downloads as you (green tick), isn't signed in (grey person), is waiting for the sign-in
-   window (orange, breathing) or asks "sign out?" (red cross); the hint says it in words. */
-.logob{position:relative;flex:none;display:block;padding:0;border:0;background:none;border-radius:12px;color:inherit;cursor:pointer;app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag}
-.logob:not(.can){cursor:default}
-.logob:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
-.logob:active .logo{transform:scale(.94)}
-.badge{position:absolute;right:-5px;bottom:-5px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;color:#fff;background:#7d7d82;box-shadow:0 0 0 2.5px var(--card);transform:scale(0);transition:transform .3s cubic-bezier(.3,1.6,.5,1),background .1s ease}
-.logob.can .badge{transform:none}
-.badge svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.logob.in .badge{background:var(--ok);color:#0d2a12}
-.logob.arm .badge{background:var(--err);color:#fff}
-.logob.wait .badge{background:var(--acc);color:#1a0c04;animation:breathe2 1.6s ease-in-out infinite}
-@keyframes breathe2{0%,100%{opacity:.8}50%{opacity:.3}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-/* ТЯГА's window is the cards themselves: no frame, no background, the desktop shows around
-   them. The logo and the window buttons sit in the first card; its top row and the gaps between
-   the cards drag the window (Windows' own dragging: double-click, snapping). */
-.wbtns{display:none}
-html.app,html.app body{background:transparent}
-html.app{--card:#fff;--menu:#fff}
-html.app[data-theme=dark]{--card:#1a1a1c;--menu:#242427}
-@media (prefers-color-scheme:dark){html.app:not([data-theme=light]){--card:#1a1a1c;--menu:#242427}}
-html.app body{position:fixed;inset:0;min-height:0;overflow:hidden;app-region:drag;-webkit-app-region:drag;--wails-draggable:drag}
-html.app main{max-width:none;height:100%;margin:0;padding:12px 14px 16px;display:flex;flex-direction:column}
-html.app .card{flex:none;app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag;box-shadow:0 6px 18px -8px rgba(0,0,0,.55)}
-/* One window, not two cards floating side by side: the list card hangs on under the first one,
-   a hairline between them; the outer corners stay round. With no list, the first card is whole. */
-html.app .card+.card{margin-top:0}
-html.app .card.form:has(+#jobsCard:not([hidden])){border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-color:transparent}
-/* its shadow would fall on the list */
-html.app .card.form{transition:border-radius .2s ease}
-html.app header{margin:-4px -6px 16px 0;animation:none;app-region:drag;-webkit-app-region:drag;--wails-draggable:drag}
-html.app header .logo{width:46px;height:46px;border-radius:12px;app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag}
-html.app header h1{font-size:22px}
-html.app .wbtns{display:flex;gap:2px;margin-left:auto;align-self:flex-start}
+html,body{height:100%;margin:0;background:transparent}
+/* An app, not a document: Ctrl+A or a stray click doesn't paint the buttons and labels. What's
+   worth copying stays selectable: the field, titles, errors. */
+body{position:fixed;inset:0;overflow:hidden;color:var(--fg);font:450 13px/18px Onest,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;app-region:drag;-webkit-app-region:drag;--wails-draggable:drag}
+input,.name,.sub,.pvt,.nums.bad{-webkit-user-select:text;user-select:text}
+::selection{background:color-mix(in srgb,var(--acc) 38%,transparent)}
+h1,h2,p{margin:0;font:inherit}
+button{font:inherit;color:inherit;border:0;padding:0;background:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;cursor:default;-webkit-tap-highlight-color:transparent}
+svg{display:block}
+/* A button's word stands in its middle by the letters themselves, not by the font's line box (which
+   put them up to a pixel high). The padding is for the tails of у, р, g where a label is cut. */
+.pill>span,.chip>span:first-of-type,.lnk>span,.vup>span,.chap>span,.trk>span:not(.tk),.mi:not(.two)>b,.mi:not(.two)>small{text-box:trim-both cap alphabetic;padding-block:.3em;margin-block:-.3em}
+.i{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.sp{flex:1}
+/* Digits have one width only where a number changes in place; in running text that leaves holes
+   after a 1 ("1 8 MB"). */
+.tn{font-variant-numeric:tabular-nums}
+
+/* The window is the surface itself: no frame, the desktop shows around it (12 to 16 px of the
+   window are clear, for its shadow). Nothing in it is clipped by it, so a drop-down may hang over
+   its bottom edge, the way a menu of any program does. */
+main{height:100%;padding:12px 14px 16px;display:flex;flex-direction:column}
+.win{position:relative;flex:0 1 auto;min-height:0;display:flex;flex-direction:column;border-radius:26px;background:var(--bg);box-shadow:var(--sh);app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag}
+.win::after{content:"";position:absolute;inset:0;z-index:5;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--edge);pointer-events:none}
+main.rise .win{animation:rise .3s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
 /* Linux: the page is a browser's app window (window_linux.go), which can't be transparent. The
-   cards fill it, with no margin, corners or shadow of their own: the desktop frames and rounds
-   the window. No minimise (Hyprland has none);
-   × and the pin only where ТЯГА can work the window (Hyprland, data-os=hypr); elsewhere the
-   window has the desktop's own title bar. */
-html[data-os],html[data-os] body{background:var(--card)}
+   surface fills it, with no margin, corners or shadow of its own: the desktop frames and rounds
+   the window. No minimise (Hyprland has none); × and the pin only where ТЯГА can work the window
+   (Hyprland, data-os=hypr); elsewhere the window has the desktop's own title bar. */
+html[data-os],html[data-os] body{background:var(--bg)}
 html[data-os] main{padding:0}
-html[data-os] .card{border-color:transparent;border-radius:0;box-shadow:none}
-/* No line between the options and the list or the preview: they're parted by air. */
-html[data-os] #jobsCard,html.app #jobsCard{border-top-color:transparent}
+html[data-os] .win{flex:1 1 auto;border-radius:0;box-shadow:none}
+html[data-os] .win::after{display:none}
+html[data-os] .deep{flex-grow:1;border-radius:0}
+/* (While natural() in page.js measures how tall the page would be by itself, nothing stretches.) */
+html[data-os] .measured .win,html[data-os] .measured .deep{flex-grow:0}
 html[data-os] #wMin,html[data-os=linux] .wbtns,html[data-os=linux] #pin{display:none}
 /* Linux, ТЯГА's own window (GTK): as on Windows, but the pin only on Hyprland (on other Wayland
    desktops a program can't keep its window on top) and no minimise there (Hyprland has none). */
 html[data-gtk=linux] #pin,html[data-gtk=hypr] #wMin{display:none}
-/* WebKitGTK keeps no room for a styled scrollbar with scrollbar-gutter (it says it does): a
-   scrollbar that is always there keeps the same room, and shows no thumb with nothing to scroll. */
-html[data-gtk],html.app[data-gtk] #list,html.app[data-gtk] .pv{overflow-y:scroll}
+
+/* ---------- buttons ---------- */
+/* One family. A pill, 40 px: .pill (quiet), .solid (the next step, one at a time), .on (picked:
+   tonal). A round one, 36 px: .ibtn, a plate only under the mouse; .fill keeps it. Pressed, the
+   corners tighten (Material 3 Expressive's shape change): seen at once, and nothing moves. */
+.pill{height:40px;padding:0 14px;gap:7px;border-radius:20px;background:var(--s2);font-size:14px;font-weight:600;transition:background .08s,color .08s,border-radius .1s}
+.pill:hover{background:var(--s3)}
+.pill:active{border-radius:12px}
+.pill.solid{background:var(--acc);color:var(--on);font-weight:700}
+.pill.solid:hover{background:color-mix(in srgb,var(--acc) 88%,#fff)}
+.pill.on{background:var(--tb);color:var(--tf)}
+.pill[aria-disabled=true]{color:var(--mut)}
+.pill[aria-disabled=true]:hover{background:var(--s2)}
+.deep .pill{height:36px;border-radius:18px;background:var(--wh);font-size:13px}
+.deep .pill:hover{background:var(--wh2)}
+.deep .pill:active{border-radius:11px}
+.deep .pill.solid{background:var(--acc)}
+.deep .pill.solid:hover{background:color-mix(in srgb,var(--acc) 88%,#fff)}
+.ibtn{flex:none;position:relative;width:36px;height:36px;border-radius:18px;color:var(--mut);transition:background .08s,color .08s,border-radius .1s}
+.ibtn:hover{background:var(--wh);color:var(--fg)}
+.ibtn:active{background:var(--wh2);border-radius:11px}
+.ibtn.fill{background:var(--wh);color:var(--fg)}
+.ibtn.fill:hover{background:var(--wh2)}
+.ibtn.on{color:var(--acct)}
+/* The keyboard's focus: a ring of the text's colour, clear of the thing. */
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.lnk{height:26px;padding:0 9px;border-radius:9px;font-weight:600;color:var(--mut);transition:background .08s,color .08s}
+.lnk:hover{background:var(--wh);color:var(--fg)}
+
+/* ---------- the header ---------- */
+.form{position:relative;z-index:2;flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+header{flex:none;height:56px;display:flex;align-items:center;padding:0 10px 0 16px;app-region:drag;-webkit-app-region:drag;--wails-draggable:drag}
+header button,header .fly{app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag}
+.logo{flex:none;width:32px;height:32px;margin-right:11px;overflow:visible}
+.logo .tile{fill:var(--tile)}
+.logo .ring{stroke:var(--tile)}
+.logo .catch{transform-origin:176px 0}
+h1{font-size:18px;font-weight:800;letter-spacing:.05em}
+.ver{margin:3px 0 0 8px;color:var(--mut)}
+.vup{height:28px;margin-left:10px;padding:0 11px 0 7px;gap:4px;border-radius:14px;background:var(--tb);color:var(--tf);font-size:13px;font-weight:600;transition:background .08s,border-radius .1s;animation:fadein .2s ease backwards}
+.vup .i{width:16px;height:16px;stroke-width:2.2}
+.vup:hover:not([aria-disabled=true]){background:color-mix(in srgb,var(--acc) 24%,var(--tb))}
+.vup:active:not([aria-disabled=true]){border-radius:9px}
+.vup[aria-disabled=true]{background:var(--s1);color:var(--mut)}
+.hpair{display:flex}
+.wbtns{display:flex;margin-left:8px}
+#wClose:hover{background:#d93a31;color:#fff}
+/* A download finished: the fish jumps on the hook. */
+body.caught .logo .catch{animation:jump .9s cubic-bezier(.3,1.5,.5,1)}
+@keyframes jump{0%{transform:none}35%{transform:translateY(-18px) rotate(-10deg)}70%{transform:translateY(3px) rotate(4deg)}100%{transform:none}}
+/* The account: a person, and on it how the sign-in is: a green dot (signed in), an orange one
+   that breathes (the sign-in window is open). */
+.acctw{position:relative;animation:fadein .2s ease backwards}
+#acct .dot{position:absolute;right:7px;bottom:7px;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--bg);transform:scale(0);transition:transform .2s cubic-bezier(.2,.8,.2,1),background .1s}
+#acct.in .dot,#acct.wait .dot{transform:none}
+#acct.wait .dot{background:var(--acc);animation:breathe 1.6s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.35}}
 /* The theme button: a sun that turns into a moon (its bite slides in, the rays draw in). */
-.tbtn{flex:none;align-self:flex-start;margin-left:6px;font:inherit;width:34px;height:30px;border:0;border-radius:8px;padding:0;background:transparent;color:var(--dim);display:grid;place-items:center;cursor:pointer;transition:background .08s,color .08s,transform .06s;app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag}
-.tbtn:hover{background:var(--line);color:var(--fg)}
-.tbtn:active{transform:scale(.92)}
-.tbtn svg{width:18px;height:18px;overflow:visible}
-.tbtn.lang{margin-left:auto;font-size:12px;font-weight:700;letter-spacing:.04em}
-.tbtn .body{fill:currentColor;transform-origin:12px 12px;transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
-.tbtn .bite{transition:transform .35s cubic-bezier(.4,0,.2,1)}
-.tbtn .rays{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;transform-origin:12px 12px;transition:transform .35s cubic-bezier(.3,1.4,.5,1),opacity .25s}
-.tbtn.moon .body{transform:scale(1.35)}
-.tbtn.moon .bite{transform:translate(-5px,5px)}
-.tbtn.moon .rays{transform:rotate(-90deg) scale(.4);opacity:0}
+#theme .i{overflow:visible}
+#theme .body{fill:currentColor;stroke:none;transform-origin:12px 12px;transition:transform .3s cubic-bezier(.3,1.4,.5,1)}
+#theme .bite{transition:transform .3s cubic-bezier(.4,0,.2,1)}
+#theme .rays{transform-origin:12px 12px;transition:transform .3s cubic-bezier(.3,1.4,.5,1),opacity .2s}
+#theme.moon .body{transform:scale(1.35)}
+#theme.moon .bite{transform:translate(-5px,5px)}
+#theme.moon .rays{transform:rotate(-90deg) scale(.4);opacity:0}
 /* Switching the theme: the new one spreads in a circle from the button (the View Transitions
    API: one snapshot, then the graphics card animates it). */
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 ::view-transition-new(root){animation:themein .35s cubic-bezier(.4,0,.2,1)}
 @keyframes themein{from{clip-path:circle(0 at var(--tx,90%) var(--ty,40px))}to{clip-path:circle(var(--tr,150%) at var(--tx,90%) var(--ty,40px))}}
-.wbtns button{app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag;width:34px;height:30px;border:0;border-radius:8px;padding:0;background:transparent;color:var(--dim);display:grid;place-items:center;cursor:default;transition:background .08s,color .08s}
-.wbtns button:hover{background:var(--line);color:var(--fg)}
-.wbtns svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.3}
-html.app #jobsCard{border-top-left-radius:0;border-top-right-radius:0;flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-/* Room under the last row for the water lines at the card's bottom: they lie under the rows, not
-   behind their text and progress line (the owner). On the list, not the card: folded stays as it is. */
-/* The open list is never lower than the empty window: the tallest drop-down (the fragment) fits
-   under the options row with one download in the list too, the same as with none (build 16).
-   The list stretches, so the water stays at the bottom. */
-html.app #jobsCard:not(.folded){min-height:180px}
-html.app #jobsCard:not(.folded) #list{flex-grow:1}
-html.app #jobsCard>*{position:relative;z-index:1}
-html.app #list{flex:0 1 auto;padding:0 7px;margin-bottom:30px}
-/* room for the water under the list (44 px tall: build 47), and for a row's glow, both sides. The
-   room is a margin, outside the scrolling box: a long list scrolls above the water, not into it
-   (rows passing over the water showed the waves through their text). */
-/* The list card folds to one line (what's going on + an arrow), and the window shrinks with it.
-   It folds when the list is empty and unfolds when a link goes in; the arrow does it by hand. */
-.lhead{display:none}
-/* The list header is a plain line: what is going on. Folding is the arrow on the right (the line
-   itself used to fold the list too, and lit up under the mouse like a button). */
-html.app .lhead{display:flex;align-items:center;gap:10px;margin:0;padding:2px 0;color:var(--dim);font-size:13.5px;text-align:left}
-.lhead #lsum{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.lhead .bad{color:var(--err)}
-html.app #jobsCard.folded{flex:none}
-html.app #jobsCard #list{transition:opacity .2s}
-html.app #jobsCard.folded #list{opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s;pointer-events:none}
-html.app #jobsCard.anim{transition:height .25s cubic-bezier(.2,.8,.2,1)}
-html.app #jobsCard.come{animation:none}
-/* What takes another's place in the same frame shows from the first frame and settles (the
-   decelerating curve, from a third, not from nothing): a plain ease from 0 left an empty card for
-   a frame or three between the previews and the list, between the hook and the previews (either way): a blink. */
-html.app #jobsCard.come>*{animation:comein .25s cubic-bezier(.2,.8,.2,1) both}
-@keyframes comein{from{opacity:.35}to{opacity:1}}
-/* An animation, not a transition: the card's coming-in animation, held at its end (.come>*),
-   outranks a plain opacity, and the words stayed at full opacity until they vanished in one frame. */
-html.app #jobsCard.going>*,html.app #jobsCard.going #list{animation:going .15s cubic-bezier(.4,0,1,1) forwards}
-/* What is on its way out takes no clicks (rule 1c): Show file on a row that Clear was fading out opened its folder. */
-html.app #jobsCard.going,.job.bye,.inote.out,#area.folding{pointer-events:none}
-@keyframes going{to{opacity:0}}
-/* The empty area taking over from the cleared list: from the list's height to its own (setGone). */
-.area.settle{transition:min-height .3s cubic-bezier(.3,0,.2,1)}
-/* A row that leaves the list (Clear finished) folds up and fades, the rows below slide up. */
-.job.bye{overflow:hidden;opacity:0;transition:height .26s cubic-bezier(.4,0,.2,1),padding .26s cubic-bezier(.4,0,.2,1),margin .26s cubic-bezier(.4,0,.2,1),opacity .18s ease;height:0!important;padding-top:0!important;padding-bottom:0!important;margin-top:0!important;margin-bottom:0!important;border-width:0!important}
-html.app #list{min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;margin-left:-7px;margin-right:-17px;margin-top:10px}
-@keyframes fadein{from{opacity:0}to{opacity:1}}
-/* Things that appear because a switch changed (a chip, a row's buttons or message) fade in instead of popping up. */
-.opts .seg,.acts .btn,.acts .ibtn,.job .body>.sub,.msg:not(:empty){animation:fadein .2s ease backwards}
-html.app ::-webkit-scrollbar{width:10px}
-html.app ::-webkit-scrollbar-thumb{background:var(--line);border:3px solid transparent;border-radius:6px;background-clip:padding-box}
-html.app ::-webkit-scrollbar-thumb:hover{background-color:var(--dim)}
-/* States: every control clearly shows that it's under the mouse, pressed (it sinks a little
-   and a ripple spreads from where you pressed, like Material 3) or focused from the keyboard
-   (an orange ring). Colours mix in the text colour, so it works in both themes. */
-.seg button,.chip,.btn,.go,.tbtn,.wbtns button{position:relative;overflow:hidden}
-.seg button:hover:not(.on){background:color-mix(in srgb,var(--fg) 10%,transparent);color:var(--fg)}
-.seg button:active:not(.on){background:color-mix(in srgb,var(--fg) 16%,transparent)}
-.seg button.on:hover{background:color-mix(in srgb,var(--acc) 30%,transparent)}
-.chip:hover{border-color:color-mix(in srgb,var(--fg) 30%,transparent);background:color-mix(in srgb,var(--fg) 9%,transparent);color:var(--fg)}
-.chip:active{background:color-mix(in srgb,var(--fg) 15%,transparent)}
-.btn:hover{border-color:color-mix(in srgb,var(--fg) 32%,transparent);background:color-mix(in srgb,var(--fg) 11%,transparent)}
-.btn:active{background:color-mix(in srgb,var(--fg) 17%,transparent)}
-.go:hover{filter:brightness(1.1);box-shadow:0 10px 28px -6px var(--glow)}
-.go:active{filter:brightness(.92);transform:scale(.97)}
-.tbtn:hover,.wbtns button:hover{background:color-mix(in srgb,var(--fg) 12%,transparent);color:var(--fg)}
-.tbtn:active,.wbtns button:active{background:color-mix(in srgb,var(--fg) 19%,transparent)}
-.wbtns button.x:hover{background:#c42b1c;color:#fff}
-.wbtns button.x:active{background:#a32317}
-.seg button:focus-visible,.btn:focus-visible,.go:focus-visible,.tbtn:focus-visible,.wbtns button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.seg button:focus-visible{outline-offset:-2px}
-.rip{position:absolute;left:0;top:0;border-radius:50%;pointer-events:none;background:currentColor;opacity:.22;transform:scale(0);animation:rip .4s cubic-bezier(.2,.8,.2,1) forwards}
-.go .rip{background:#fff;opacity:.45}
-@keyframes rip{to{transform:scale(1);opacity:0}}
+#pin .pinb{fill:none;transition:fill .1s}
+#pin[aria-pressed=true]{color:var(--acct)}
+#pin[aria-pressed=true] .pinb{fill:currentColor}
+
+/* ---------- the field and the options ---------- */
+.panel{flex:none;margin:0 14px;padding:8px;border-radius:28px;background:var(--s1);box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .1s,background .1s}
+.panel:has(#links:focus){box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--fg) 24%,transparent)}
+body.drop .panel{background:var(--tb);box-shadow:inset 0 0 0 2px var(--acc)}
+.field{height:44px;display:flex;align-items:center;margin-bottom:8px;padding-left:12px}
+.field .lead{color:var(--mut)}
+#links{flex:1;min-width:0;height:44px;margin:0;padding:0 8px 0 10px;border:0;outline:0;background:none;color:inherit;font:450 15px/20px Onest,system-ui,sans-serif;text-overflow:ellipsis;cursor:text}
+#links::placeholder{color:var(--mut);opacity:1}
+#linksX{margin-right:4px}
+#links:placeholder-shown~#linksX{visibility:hidden}
+.fieldb{flex:none;width:124px;padding:0}
 .opts{display:flex;align-items:center;gap:8px}
-.opts .seg button{padding-left:6px;padding-right:6px;flex:none}
-.destw{position:relative;min-width:0}
-/* The folder's menu: under its button, against the right edge. */
-.menu{z-index:30;padding:5px;border-radius:10px;background:var(--card);border:1px solid var(--line2);box-shadow:0 14px 34px -12px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:2px;animation:fadein .15s ease}
-.menu button{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--fg);font:inherit;font-size:13.5px;font-weight:500;text-align:left;cursor:pointer;white-space:nowrap}
-.menu button:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
-.menu svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-#open svg{color:var(--folder)}
-#pick svg{color:var(--info)}
-/* A line per link: picture, title, what's in it, its switches. */
-.pv{display:flex;flex-direction:column;margin-top:12px}
-.pvi{display:flex;gap:12px;animation:comein .2s cubic-bezier(.2,.8,.2,1) backwards}
-.pvp{flex:none;overflow:hidden;background:var(--line);display:grid;place-items:center;color:var(--dim)}
-.pvp img{width:100%;height:100%;object-fit:cover;display:block;animation:fadein .25s ease}
-.pvp svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.pvb{flex:1;min-width:0}
-.pvt{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
-.pvf{font-size:12.5px;color:var(--dim);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.pvi.looking .pvf{animation:breathe2 1.6s ease-in-out infinite}
-html.app .pv{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;margin-right:-17px;padding-right:7px}
-.pvc{display:flex;flex-wrap:wrap;gap:6px}
-.pvc .chip{flex:none;height:28px;padding:0 12px 0 30px;font-size:12.5px}
-.pvc .chip::before{left:8px}
-.chip.on{border-color:transparent;background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--tonal)}
-.chip.on::before{opacity:1;transform:none}
-.pvc .chip:not(.on)::before{opacity:.75;transform:none;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 6.5v11M6.5 12h11' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 6.5v11M6.5 12h11' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
-.chip.on:hover{border-color:transparent;background:color-mix(in srgb,var(--acc) 28%,transparent)}
-.pvseg button{height:28px;padding:0 12px;font-size:12.5px}
-/* A playlist's videos: a chip with a list icon and a chevron that opens their list (.trkp) under
-   the preview. Tonal once some are unticked, as a switch that's on. */
-.pvc .chip.pick{padding-right:26px;font-variant-numeric:tabular-nums}
-.chip.pick .tw{justify-items:start}
-.chip.pick .tw>span{text-box:trim-both cap alphabetic;padding-block:.3em;margin-block:-.3em}
-/* narrow: no chevron, as the drop-downs have none there (it and As one file then fit one line) */
-@media (max-width:560px){.pvc .chip.pick{padding-right:12px}.chip.pick .chev{display:none}}
-.pvc .chip.pick::before{opacity:.75;transform:none;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h16M4 12h16M4 17h10' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h16M4 12h16M4 17h10' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
-.pvc .chip.pick.on::before{opacity:1}
-.chip.pick .chev{position:absolute;right:7px;top:50%;margin-top:-7px;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;opacity:.75;transition:transform .1s ease}
-.chip.pick[aria-expanded=true]{border-color:color-mix(in srgb,var(--fg) 30%,transparent)}
-.chip.pick[aria-expanded=true] .chev{transform:rotate(180deg);opacity:1}
-/* Its list: under the preview, the preview's whole width; it slides open (rows from 0fr to 1fr). */
-.pvi{flex-wrap:wrap;row-gap:0}
-.trkp{flex:1 1 100%;display:grid;grid-template-rows:0fr;opacity:0;margin-top:0;transition:grid-template-rows .2s cubic-bezier(.2,.8,.2,1),opacity .16s ease,margin-top .2s cubic-bezier(.2,.8,.2,1)}
-.trkp:not(.open):not(.moving){display:none}
-.trkp.open{grid-template-rows:1fr;opacity:1;margin-top:10px}
-.trkin{min-height:0;overflow:hidden;border-radius:10px;background:color-mix(in srgb,var(--fg) 4%,transparent)}
-.trkp .fh{display:flex;align-items:center;gap:10px;height:32px;padding:0 14px;font-size:12.5px;white-space:nowrap}
-.trkp .trv{margin:0;font-weight:500;color:var(--dim);font-variant-numeric:tabular-nums}
-.trkp .lnk{margin-left:auto;font-size:12.5px}
-.trkp .lnk.tw{justify-items:end}
-.trks{display:flex;flex-direction:column;gap:1px;max-height:173px;overflow-y:auto;overscroll-behavior:contain;padding:0 6px 6px}
-html[data-gtk] .trks{overflow-y:scroll}
-@media (prefers-reduced-motion:reduce){.trkp{transition:none}}
-.trk{flex:none;display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--dim);font:inherit;font-size:13px;text-align:left;cursor:pointer;transition:background .08s ease,color .08s ease}
-.trk:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
-.trk:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-.trk.on{color:var(--fg)}
-.trk .ck{flex:none;width:16px;height:16px;box-sizing:border-box;border:1.5px solid color-mix(in srgb,var(--fg) 35%,transparent);border-radius:4px;position:relative;transition:background .08s ease,border-color .08s ease}
-.trk.on .ck{border-color:transparent;background:color-mix(in srgb,var(--acc) 22%,transparent)}
-.trk.on .ck::after{content:"";position:absolute;inset:0;background:var(--tonal);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4L18 8.5' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4L18 8.5' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
-.trk .tn{flex:none;min-width:2ch;text-align:right;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
-.trk .cn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-box:trim-both cap alphabetic;padding-block:.3em;margin-block:-.3em}
-.trk .ct{flex:none;color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
-/* Onest's capitals sit 1.2 px above the middle of a 12 px line: the number and the length go down to the row's middle (text-box isn't in every Chromium yet). */
-.trk .tn,.trk .ct{position:relative;top:1px}
-.trk.gone .cn{font-style:italic}
-/* A narrow window: "Only this video | Whole playlist · 3" across the whole line, each on one line
-   (side by side they were 4 px too wide, and each wrapped inside its button, the 3 alone below).
-   A downloading or waiting row's state is its icon alone, so the numbers fit (updateRow). */
-@media (max-width:560px){.pvseg{display:flex;flex:1 1 100%}.pvseg button{flex:1 1 0;min-width:0;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st.live .stw{display:none}}
-/* The list's header: what's going on, the actions for the whole list, the fold arrow. */
-.lbar{display:flex;align-items:center;gap:4px;justify-content:flex-end;margin:0 0 4px}
-html.app .lbar{margin:-4px 0 0}
-html.app .lhead{user-select:none;-webkit-user-select:none;flex:1;width:auto;min-width:0}
-.lchev{display:none}
-html.app .lchev{flex:none;display:grid;place-items:center;width:30px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--dim);cursor:pointer}
-html.app .lchev:hover{background:color-mix(in srgb,var(--fg) 8%,transparent);color:var(--fg)}
-.lchev svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;transition:transform .25s}
-html.app #jobsCard.folded .lchev svg{transform:rotate(180deg)}
-/* A row: the state is the start of its second line ("Done · Pilotredsky · Audio · M4A"). */
-.line2>.st{flex:none;margin-right:-4px}
-.line2>.st~:is(.kind,.nums):not(:empty)::before{content:"·";margin-right:6px;color:var(--dim)}
-/* Labels sit in the middle of their buttons by the letters themselves, not by the font's
-   line box: Onest's box is much taller above the letters than below (13 : 4), so its middle
-   was 1.2 px above the icons' middle (1–2 screen pixels at 125 %). */
-button.chip{font-family:inherit}
-.seg button{text-box:trim-both cap alphabetic}
-.btn>span:not(.tw),.btn .tw>span,.chip>span,.go>span,.menu button>span,.tbtn.lang>span,.st,.lhead #lsum{text-box:trim-both cap alphabetic;padding-block:.3em;margin-block:-.3em}
-/* (the same room above and below the letters: where a long label is cut with "…", the tails
-   of у, р, g stay whole; the middle stays where it was) */
-@media (max-width:560px){.opts{flex-wrap:nowrap}.destw{flex:0 1 auto}.pvp{width:72px;height:40.5px}}
-/* The name: solid, the motto small above it; the version is in the logo's hint. */
-html.app header .title{gap:2px}
-.title .motto{font-size:11.5px;line-height:1;font-weight:500;letter-spacing:.02em;color:var(--dim);text-box:trim-both cap alphabetic;padding-block:.3em;margin-block:-.3em}
-/* The version after the name, and a downloaded update right after it: a small tonal button
-   with the new version (docs/decisions.md). Its margins keep the line's height: the name
-   doesn't move when it comes. */
-.nm{display:flex;align-items:baseline;gap:8px}
-.ver{font-size:13px;font-weight:500;line-height:1;color:var(--dim);letter-spacing:.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ver:empty{display:none}
-.vup{display:inline-flex;align-items:center;gap:3px;margin:-4px 0 -4px -2px;padding:3px 7px 3px 5px;border:0;border-radius:7px;background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--tonal);font:inherit;font-size:13px;font-weight:600;line-height:1;letter-spacing:.01em;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;animation:vupin .2s both;transition:background .08s,color .08s,transform .06s;app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag}
-.vup[hidden]{display:none}
-@keyframes vupin{from{opacity:0}}
-.vup svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.vup:hover{background:color-mix(in srgb,var(--acc) 26%,transparent)}
-.vup:active{transform:scale(.95)}
-.vup[aria-disabled=true]{cursor:default;transform:none;background:color-mix(in srgb,var(--acc) 18%,transparent);color:color-mix(in srgb,var(--tonal) 55%,transparent)}
-h1,html.app header h1{font-size:24px;line-height:1;letter-spacing:.08em;font-weight:800}
-/* Pin, language and theme: plain icons side by side (no frame, the owner), like the window buttons. */
-.hpair{margin-left:auto;align-self:flex-start;display:flex;gap:2px;app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag}
-.hpair .tbtn{margin:0;width:34px;height:30px;padding:0;align-self:auto}
-.tbtn.pin svg,.tbtn.lang svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.tbtn.pin .pinb{transition:fill .08s ease}
-.tbtn.pin.on{color:var(--tonal);background:color-mix(in srgb,var(--acc) 18%,transparent)}
-.tbtn.pin.on .pinb{fill:currentColor}
-.tbtn.pin.on:hover{background:color-mix(in srgb,var(--acc) 26%,transparent);color:var(--tonal)}
-.tbtn.lang{display:grid;place-items:center;margin-left:0}
-.tbtn.lang svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-html.app .hpair+.wbtns{margin-left:10px}
-/* no divider (the owner): a wider gap keeps the two groups apart */
-/* after the old words are gone: never both at once */
-#tip{will-change:transform,opacity;white-space:pre-line}
-/* The links box grows with the links (up to a few lines, then scrolls); Download keeps its size. */
-.input{align-items:flex-start}
-textarea{resize:none;min-height:68px;height:68px;max-height:150px;padding:10px 12px;line-height:1.5;overflow-y:auto}
-.go{height:68px;min-width:136px;flex-direction:row;gap:8px;padding:0 22px}
-.go .goi{width:20px;height:20px}
-/* How many links: a badge on the button's corner, off the word (outside the button, which clips its ripple). */
-.gow{position:relative;flex:none}
-.gon{position:absolute;top:-7px;right:-7px;z-index:2;min-width:22px;height:22px;padding:0 6px;border-radius:11px;display:grid;place-items:center;background:#1a0c04;color:var(--acc2);box-shadow:0 0 0 2px var(--card);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none;animation:pop2 .3s cubic-bezier(.3,1.6,.5,1) both}
-/* The digit in the middle of the circle by its own height, not the font's line box (it sat high: the owner, 22.11). */
-.gon>span{line-height:1;text-box:trim-both cap alphabetic}
-/* The options row: one line, nothing wraps or moves when something is picked. */
-.row.opts{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;margin-top:12px}
-.opts .seg{flex:none;display:flex}
-.opts .seg button{display:flex;align-items:center;gap:6px;padding:0 10px;height:32px}
-.opts .seg button svg{flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
-.opts .seg button>span{text-box:trim-both cap alphabetic;padding-block:.3em;margin-block:-.3em}
-.ddw{position:relative;flex:none;display:flex}
-.ddw.destw{flex:0 1 auto;min-width:0}
-.dd{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 8px 0 10px;border:1px solid var(--line2);border-radius:8px;background:transparent;color:var(--fg);font:inherit;font-size:13.5px;font-weight:500;white-space:nowrap;cursor:pointer;transition:border-color .08s ease,background .08s ease,color .08s ease,transform .06s ease}
-.dd>span{min-width:0;overflow:hidden;text-overflow:ellipsis;text-box:trim-both cap alphabetic;padding-block:.3em;margin-block:-.3em;font-variant-numeric:tabular-nums}
-.dd svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.dd .chev{width:14px;height:14px;color:var(--dim);transition:transform .1s ease}
-.dd[aria-expanded=true]{border-color:var(--acc);color:var(--tonal)}
-.dd[aria-expanded=true] .chev{transform:rotate(180deg);color:inherit}
-.dd:hover{border-color:color-mix(in srgb,var(--fg) 32%,transparent);background:color-mix(in srgb,var(--fg) 7%,transparent)}
-.dd:active{transform:scale(.97)}
-.dd[aria-disabled=true]{opacity:.4;cursor:default;pointer-events:auto;background:transparent;border-color:var(--line2);transform:none}
-.dd:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.dd.on{border-color:transparent;background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--tonal)}
-.dd.on .chev{color:inherit}
-.dd.icon{width:32px;padding:0;justify-content:center}
-.dd.icon svg{width:16px;height:16px}
-/* Flyouts: under their button (or above it when there's no room below), over what's there;
-   the window never changes for them. */
-.fly{position:absolute;left:0;top:calc(100% + 8px);z-index:40;min-width:100%;padding:6px;border-radius:10px;background:var(--card);border:1px solid var(--line2);box-shadow:0 16px 36px -12px rgba(0,0,0,.55);animation:flyin .16s cubic-bezier(.2,.8,.2,1) both}
-.fly.up{top:auto;bottom:calc(100% + 8px);animation-name:flyup}
-.fly.end{left:auto;right:0}
-@keyframes flyin{from{opacity:0;transform:translateY(-4px)}}
-@keyframes flyup{from{opacity:0;transform:translateY(4px)}}
-/* A drop-down hanging over the list: the clip opens just where it is (clipFor). */
-.card.form>.opts{position:relative;z-index:3}
-/* its drop-downs hang over the bottom row */
-.qgrid{display:grid;grid-template-columns:repeat(3,76px);gap:4px}
-.qgrid button,.flist button,.menu button{border:0;border-radius:6px;background:transparent;color:var(--fg);font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;font-variant-numeric:tabular-nums;transition:background .12s ease}
-.qgrid button{height:32px;display:flex;align-items:center;justify-content:center}
-.qgrid button[hidden]{display:none}
-.qgrid button>span{text-box:trim-both cap alphabetic}
-.qgrid button.wide{grid-column:1/-1}
-.qgrid button:hover,.flist button:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
-.qgrid button.on,.flist button.on{background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--tonal)}
-.qgrid button:disabled{color:var(--dim);opacity:.45;cursor:default;background:transparent}
-.flist{display:flex;flex-direction:column;gap:2px;width:max-content;max-width:300px}
-.flist button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:8px 10px;text-align:left}
-.flist small{font-size:12px;color:var(--dim);font-weight:400}
-.flist button.on small{color:inherit;opacity:.8}
-.fh{font-size:12px;color:var(--dim)}
-/* Inside the flyout nothing moves on its own: it comes in as one piece, like the other menus
-   (the old fields rose by themselves and the focused field's ring faded in). */
-.fly .times{display:flex;align-items:center;gap:4px;padding:0 6px;color:var(--dim);animation:none}
-.fly .times input{transition:none;width:52px;height:32px;padding:0 6px;text-align:center;-moz-appearance:textfield;appearance:textfield}
-.fly .times input::-webkit-inner-spin-button,.fly .times input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-.fly .times i{font-style:normal;margin:0 6px}
-.fly .times b{font-weight:400;margin:0}
-.lnk{border:0;background:none;padding:0;color:var(--tonal);font:inherit;font-weight:600;cursor:pointer;text-box:trim-both cap alphabetic}
-.lnk:hover{text-decoration:underline}
-.menu{position:absolute;top:calc(100% + 8px);bottom:auto;right:0;left:auto;min-width:180px}
-.menu.up{top:auto;bottom:calc(100% + 8px)}
-/* Under the options: the empty state or the links' preview. While the list is empty it's never
-   shorter than the tallest flyout, so the window keeps one size from empty to a link pasted. */
-.area{margin:14px -18px -18px;padding:0 18px;position:relative}
-.area:has(>#empty[hidden]):has(>#pv[hidden]){display:none}
-/* The list on screen and the links gone to download: their previews fold up and fade (foldPv),
-   the list slides up after them instead of jumping up by their height in one frame. */
-#area.folding{display:block!important;overflow:hidden;transition:height .24s cubic-bezier(.4,0,.2,1),margin .24s cubic-bezier(.4,0,.2,1),opacity .18s}
-#area.folding.fold{height:0!important;margin-top:0;margin-bottom:0;opacity:0}
-#area .pvgo{animation:none}
-body.solo .area{display:flex;flex-direction:column;justify-content:center}
-.hook0{display:flex;flex-direction:column;align-items:center;color:var(--dim);font-size:14px;animation:comein .25s cubic-bezier(.2,.8,.2,1) both}
-.hook0 svg{width:40px;height:40px;color:color-mix(in srgb,var(--acc) 55%,var(--dim))}
-.pv{margin:0;gap:0;animation:comein .2s cubic-bezier(.2,.8,.2,1) backwards}
-.pvi{align-items:center;padding:14px 0;border:0;border-radius:0;border-bottom:1px solid var(--line)}
-.pvi:last-child{border-bottom:0}
-.pvp{width:128px;height:72px;border-radius:8px;position:relative}
-.pvp i{position:absolute;right:4px;bottom:4px;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.75);color:#fff;font-style:normal;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
-.pvb{padding-top:2px;padding:0;display:flex;flex-direction:column;gap:4px}
-.pvt{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
-.pvch{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pvch svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.pvf{margin:0}
-.pvc{margin-top:4px}
-/* Background: calm, still, on theme — faint water lines along the bottom of the window. No glow. */
-html.app .card.form{background:var(--card)}
-.card.form>*{position:relative;z-index:1}
-.card.form>header{z-index:6}
-.card.form>.opts{z-index:7}
-/* its drop-downs hang over what is under it, and over the header when they open upwards (a folded list) */
-html.app body.solo .card.form::after,html.app #jobsCard::after{content:"";position:absolute;left:0;right:0;pointer-events:none;z-index:0}
-html.app #jobsCard.folded::after{display:none}
-@media (max-width:560px){.flist{max-width:210px}/* the format list wraps its hints instead of sticking out of the window (found by CI's layout check, Russian) */.acts .btn>.tw{display:none}.acts .btn{width:28px;padding:0;justify-content:center}/* a narrow window: Show file is its icon (holding both languages' words, it pushed the row's buttons onto a second line) */.dd .chev{display:none}.dd{padding:0 10px}.opts{gap:6px}.opts .seg button>span{display:none}.input{flex-direction:row}.go{min-width:0;padding:0 16px}.go>span{display:none}.pvp{width:96px;height:54px}}
-/* Fragment is the scissors alone (the owner: the word says nothing the icon doesn't); one width
-   on or off, the picked part is in its hint. */
-#cutB>span,#qualB>span,#fmtB>span,#destT{display:none}
-/* One row under the links (the owner picked it from mockups, after a bottom row left two
-   half-empty rows): what to download ... Download, at the row's end and the row's height. The folder
-   is a setting like the language or the theme: it sits in the header next to them, always in view. */
-.input{display:block}
-.opts .gow{flex:none}
-.opts .go{height:32px;min-width:0}
-/* The folder: next to Download, where the files will go right before you send them there (the
-   owner, build 14). A plain option button like the others; its menu opens down like theirs. */
-.opts .ddw.destw{min-width:0}
-.opts #dest{max-width:180px}
-#destT{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#destMenu{bottom:auto;left:0;right:auto}
-/* from the button's left edge, like the other drop-downs (the owner) */
-#destMenu.end{left:auto;right:0}
-/* Room above the name (the owner: it was pressed against the top); the window buttons stay in the corner. */
-html.app header .logo,html.app header .title{margin-top:8px}
-@media (max-width:560px){.opts .go>span{display:none}.opts .go{padding:0 12px}}
-/* Fixed widths (the owner, build 15): switching the language moves nothing (Video and Видео,
-   Download and Скачать are not one length), and the icon buttons are all one size. */
-.opts .seg button{width:88px;justify-content:center}
-#qualB,#fmtB,#cutB,#dest,#editB{width:56px;padding:0;justify-content:center}
-.opts .go{font-size:14px;border-radius:8px;width:136px;padding:0;justify-content:center}
-/* Every control in the row one form (the owner, build 19): 32 px tall, the icon ones 56 wide
-   (the switch's frame made it 1.6 px taller; "for editing" was 32 wide). Nothing in the row
-   shrinks: a window a little narrower squeezed the folder button. */
-.opts .seg{height:32px;box-sizing:border-box}
-.opts .seg button{height:100%}
-.opts .ddw.destw{flex:none;margin-left:auto}
-/* an empty item takes a gap of its own: 16 px before the folder instead of 8 */
-/* The empty list: the hook hangs on a line that comes out from under the options row, fading in
-   at its top, a little higher than the middle, its caption at an even step under it (the owner:
-   it hung by itself; then, hanging off the divider, it looked tied to a UI line: the divider is
-   gone, the zones are parted by air). */
-.area:has(>#empty:not([hidden])){justify-content:flex-start}
-.hook0{gap:0}
-/* 2 px, not 1.5: WebKitGTK paints no gradient at all on an element narrower than 2 px (the line was gone in the GTK window). */
-.hook0 .hline{display:block;width:2px;height:54px;margin:-14px 0 -4px;transform:translateX(7.5px);background:linear-gradient(transparent,color-mix(in srgb,var(--acc) 40%,var(--dim)) 22px);opacity:.6}
-.hook0>span{margin-top:14px}
-/* What's in the area (the preview, the hook) is centred over the part above the water at the
-   bottom, not over the whole: the preview's lower edge sat on the waves. */
-body.solo .area{min-height:184px;box-sizing:border-box;padding-bottom:30px}
-@media (max-width:560px){.opts .seg button{width:40px}#qualB,#fmtB,#cutB,#dest,#editB{width:40px}.opts .go{width:48px}}
-/* The logo and the name a little in from the edge (the owner). */
-html.app header{padding-left:6px}
-/* The drop-down's surface: a step lighter than the card in the dark theme, white in the light. */
-/* A drop-down grows out of its button (the owner, build 22: they floated 8 px under it and slid
-   in; then an orange outline round it all was heavy): the open button takes the drop-down's
-   surface and loses its bottom edge, the drop-down starts right under it, one shape with one thin
-   neutral outline; it unrolls from the button in 0.12 s and moves nowhere. */
-.opts .fly{top:calc(100% - 1px);background:var(--menu);border-color:var(--line2);border-top-left-radius:0;box-shadow:0 18px 40px -16px rgba(0,0,0,.5);animation:unroll .12s cubic-bezier(.2,.8,.2,1) both}
-.opts .fly.end{border-top-left-radius:10px;border-top-right-radius:0}
-.opts .fly.up{top:auto;bottom:calc(100% - 1px);border-radius:10px 10px 10px 0;animation-name:unrollup}
-.opts .fly.up.end{border-radius:10px 10px 0 10px}
-#destMenu{top:calc(100% - 1px)}
-#destMenu.up{top:auto;bottom:calc(100% - 1px)}
-.opts .dd[aria-expanded=true]{position:relative;z-index:41;background:var(--menu);border-color:var(--line2);border-bottom-color:transparent;border-bottom-left-radius:0;border-bottom-right-radius:0}
-.opts .ddw:has(>.fly.up:not([hidden]))>.dd[aria-expanded=true]{border-radius:0 0 8px 8px;border-bottom-color:var(--line2);border-top-color:transparent}
-/* The drop-down itself unrolls over the whole 0.12 s; the room for its shadow (-60px) opens in the
-   last moment. Unrolling to -60px in one go spent most of the time on the shadow: the menu was
-   there in two frames. Closing rolls it back up in 0.1 s (it vanished in one frame). */
-@keyframes unroll{from{clip-path:inset(-60px -60px 100% -60px)}88%{clip-path:inset(-60px -60px 0 -60px)}to{clip-path:inset(-60px)}}
-@keyframes unrollup{from{clip-path:inset(100% -60px -60px -60px)}88%{clip-path:inset(0 -60px -60px -60px)}to{clip-path:inset(-60px)}}
-@keyframes rollup{from{clip-path:inset(-60px)}to{clip-path:inset(-60px -60px 100% -60px)}}
-@keyframes rollupup{from{clip-path:inset(-60px)}to{clip-path:inset(100% -60px -60px -60px)}}
-.opts .fly.out{animation:rollup .1s cubic-bezier(.4,0,1,1) both;pointer-events:none}
-.opts .fly.up.out{animation-name:rollupup}
-@media (prefers-reduced-motion:reduce){.opts .fly{animation:none}}
-/* Icons in the row bigger and bolder (the owner: they didn't read at a glance). */
-.opts .dd svg,.opts .dd.icon svg{width:18px;height:18px;stroke-width:2}
-.opts .dd .chev{width:14px;height:14px}
-.opts .seg button svg{width:17px;height:17px;stroke-width:2}
-.opts .go .goi{width:18px;height:18px}
-/* The light theme: the sky and the water drawn darker and denser (pale orange on white didn't
-   read); a drop-shadow at no offset lays the drawing once more under itself, a darker orange. */
-html.app[data-theme=light] .card.form::before,html.app[data-theme=light] body.solo .card.form::after,html.app[data-theme=light] #jobsCard::after{filter:drop-shadow(0 0 0 #c2410c)}
-@media (prefers-color-scheme:light){html.app:not([data-theme=dark]) .card.form::before,html.app:not([data-theme=dark]) body.solo .card.form::after,html.app:not([data-theme=dark]) #jobsCard::after{filter:drop-shadow(0 0 0 #c2410c)}}
-.tw{display:inline-grid;justify-items:center}
-.tw>*{grid-area:1/1}
-.tw>.ghost{visibility:hidden}
-/* The fragment: one line, "from [0:00] to [3:20]", under the word Fragment; Reset is a quiet link
-   next to it, there only once a part is set. */
-#cutFly{width:auto;min-width:0}
-/* as small as its one row of times (the owner, build 23: it was 296×170 for two numbers) */
-#cutFly .fh{display:flex;align-items:center;font-size:13px;padding:2px 6px 6px}
-#cutFly .fh>span{text-box:trim-both cap alphabetic}
-#cutFly .lnk{font-size:12.5px}
-#cutFly .times{display:flex;align-items:center;gap:6px;padding:0 6px 4px}
-#cutFly .times .tl,#cutFly .times .tl~.tl{margin:0 4px 0 0}
-#cutFly .times input{width:72px;font-variant-numeric:tabular-nums}
-#cutFly .times .tl~.tl{margin-left:6px}
-#cutFly:has(#cutChaps:not([hidden])),#cutFly:has(#cutTrim:not([hidden])){width:272px}
-/* The slider: a thin track, the kept part tonal, two round handles; what's picked in the header. */
-#cutFly .fh{justify-content:space-between;box-sizing:border-box;height:28px;white-space:nowrap;color:var(--fg);gap:10px}
-.trv{margin-left:auto;font-size:12.5px;font-weight:500;color:var(--dim);font-variant-numeric:tabular-nums;text-box:trim-both cap alphabetic}
-.trv.on{color:var(--tonal)}
-.tr-h:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-#cutTimes[hidden]{display:none}
-.trim{position:relative;padding:8px 10px 2px}
-.tr-track{position:relative;height:22px;cursor:pointer;touch-action:none}
-.tr-track::before{content:"";position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:color-mix(in srgb,var(--fg) 14%,transparent)}
-.tr-fill{position:absolute;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:color-mix(in srgb,var(--acc) 60%,transparent)}
-.tr-h{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;box-sizing:border-box;border-radius:50%;background:var(--menu);border:2px solid var(--acc);transition:transform .08s ease}
-.tr-track:hover .tr-h,.tr-h.drag{transform:scale(1.15)}
-.chaps{width:0;min-width:100%;max-height:70px;overflow-y:auto;margin:6px 0 0;padding:6px 0 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:1px}
-.chap{flex:none;display:flex;align-items:center;gap:10px;width:100%;height:28px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--fg);font:inherit;font-size:13px;text-align:left;cursor:pointer;transition:background .08s ease}
-.chap:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
-.chap.on{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--tonal)}
-.chap .cn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-box:trim-both cap alphabetic;padding-block:.3em;margin-block:-.3em}
-.chap .ct{flex:none;color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums;text-box:trim-both cap alphabetic}
-.chap.on .ct{color:inherit}
-/* The sky over the header, the other half of the water scene at the bottom: gulls, clouds, the
-   sun (more sky: the owner), in the empty space between the name and the buttons. Still, like the reeds: drawn once. */
-html.app .card.form::before{content:"";position:absolute;top:22px;left:var(--skyx,180px);width:var(--skyw,230px);aspect-ratio:230/38;pointer-events:none;z-index:0;opacity:.8;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='340' height='56' viewBox='0 0 340 56'%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 44h56a10 10 0 0 0-4-19 14 14 0 0 0-26-5 11 11 0 0 0-20 6 9 9 0 0 0-6 18z' stroke-opacity='.34' stroke-width='1.5'/%3E%3Cpath d='M178 22h36a7 7 0 0 0-3-13 9 9 0 0 0-17-3 7 7 0 0 0-13 4 6 6 0 0 0-3 12z' stroke-opacity='.28' stroke-width='1.4'/%3E%3Cpath d='M232 50h26M240 54h14M80 52h18' stroke-opacity='.22' stroke-width='1.3'/%3E%3Cg stroke-opacity='.43' stroke-width='1.6' transform='translate(92 4)'%3E%3Cpath d='M14 26c6-6 12-6 15 0c3-6 9-6 15 0'/%3E%3Cpath d='M52 14c4-4 8-4 10 0c2-4 6-4 10 0'/%3E%3Cpath d='M2 40c3-3 6-3 8 0c2-3 5-3 8 0'/%3E%3C/g%3E%3Cg stroke-opacity='.36' stroke-width='1.4' transform='translate(174 -2)'%3E%3Ccircle cx='106' cy='30' r='8'/%3E%3Cpath d='M106 16v-4M106 44v4M92 30h-4M120 30h4M96 20l-3-3M116 20l3-3M96 40l-3 3M116 40l3 3'/%3E%3C/g%3E%3C/g%3E%3Cg fill='%23ff6b2c' fill-opacity='.36'%3E%3Ccircle cx='90' cy='10' r='1.3'/%3E%3Ccircle cx='150' cy='4' r='1.1'/%3E%3Ccircle cx='238' cy='14' r='1'/%3E%3Ccircle cx='330' cy='6' r='1.1'/%3E%3Ccircle cx='6' cy='12' r='1'/%3E%3C/g%3E%3C/svg%3E") 0 0/100% 100% no-repeat;display:var(--sky,none)}
-.input #links{width:100%;display:block}
-/* The box's × (it empties the box, previews and all): only while there's something in it, in the
-   corner, the text kept clear of it all the time (making room only then moved the text). */
-.input{position:relative}
-#links{padding-right:42px}
-.input .lx{position:absolute;top:7px;right:12px;margin:0;transition:opacity .12s,background .08s,color .08s,transform .06s}
-#links:placeholder-shown+.lx{opacity:0;pointer-events:none}
-/* Chromium's own placeholder grey, in both themes: WebKitGTK's (ТЯГА's GTK window) is near white
-   in the dark theme. */
-#links::placeholder{color:#757575}
-/* Even steps: links box, options, line, folder and Download, the card's edge: 14 px each. */
-html.app .card.form .opts{margin-top:14px}
-html.app .card.form:has(+#jobsCard:not([hidden])){clip-path:inset(-40px -40px 0 -40px);padding-bottom:14px}
-.opts .seg button.on{font-weight:500}
-/* bold made the picked word wider: the row moved by a pixel on every switch */
-#editW{flex:none}
-.dd.icon[aria-pressed=true]{border-color:transparent;background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--tonal)}
-#dest>svg:first-child{color:var(--folder)}
-.fh{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:4px 6px 10px}
-.fly .times .tl{font-size:12.5px;color:var(--dim);margin:0 4px 0 2px}
-.fly .times .tl~.tl{margin-left:12px}
-.fly .times input::placeholder{color:color-mix(in srgb,var(--fg) 35%,transparent)}
-/* Switching the language: every word slides in (no fading out the whole window first). */
-html.lang-swap :is([data-t],#goT,#qualT,#fmtT,#cutT,#dest>span,#lsum,.kind,.nums,.st,.pvf,.pvch span,.ovr){animation:langin .18s cubic-bezier(.2,.8,.2,1) both}
-@keyframes langin{from{opacity:0;transform:translateY(5px)}}
-/* The scene goes on across the window, fainter than the sky in the gap and the water under the
-   list (the owner: "the ornament over the whole program, no fanaticism"), and still, drawn once:
-   - the sky over the whole header: faint behind the name, the gap's own sky left alone (a narrow
-     window has none: this one fills the gap then), and none under the buttons, where gulls read
-     as more icons (placeSky sets where);
-   - a drop-down ends in a short wave with a little fish. Not the hints: a line of text that's
-     there for a second, sized to fit at the window's edges. */
-html.app header::before{content:"";position:absolute;left:0;right:0;top:var(--skyt,14px);height:38px;z-index:-1;pointer-events:none;opacity:.7;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='38' viewBox='0 0 300 38'%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.4'%3E%3Cpath d='M18 30h34a7 7 0 0 0-3-13 9 9 0 0 0-17-3 7 7 0 0 0-13 4 6 6 0 0 0-1 12z' stroke-opacity='.26'/%3E%3Cpath d='M170 20h24a5 5 0 0 0-2-9 6 6 0 0 0-11-2 5 5 0 0 0-9 3 4 4 0 0 0-2 8z' stroke-opacity='.22'/%3E%3Cg stroke-opacity='.3'%3E%3Cpath d='M86 14c3-3 6-3 8 0c2-3 5-3 8 0'/%3E%3Cpath d='M112 24c2-2 4-2 5 0c1-2 3-2 5 0'/%3E%3Cpath d='M236 10c3-3 6-3 8 0c2-3 5-3 8 0'/%3E%3C/g%3E%3Cpath d='M60 35h12M214 34h16' stroke-opacity='.16'/%3E%3C/g%3E%3Cg fill='%23ff6b2c' fill-opacity='.28'%3E%3Ccircle cx='140' cy='6' r='1'/%3E%3Ccircle cx='280' cy='22' r='1.1'/%3E%3Ccircle cx='70' cy='4' r='.9'/%3E%3C/g%3E%3C/svg%3E") left -40px top 0/300px 38px repeat-x;-webkit-mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.45) 56px,rgba(0,0,0,.45) var(--tl,40%),#000 calc(var(--tl,40%) + 14px),#000 calc(var(--gl,50%) - 14px),transparent var(--gl,50%),transparent var(--gr,50%),#000 calc(var(--gr,50%) + 14px),#000 calc(var(--hb,60%) - 14px),transparent var(--hb,60%),transparent 100%);mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.45) 56px,rgba(0,0,0,.45) var(--tl,40%),#000 calc(var(--tl,40%) + 14px),#000 calc(var(--gl,50%) - 14px),transparent var(--gl,50%),transparent var(--gr,50%),#000 calc(var(--gr,50%) + 14px),#000 calc(var(--hb,60%) - 14px),transparent var(--hb,60%),transparent 100%)}
-/* With the update button the faint sky starts past it (under its tint the clouds showed through), or not at all with no room. */
-html.app header.up::before{-webkit-mask:linear-gradient(90deg,transparent var(--tl,40%),#000 calc(var(--tl,40%) + 14px),#000 calc(var(--gl,50%) - 14px),transparent var(--gl,50%),transparent var(--gr,50%),#000 min(calc(var(--gr,50%) + 14px),calc(var(--hb,60%) - 14px)),#000 calc(var(--hb,60%) - 14px),transparent var(--hb,60%));mask:linear-gradient(90deg,transparent var(--tl,40%),#000 calc(var(--tl,40%) + 14px),#000 calc(var(--gl,50%) - 14px),transparent var(--gl,50%),transparent var(--gr,50%),#000 min(calc(var(--gr,50%) + 14px),calc(var(--hb,60%) - 14px)),#000 calc(var(--hb,60%) - 14px),transparent var(--hb,60%))}
-.fly{padding-bottom:20px}
-.fly::after{content:"";position:absolute;left:8px;right:8px;bottom:4px;height:14px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14' viewBox='0 0 40 14'%3E%3Cpath d='M8 9c4-4 11-4 15 0-4 4-11 4-15 0zm-5-3.5 5 3.5-5 3.5z' fill='%23ff6b2c' fill-opacity='.24'/%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-opacity='.28' stroke-width='1'%3E%3Ccircle cx='28' cy='6' r='1.5'/%3E%3Ccircle cx='32' cy='3' r='1'/%3E%3C/g%3E%3C/svg%3E") left 22% bottom 0/40px 14px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='10' viewBox='0 0 132 10'%3E%3Cpath d='M0 5c22-4 44-4 66 0s44 4 66 0' fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-opacity='.24' stroke-width='1.4'/%3E%3C/svg%3E") left -30px bottom 0/132px 10px repeat-x;-webkit-mask:linear-gradient(90deg,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%);mask:linear-gradient(90deg,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%)}
-html.app[data-theme=light] header::before,html.app[data-theme=light] .fly::after{filter:drop-shadow(0 0 0 #c2410c)}
-@media (prefers-color-scheme:light){html.app:not([data-theme=dark]) header::before,html.app:not([data-theme=dark]) .fly::after{filter:drop-shadow(0 0 0 #c2410c)}}
-/* The empty window (no downloads yet): the same water as under the list, at the first card's bottom. */
-html.app #jobsCard::after,html.app body.solo .card.form::after{height:44px;bottom:3px;border-radius:0;background:var(--water);-webkit-mask:linear-gradient(90deg,transparent 4px,#000 28px,#000 calc(100% - 28px),transparent calc(100% - 4px));mask:linear-gradient(90deg,transparent 4px,#000 28px,#000 calc(100% - 28px),transparent calc(100% - 4px))}
-/* The water's pictures: written once each, the theme picks one (a darker orange on white). */
-html.app{--water:var(--water-dark);--water-dark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='44' viewBox='0 0 54 44'%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke-opacity='0.42' stroke-width='1.7'%3E%3Cpath d='M8 42V19M15 42V10M22 42V21M31 42V13M39 42V25'/%3E%3Crect x='12' y='1' width='6' height='12' rx='3' fill='%23ff6b2c' fill-opacity='0.32'/%3E%3Crect x='28' y='4' width='6' height='11' rx='3' fill='%23ff6b2c' fill-opacity='0.32'/%3E%3C/g%3E%3Cpath d='M15 42c-5-5-10-7-14-8M31 42c4-6 9-9 15-10' stroke-opacity='0.28' stroke-width='1.4'/%3E%3C/g%3E%3C/svg%3E") left 18px bottom 0/54px 44px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='44' viewBox='0 0 34 44'%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6'%3E%3Cpath d='M17 9V2' stroke-opacity='0.50'/%3E%3Ccircle cx='17' cy='2' r='1.6' fill='%23ff6b2c' fill-opacity='0.70' stroke='none'/%3E%3Cpath d='M10 16a7 7 0 0 0 14 0z' stroke-opacity='0.45'/%3E%3Cpath d='M10 16a7 7 0 0 1 14 0z' fill='%23ff6b2c' fill-opacity='0.60' stroke-opacity='0.45'/%3E%3Cpath d='M3 24c6 3 22 3 28 0' stroke-opacity='0.25'/%3E%3C/g%3E%3C/svg%3E") right 22px bottom 0/34px 44px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='44' viewBox='0 0 40 44'%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5'%3E%3Cg transform='rotate(-16 20 15)'%3E%3Crect x='6' y='10' width='17' height='9' rx='3.2' stroke-opacity='0.45'/%3E%3Cpath d='M23 12.5h4.5v4H23' stroke-opacity='0.45'/%3E%3Crect x='27.5' y='12.6' width='2.4' height='3.8' rx='0.8' fill='%23ff6b2c' fill-opacity='0.50' stroke='none'/%3E%3Cpath d='M10 14.5h8M10 17h5' stroke-opacity='0.30' stroke-width='1.1'/%3E%3C/g%3E%3Cpath d='M4 24c6 2.5 24 2.5 32 0' stroke-opacity='0.25'/%3E%3C/g%3E%3C/svg%3E") right 84px bottom 0/40px 44px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='44' viewBox='0 0 220 44'%3E%3Cg fill='%23ff6b2c'%3E%3Cpath d='M24 30c7-7 18-7 25 0-7 7-18 7-25 0zm-9-6 9 6-9 6z' fill-opacity='0.26'/%3E%3Cpath d='M160 35c5-5 13-5 18 0-5 5-13 5-18 0zm-7-4 7 4-7 4z' fill-opacity='0.22'/%3E%3Cpath d='M104 40c3-3 8-3 11 0-3 3-8 3-11 0zm-4-2.5 4 2.5-4 2.5z' fill-opacity='0.16'/%3E%3C/g%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-linejoin='round' stroke-opacity='0.30' stroke-width='1.2'%3E%3Ccircle cx='55' cy='25' r='2'/%3E%3Ccircle cx='60' cy='21' r='1.5'/%3E%3Ccircle cx='63' cy='18' r='1'/%3E%3C/g%3E%3C/svg%3E") center bottom 0/220px 44px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='44' viewBox='0 0 132 44'%3E%3Cg fill='none' stroke='%23ff6b2c' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6'%3E%3Cpath d='M0 16c22-8 44-8 66 0s44 8 66 0' stroke-opacity='0.30'/%3E%3Cpath d='M-33 27c22-6 44-6 66 0s44 6 66 0 44-6 66 0' stroke-opacity='0.17'/%3E%3Cpath d='M0 37c22-4 44-4 66 0s44 4 66 0' stroke-opacity='0.09'/%3E%3C/g%3E%3C/svg%3E") left -20px bottom 0/132px 44px repeat-x;--water-light:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='44' viewBox='0 0 54 44'%3E%3Cg fill='none' stroke='%23d9480f' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke-opacity='0.57' stroke-width='1.7'%3E%3Cpath d='M8 42V19M15 42V10M22 42V21M31 42V13M39 42V25'/%3E%3Crect x='12' y='1' width='6' height='12' rx='3' fill='%23d9480f' fill-opacity='0.43'/%3E%3Crect x='28' y='4' width='6' height='11' rx='3' fill='%23d9480f' fill-opacity='0.43'/%3E%3C/g%3E%3Cpath d='M15 42c-5-5-10-7-14-8M31 42c4-6 9-9 15-10' stroke-opacity='0.38' stroke-width='1.4'/%3E%3C/g%3E%3C/svg%3E") left 18px bottom 0/54px 44px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='44' viewBox='0 0 34 44'%3E%3Cg fill='none' stroke='%23d9480f' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6'%3E%3Cpath d='M17 9V2' stroke-opacity='0.68'/%3E%3Ccircle cx='17' cy='2' r='1.6' fill='%23d9480f' fill-opacity='0.94' stroke='none'/%3E%3Cpath d='M10 16a7 7 0 0 0 14 0z' stroke-opacity='0.61'/%3E%3Cpath d='M10 16a7 7 0 0 1 14 0z' fill='%23d9480f' fill-opacity='0.81' stroke-opacity='0.61'/%3E%3Cpath d='M3 24c6 3 22 3 28 0' stroke-opacity='0.34'/%3E%3C/g%3E%3C/svg%3E") right 22px bottom 0/34px 44px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='44' viewBox='0 0 40 44'%3E%3Cg fill='none' stroke='%23d9480f' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5'%3E%3Cg transform='rotate(-16 20 15)'%3E%3Crect x='6' y='10' width='17' height='9' rx='3.2' stroke-opacity='0.61'/%3E%3Cpath d='M23 12.5h4.5v4H23' stroke-opacity='0.61'/%3E%3Crect x='27.5' y='12.6' width='2.4' height='3.8' rx='0.8' fill='%23d9480f' fill-opacity='0.68' stroke='none'/%3E%3Cpath d='M10 14.5h8M10 17h5' stroke-opacity='0.41' stroke-width='1.1'/%3E%3C/g%3E%3Cpath d='M4 24c6 2.5 24 2.5 32 0' stroke-opacity='0.34'/%3E%3C/g%3E%3C/svg%3E") right 84px bottom 0/40px 44px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='44' viewBox='0 0 220 44'%3E%3Cg fill='%23d9480f'%3E%3Cpath d='M24 30c7-7 18-7 25 0-7 7-18 7-25 0zm-9-6 9 6-9 6z' fill-opacity='0.35'/%3E%3Cpath d='M160 35c5-5 13-5 18 0-5 5-13 5-18 0zm-7-4 7 4-7 4z' fill-opacity='0.30'/%3E%3Cpath d='M104 40c3-3 8-3 11 0-3 3-8 3-11 0zm-4-2.5 4 2.5-4 2.5z' fill-opacity='0.22'/%3E%3C/g%3E%3Cg fill='none' stroke='%23d9480f' stroke-linecap='round' stroke-linejoin='round' stroke-opacity='0.41' stroke-width='1.2'%3E%3Ccircle cx='55' cy='25' r='2'/%3E%3Ccircle cx='60' cy='21' r='1.5'/%3E%3Ccircle cx='63' cy='18' r='1'/%3E%3C/g%3E%3C/svg%3E") center bottom 0/220px 44px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='44' viewBox='0 0 132 44'%3E%3Cg fill='none' stroke='%23d9480f' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6'%3E%3Cpath d='M0 16c22-8 44-8 66 0s44 8 66 0' stroke-opacity='0.41'/%3E%3Cpath d='M-33 27c22-6 44-6 66 0s44 6 66 0 44-6 66 0' stroke-opacity='0.23'/%3E%3Cpath d='M0 37c22-4 44-4 66 0s44 4 66 0' stroke-opacity='0.12'/%3E%3C/g%3E%3C/svg%3E") left -20px bottom 0/132px 44px repeat-x}
-html.app[data-theme=light]{--water:var(--water-light)}
-@media (prefers-color-scheme:light){html.app:not([data-theme=dark]){--water:var(--water-light)}}
-/* Under the downloads, the water: waves that fade out at both ends, the reeds at the left and the
-   float at the right clear of the round corners, two fish in the middle, a bottle with a note
-   afloat before the float (it has its own ripple, so it sits on the water wherever the wave's
-   crest falls at this width); nothing touches the card's edge (the owner: the old one, wider than
-   the card, was cut off at both corners). */
-/* (one rule for both waters: under the list and in the empty window; see the one above) */
-/* The right edge: the row's icons (cancel, its actions) and the list's fold arrow end where the
-   Download button and the percent end, by the icon itself (each sits 9–11 px inside its round
-   hover, which made the column look ragged: the owner). Shifted, not resized: nothing else moves. */
-.job .top>.x{position:relative;left:6px}
-.job .acts{position:relative}
-html.app .lchev{position:relative;left:11px}
-.ibtn.fold{color:var(--folder)}
-.ibtn.fold:hover{color:var(--folder)}
-/* The previews end above the water at the first card's bottom (the fourth one peeking out of the
-   scrolling box ran into the waves). */
-html.app body.solo .pv{margin-bottom:30px}
-/* The list's header: its summary, then its actions as icons (Copy all files, Clear finished)
-   like the rows' own, and the fold arrow. (Two buttons with words left the summary "7 d…", and
-   the words, sized for Russian, stood apart from their icons in English: the owner.) */
-.lbar .hb{width:30px;height:28px;margin:0}
-.lbar .hb svg{width:16px;height:16px}
-.lbar .hb:hover{color:var(--fg);background:color-mix(in srgb,var(--fg) 8%,transparent)}
-.lbar #clear:hover{background:color-mix(in srgb,var(--err) 10%,transparent)}
-/* The actions of a row (Show file, Copy file; Retry, Copy error) and of the list (Copy all files,
-   Clear finished): 32 px buttons with a frame, like the row of options above, so they read as
-   buttons and are easy to hit (the owner: 28 px bare icons were too small). Their frame stands on
-   the Download button's edge. */
-.job .acts{left:0;gap:6px}
-.job .acts .ibtn,.lbar .hb{width:32px;height:32px;margin:-2px 0;border:1px solid var(--line2);border-radius:8px}
-.job .acts .ibtn svg,.lbar .hb svg{width:16px;height:16px}
-.lbar .hb{flex:none;position:relative;left:0}
-.lbar #lchev{margin-left:-4px}
-.job .acts .ibtn:hover,.lbar .hb:hover{background:color-mix(in srgb,var(--fg) 8%,transparent);border-color:color-mix(in srgb,var(--fg) 22%,transparent)}
-.lbar #clear:hover{color:var(--err);border-color:color-mix(in srgb,var(--err) 45%,transparent)}
-/* The short message inside the window (inlineNote): in the list's header in place of its
-   summary, or in the empty state in place of its words; the window's own colours, Undo as a
-   tonal button (like a picked switch). */
-.noting>#lsum,.hook0.noting>span{display:none}
-/* It takes the place of the header's line (or the empty state's words) in the same frame: in
-   from a third, not from nothing (the header was blank for a frame). */
-.inote{display:flex;align-items:center;gap:8px;min-width:0;color:var(--fg);font-size:13.5px;animation:comein .18s cubic-bezier(.2,.8,.2,1) both;transition:opacity .18s ease}
-.lhead .inote{flex:1}
-.hook0 .inote{margin-top:14px}
-.inote.out{opacity:0}
-.inote .ni{flex:none;display:grid;place-items:center;width:18px;height:18px;color:var(--dim)}
-.inote .ni.folder{color:var(--folder)}
-.inote .ni svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transform:none}
+.seg{display:flex;gap:2px}
+.seg .pill{width:92px;padding:0 4px 0 0}
+.seg .pill:first-child{border-radius:20px 8px 8px 20px}
+.seg .pill:last-child{border-radius:8px 20px 20px 8px}
+.seg .pill.on{border-radius:20px}
+.ddw{position:relative;flex:none}
+.dd{width:100px;padding:0 9px 0 14px;gap:2px;justify-content:space-between}
+.dd>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dd .chev{width:18px;height:18px;color:var(--mut);transition:transform .12s}
+.dd[aria-expanded=true]{background:var(--s3)}
+.form:has(.fly:not([hidden])){z-index:6} /* over the surface's edge: a menu hangs below it (until it has faded out) */
+.dd[aria-expanded=true] .chev{transform:rotate(180deg)}
+.destw .dd{width:130px;gap:7px;padding-left:12px}
+.destw .dd .i:first-child{color:var(--mut)}
+.destw .dd>span{flex:1;text-align:left}
+/* Download takes what the others leave: the gaps stay equal whatever the window's edges take. */
+.go{flex:1;min-width:0;padding:0 10px 0 6px}
+.go .i{stroke-width:2.2}
+.go b{font-weight:700}
+.go.n2{padding:0 5px;gap:4px}
+.go.n3 .i{display:none}
+.msg{padding:0 28px;color:var(--err);font-weight:500}
+.msg:not(:empty){padding-top:10px;text-wrap:balance;animation:fadein .15s ease backwards}
+@media (max-width:560px){
+  .fieldb{width:44px;height:40px}
+  .fieldb span{display:none}
+  .opts{gap:6px}
+  .seg .pill{width:44px;padding:0}
+  .seg .pill span{display:none}
+  .dd{width:84px;padding:0 6px 0 12px}
+  .destw .dd{width:58px;gap:0}
+  .destw .dd>span{display:none}
+  .go{padding:0 5px;gap:5px}
+  .go.n2 .i{display:none}
+  .vup{margin-right:6px}
+  .ver:has(+.vup:not([hidden])){display:none}
+  header .ibtn{width:34px}
+  .wbtns{margin-left:2px}
+}
+/* A page zoomed in to 200 % (a browser's window on Linux): Download takes a line of its own. */
+@media (max-width:390px){
+  .opts{flex-wrap:wrap}
+  .dd{flex:1}
+  .go{flex:0 0 100%}
+  .ver,.logo,.win.bare .scene.front,header h1:has(+.ver+.vup:not([hidden])),.lbar:has(.inote) #allB,header:has(.vup:not([hidden])) #pin{display:none}
+}
+
+/* ---------- drop-downs ---------- */
+/* One opens from its button and hangs 6 px under it. Nothing in it moves while it's open, and
+   the page's height doesn't change with it. */
+.fly{position:absolute;left:0;top:calc(100% + 6px);z-index:40;min-width:100%;padding:6px;border-radius:20px;background:var(--pop);color:var(--fg);box-shadow:0 0 0 1px var(--line),0 14px 32px -8px rgba(0,0,0,.45);transform-origin:20px 0;animation:flyin .12s cubic-bezier(.2,.8,.2,1) backwards}
+.fly.right{left:auto;right:0;transform-origin:calc(100% - 20px) 0}
+.fly.up{top:auto;bottom:calc(100% + 6px);transform-origin:20px 100%}
+.fly.out{pointer-events:none;opacity:0;transform:scale(.97) translateY(-3px);transition:opacity .1s,transform .1s}
+@keyframes flyin{from{opacity:0;transform:scale(.96) translateY(-4px)}}
+.mi{position:relative;display:flex;width:100%;height:36px;padding:0 12px 0 38px;gap:10px;justify-content:flex-start;border-radius:14px;font-size:14px;text-align:left;transition:background .06s}
+.mi:hover,.mi:focus-visible{background:var(--wh);outline:0}
+.mi:focus-visible{transition:none} /* the menu opens with it: nothing in it moves */
+.mi:active{background:var(--wh2)}
+.mi>.i{position:absolute;left:10px;top:8px;color:var(--mut)}
+.mi b{font-weight:600}
+.mi small{margin-left:auto;font-size:13px;color:var(--mut)}
+.mi .tick{display:none;color:inherit;stroke-width:2.4}
+.mi.on{background:var(--tb);color:var(--tf)}
+.mi.on .tick{display:block}
+.mi.on small{color:inherit}
+.mi.bad:hover{color:var(--err)}
+.mi.bad:hover>.i{color:inherit}
+.mi.two{height:50px}
+.mi.two>.i{top:15px}
+.mi.two>span{display:flex;flex-direction:column;min-width:0}
+.mi.two>span small{margin:0;line-height:17px;font-weight:450}
+.fly p{padding:6px 12px 8px;color:var(--mut)}
+.fly p b{font-weight:600;color:var(--fg)}
+.fly hr{height:1px;margin:6px 12px;border:0;background:var(--line)}
+.qgrid{display:grid;grid-template-columns:auto auto;gap:2px}
+.qgrid .mi{min-width:148px}
+#qualFly{width:max-content}
+#qualFly p{width:0;min-width:100%;padding:8px 12px 6px}
+#fmtFly{width:300px}
+#destMenu{width:268px}
+#destMenu p{padding-top:8px}
+#acctFly{width:288px;padding:16px}
+#acctFly h2{font-size:15px;line-height:20px;font-weight:600}
+#acctFly p{padding:4px 0 14px}
+#acctFly .pill{width:100%}
+@media (max-width:390px){.qgrid{grid-template-columns:auto}#fmtFly{width:auto;max-width:calc(100vw - 44px)}#fmtFly .mi.two{height:auto;padding-top:6px;padding-bottom:6px}#fmtFly .mi small{white-space:normal}}
+@media (max-width:560px){#qualFly,#fmtFly{left:-60px;transform-origin:80px 0}#destMenu{left:-120px;transform-origin:140px 0}}
+
+/* ---------- what's about to be downloaded ---------- */
+/* One video: a big card, as tall as the empty window's picture is, so the first link doesn't
+   resize the window. Several: one card of rows. */
+.area{position:relative;flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.pv{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;margin:12px 14px 0;border-radius:22px;background:var(--s1);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.pvl{position:relative;flex:0 1 auto;min-height:0;overflow:hidden auto;overscroll-behavior:contain}
+.pvi{position:relative;display:flex;flex-wrap:wrap;column-gap:16px;padding:10px}
+.pvp{position:relative;flex:none;width:220px;height:124px;border-radius:14px;overflow:hidden;background:var(--s2);color:var(--mut);display:grid;place-items:center}
+.pvp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .2s}
+.pvp img.ok{opacity:1}
+.dur{position:absolute;right:6px;bottom:6px;display:flex;align-items:center;gap:3px;padding:0 6px;border-radius:7px;background:rgba(10,12,14,.8);color:#fff;font-size:12px;line-height:20px;font-weight:600}
+.dur .i{width:14px;height:14px;margin-left:-1px;stroke-width:2.4}
+.dur.live{background:#d5281f}
+.pvb{flex:1;min-width:0;min-height:124px;padding:2px 0 0;display:flex;flex-direction:column}
+.pvt{padding-right:32px;font-size:18px;line-height:24px;font-weight:650;letter-spacing:-.005em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.tight .pvt{-webkit-line-clamp:1}
+.pvm{margin-top:3px;padding-right:32px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvm.bad{color:var(--err)}
+.pvm:is(.bad,.full){white-space:normal}
+.pv .pvt:has(+.pvm.full){-webkit-line-clamp:1} /* (two lines of an address and two of that would grow the window) */
+.pvx{position:absolute;right:5px;top:5px}
+.pvc{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:7px}
+.pv:not(.many) .pvc.up{flex-wrap:wrap-reverse}
+.chip{max-width:100%;height:32px;padding:0 11px 0 8px;gap:6px;border-radius:10px;background:var(--s2);font-weight:600;transition:background .08s,color .08s,border-radius .1s;animation:fadein .2s ease backwards}
+.chip:hover{background:var(--s3)}
+.chip:active{border-radius:6px}
+.chip span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.chip .i{width:18px;height:18px;color:var(--mut)}
+.chip.on{background:var(--tb);color:var(--tf)}
+.chip.on:hover{background:color-mix(in srgb,var(--acc) 14%,var(--tb))}
+.chip.on .i{color:inherit}
+.chip.solid,.chip.solid:hover{background:var(--acc);color:var(--on);font-weight:700}
+.chip .chev{width:16px;height:16px;margin-right:-4px;transition:transform .12s}
+.chip[aria-expanded=true] .chev{transform:rotate(180deg)}
+.chip .wide{display:grid}
+.chip .wide::after{content:attr(data-w);height:0;visibility:hidden}
+.pvseg{display:flex;gap:2px}
+.pvseg .chip{padding:0 11px;border-radius:5px}
+.pvseg .chip:first-child{border-radius:10px 5px 5px 10px}
+.pvseg .chip:last-child{border-radius:5px 10px 10px 5px}
+.pvseg .chip.on{border-radius:10px}
+/* A picked piece, and beside it the way back to the whole video. */
+.pvseg:has(.chipx){max-width:100%}
+.pvseg:has(.chipx) .chip{border-radius:10px 5px 5px 10px;padding:0 11px 0 8px}
+.pvseg:has(.chipx) .chip.chipx{flex:none;width:32px;padding:0;border-radius:5px 10px 10px 5px;justify-content:center}
+.chip.chipx .i{width:16px;height:16px;stroke-width:2.4}
+/* Several: a line with what it all comes to, then a row for each. */
+.pvh{flex:none;display:flex;align-items:center;height:40px;padding:0 7px 0 16px;color:var(--mut)}
+.pvh>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvh b{font-weight:600;color:var(--fg)}
+.pv.many{padding-bottom:4px;max-height:352px}
+.pv.many:has(.cutp,.trkp){max-height:478px}
+.many .pvl{scrollbar-gutter:stable} /* the fourth card brings a scrollbar: the buttons keep their place */
+.many .pvi{column-gap:14px;padding:6px 0 8px 10px}
+.many .pvp{width:124px;height:70px;border-radius:11px}
+.many .dur{right:4px;bottom:4px;padding:0 5px;line-height:18px}
+.many .pvb{min-height:70px;padding:0 78px 0 0;justify-content:center}
+.many .pvt{padding:0;font-size:15px;line-height:20px;font-weight:600;letter-spacing:0;-webkit-line-clamp:1}
+.many .pvm{margin-top:0;padding-right:0}
+.many .pvc{margin:0 -78px 0 0;padding-top:4px}
+.many .pvseg:has(.chipx) .chip.chipx{width:28px;padding:0}
+.many .pvc:empty{display:none}
+.many .pvc.wait{display:flex;min-height:32px}
+.many .chip{height:28px;border-radius:9px;font-size:13px;padding:0 10px 0 7px}
+.many .pvseg .chip{padding:0 10px}
+.many .pvx{right:0;top:23px}
+.pvcut{position:absolute;right:38px;top:23px}
+.many .pvi:has(.chip,.wait) :is(.pvx,.pvcut){top:12px} /* clear of the options in a third line */
+.pvi:has(.pvcut[aria-expanded=true]) .pvcut{background:var(--wh);color:var(--fg)}
+.many .cutp,.many .trkp{padding-right:10px}
+/* A playlist: two more sheets peek out behind its first video. */
+.pvp.stack{overflow:visible;margin:8px 0 0;height:116px;background:none}
+.pvp.stack::before,.pvp.stack::after{content:"";position:absolute;left:8px;right:8px;top:-4px;height:20px;border-radius:12px;background:var(--s3)}
+.pvp.stack::after{left:18px;right:18px;top:-8px;background:var(--s2);z-index:-1}
+.pvi:has(.stack){isolation:isolate}
+.pvp.stack .pic{position:absolute;inset:0;z-index:1;display:grid;place-items:center;border-radius:14px;overflow:hidden;background:var(--s2)}
+.pvp.stack .dur{z-index:2}
+.many .pvp.stack{height:62px}
+/* Narrow: the options go under the picture, across the card. */
+@media (max-width:560px){
+  .pvi,.many .pvi{column-gap:12px}
+  .pvb{display:contents}
+  .pvw{flex:1;min-width:0;padding-top:2px}
+  .pvp{width:132px;height:74px;border-radius:12px}
+  .pvp.stack{height:66px}
+  .pvt{font-size:15px;line-height:20px}
+  .tight .pvt{-webkit-line-clamp:2}
+  .pvc,.pv:not(.many) .pvc.up{flex:0 0 100%;flex-wrap:wrap;min-width:0;min-height:50px;padding-top:18px} /* one row of options: the card is as tall as in a wide window */
+  .chip{padding:0 8px 0 6px;gap:5px} /* a playlist's three options in one row, in Russian too */
+  .pvseg .chip{padding:0 9px}
+  .many .pvp{width:88px;height:50px}
+  .many .pvp.stack{height:42px}
+  .many .pvt,.many .pvm{padding-right:78px}
+  .many .pvc{flex-basis:calc(100% - 10px);min-height:0;margin:0;padding-top:7px}
+  .many .pvc.wait{min-height:35px}
+  .many .pvx,.pvcut{top:12px}
+  .pvseg{flex-wrap:wrap;max-width:100%}
+}
+/* What opens inside a card: the fragment, the playlist's videos. It takes the card's full width
+   under the picture. */
+.cutp,.trkp{flex:0 0 100%;overflow:hidden}
+.panel2{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.trim{display:flex;align-items:center;gap:12px;height:36px;padding:0 4px}
+.times{display:contents}
+.times input{flex:none;width:74px;height:36px;padding:0 6px;border:0;border-radius:12px;background:var(--s2);color:var(--fg);font:600 14px/20px Onest,system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:center;outline:0;cursor:text;transition:box-shadow .1s}
+.times input:focus{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--fg) 50%,transparent)}
+.times input.bad{color:var(--err)}
+.times.long input{width:84px}
+.tr-track{position:relative;flex:1;height:36px;margin:0 6px;touch-action:none}
+.tr-track::before,.tr-fill{content:"";position:absolute;left:0;right:0;top:16px;height:4px;border-radius:2px;background:var(--s3)}
+.tr-fill{background:var(--prog)}
+.tr-h{position:absolute;top:8px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:var(--prog);box-shadow:0 0 0 3px var(--s1);transition:box-shadow .1s}
+.tr-h:hover,.tr-h.held{box-shadow:0 0 0 3px var(--s1),0 0 0 9px color-mix(in srgb,var(--acc) 24%,transparent)}
+.chaps{margin:8px -4px 0 0;max-height:176px;overflow-y:auto;scrollbar-gutter:stable;overscroll-behavior:contain}
+.chap{display:flex;width:100%;height:32px;gap:10px;padding:0 12px;border-radius:12px;justify-content:flex-start;transition:background .06s}
+.chap:hover,.trk:hover{background:var(--s2)}
+.chap .ct{flex:none;width:54px;text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+.chap .cn,.trk .cn{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis}
+.chap .cl,.trk .cl{flex:none;color:var(--mut);font-variant-numeric:tabular-nums}
+.chap:focus-visible,.trk:focus-visible{outline-offset:-2px} /* inside: the list they're in cuts what's outside */
+.chap.on{background:var(--tb);color:var(--tf)}
+.chap.on .ct,.chap.on .cl{color:inherit}
+.chap:not(.on):hover .ct,.chap:not(.on):hover .cl,.trk:hover .cl{color:var(--fg)}
+.trkh{display:flex;align-items:center;gap:14px;height:30px;padding:0 4px 4px 12px;color:var(--mut)}
+.trkh .sp{flex:1}
+.trks{margin-right:-4px;max-height:208px;overflow-y:auto;scrollbar-gutter:stable;overscroll-behavior:contain}
+/* (content-visibility: what's out of sight isn't drawn; with 500 videos every tick drew them all) */
+.trk{display:flex;width:100%;height:32px;gap:10px;padding:0 12px;border-radius:12px;justify-content:flex-start;transition:background .06s;content-visibility:auto}
+.trk .tk{flex:none;width:18px;height:18px;border-radius:6px;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px var(--mut);transition:background .06s,box-shadow .06s}
+.trk .tk .i{width:14px;height:14px;stroke-width:3;opacity:0;color:var(--tf)}
+.trk[aria-checked=true] .tk{background:var(--tb);box-shadow:none}
+.trk[aria-checked=true] .tk .i{opacity:1}
+.trk .no{flex:none;min-width:2ch;text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+.trk[aria-checked=false] .cn{color:var(--mut)}
+.trk:disabled{opacity:.5}
+.trk:disabled:hover{background:none}
+
+/* ---------- found by words ---------- */
+.found{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;margin:12px 14px 0;border-radius:22px;background:var(--s1);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.fh{flex:none;display:flex;align-items:center;height:42px;padding:0 5px 0 16px;color:var(--mut)}
+.fh b{font-weight:600;color:var(--fg)}
+.fh span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hits{flex:0 1 352px;min-height:0;padding:0 0 6px 6px;overflow-y:auto;scrollbar-gutter:stable;overscroll-behavior:contain}
+.hit{position:relative;display:flex;align-items:center;width:100%;height:64px;gap:12px;padding:0 6px;border-radius:14px;justify-content:flex-start;text-align:left;transition:background .06s}
+.hit:not(.ghost):hover,.hit:has(.hitb:focus-visible){background:var(--s2)}
+.hitb{position:absolute;inset:0;border-radius:14px;outline-offset:-2px!important}
+.hit .hp{position:relative;flex:none;width:96px;height:54px;border-radius:9px;overflow:hidden;background:var(--s2);color:var(--mut);display:grid;place-items:center}
+.hit .hp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .2s}
+.hit .hp img.ok{opacity:1}
+.hit .dur{right:4px;bottom:4px;padding:0 5px;line-height:17px;border-radius:6px}
+.hit .ht{flex:1;min-width:0}
+.hit .hn{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hit .hm{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hit .add{position:relative;z-index:1}
+.hit .add.on{background:var(--tb);color:var(--tf)}
+.hit.ghost .hp,.hit.ghost i{background:var(--s2)}
+.hit.ghost i{display:block;height:12px;border-radius:6px;width:62%}
+.hit.ghost i+i{margin-top:9px;width:34%}
+.hits.none{flex-basis:150px}
+.nohit{display:grid;place-content:center;height:100%;padding:0 40px 30px;text-align:center;color:var(--mut)}
+.nohit h2{margin-bottom:2px;color:var(--fg);font-size:15px;line-height:22px;font-weight:600}
+.nohit .pill{margin:14px auto 0;color:var(--fg)}
+
+/* ---------- the water ---------- */
+/* The second zone is water from edge to edge. Its edge is two swells of different length, one
+   behind the other (seamless tiles, coloured through a mask), standing 23 px over the zone's own
+   box. It never moves by itself: in a transparent window every moving pixel makes Windows redraw
+   what's under it, 5 to 17 % of the CPU at idle. */
+.deep{position:relative;z-index:1;flex:0 1000 auto;min-height:25px;display:flex;flex-direction:column;border-radius:0 0 26px 26px;background:linear-gradient(var(--g0),var(--g1))}
+.deep::before,.deep::after{content:"";position:absolute;left:0;right:0;top:-23px;height:24px;pointer-events:none}
+.deep::before{background:var(--far);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='804' height='24'%3E%3Cpath d='M0 9.5l6-.7l6-.6l6-.4l6-.4l6-.3l6-.2l6-.3l6-.3l6-.5l6-.5l6-.7l6-.7l6-.8l6-.6l6-.5l6-.3l6 .1l6 .4l6 .7l6 1l6 1.3l6 1.4l6 1.4l6 1.4l6 1.1l6 .9l6 .6l6 .3l6-.1l6-.3l6-.6l6-.7l6-.7l6-.8l6-.6l6-.5l6-.4l6-.3l6-.3l6-.2l6-.3l6-.4l6-.5l6-.7l6-.7l6-.7l6-.7l6-.6l6-.4l6-.1l6 .2l6 .6l6 .9l6 1.1l6 1.3l6 1.5l6 1.4l6 1.3l6 1l6 .8l6 .4l6 .1l6-.2l6-.5l6-.6l6-.8l6-.7l6-.7l6-.6l6-.4l6-.4l6-.3l6-.2l6-.3l6-.3l6-.5l6-.5l6-.7l6-.7l6-.8l6-.6l6-.5l6-.3l6 .1l6 .4l6 .7l6 1l6 1.3l6 1.4l6 1.4l6 1.4l6 1.1l6 .9l6 .6l6 .3l6-.1l6-.3l6-.6l6-.7l6-.7l6-.8l6-.6l6-.5l6-.4l6-.3l6-.3l6-.2l6-.3l6-.4l6-.5l6-.7l6-.7l6-.7l6-.7l6-.6l6-.4l6-.1l6 .2l6 .6l6 .9l6 1.1l6 1.3l6 1.5l6 1.4l6 1.3l6 1l6 .8l6 .4l6 .1l6-.2l6-.5l6-.6l6-.8l6-.7V24H0z'/%3E%3C/svg%3E") -60px 0 repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='804' height='24'%3E%3Cpath d='M0 9.5l6-.7l6-.6l6-.4l6-.4l6-.3l6-.2l6-.3l6-.3l6-.5l6-.5l6-.7l6-.7l6-.8l6-.6l6-.5l6-.3l6 .1l6 .4l6 .7l6 1l6 1.3l6 1.4l6 1.4l6 1.4l6 1.1l6 .9l6 .6l6 .3l6-.1l6-.3l6-.6l6-.7l6-.7l6-.8l6-.6l6-.5l6-.4l6-.3l6-.3l6-.2l6-.3l6-.4l6-.5l6-.7l6-.7l6-.7l6-.7l6-.6l6-.4l6-.1l6 .2l6 .6l6 .9l6 1.1l6 1.3l6 1.5l6 1.4l6 1.3l6 1l6 .8l6 .4l6 .1l6-.2l6-.5l6-.6l6-.8l6-.7l6-.7l6-.6l6-.4l6-.4l6-.3l6-.2l6-.3l6-.3l6-.5l6-.5l6-.7l6-.7l6-.8l6-.6l6-.5l6-.3l6 .1l6 .4l6 .7l6 1l6 1.3l6 1.4l6 1.4l6 1.4l6 1.1l6 .9l6 .6l6 .3l6-.1l6-.3l6-.6l6-.7l6-.7l6-.8l6-.6l6-.5l6-.4l6-.3l6-.3l6-.2l6-.3l6-.4l6-.5l6-.7l6-.7l6-.7l6-.7l6-.6l6-.4l6-.1l6 .2l6 .6l6 .9l6 1.1l6 1.3l6 1.5l6 1.4l6 1.3l6 1l6 .8l6 .4l6 .1l6-.2l6-.5l6-.6l6-.8l6-.7V24H0z'/%3E%3C/svg%3E") -60px 0 repeat-x}
+.deep::after{background:var(--g0);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='804' height='24'%3E%3Cpath d='M0 18.2l6 1l6 .7l6 .5l6 .2l6 0l6-.2l6-.4l6-.5l6-.6l6-.5l6-.5l6-.4l6-.2l6-.2l6-.1l6-.1l6 0l6-.1l6-.2l6-.4l6-.5l6-.7l6-.8l6-.9l6-1.1l6-1l6-1l6-.8l6-.7l6-.4l6-.1l6 .2l6 .4l6 .7l6 .9l6 1l6 1.1l6 1.1l6 1l6 .9l6 .7l6 .5l6 .4l6 .2l6 .1l6 0l6 0l6 .1l6 .1l6 .2l6 .3l6 .4l6 .4l6 .5l6 .4l6 .3l6 .2l6 0l6-.2l6-.5l6-.8l6-1l6-1.1l6-1.3l6-1.2l6-1.3l6-1.1l6-1l6-.7l6-.5l6-.2l6 0l6 .2l6 .4l6 .5l6 .6l6 .5l6 .5l6 .4l6 .2l6 .2l6 .1l6 .1l6 0l6 .1l6 .2l6 .4l6 .5l6 .7l6 .8l6 .9l6 1.1l6 1l6 1l6 .8l6 .7l6 .4l6 .1l6-.2l6-.4l6-.7l6-.9l6-1l6-1.1l6-1.1l6-1l6-.9l6-.7l6-.5l6-.4l6-.2l6-.1l6 0l6 0l6-.1l6-.1l6-.2l6-.3l6-.4l6-.4l6-.5l6-.4l6-.3l6-.2l6 0l6 .2l6 .5l6 .8l6 1l6 1.1l6 1.3l6 1.2l6 1.3l6 1.1V24H0z'/%3E%3C/svg%3E") 0 0 repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='804' height='24'%3E%3Cpath d='M0 18.2l6 1l6 .7l6 .5l6 .2l6 0l6-.2l6-.4l6-.5l6-.6l6-.5l6-.5l6-.4l6-.2l6-.2l6-.1l6-.1l6 0l6-.1l6-.2l6-.4l6-.5l6-.7l6-.8l6-.9l6-1.1l6-1l6-1l6-.8l6-.7l6-.4l6-.1l6 .2l6 .4l6 .7l6 .9l6 1l6 1.1l6 1.1l6 1l6 .9l6 .7l6 .5l6 .4l6 .2l6 .1l6 0l6 0l6 .1l6 .1l6 .2l6 .3l6 .4l6 .4l6 .5l6 .4l6 .3l6 .2l6 0l6-.2l6-.5l6-.8l6-1l6-1.1l6-1.3l6-1.2l6-1.3l6-1.1l6-1l6-.7l6-.5l6-.2l6 0l6 .2l6 .4l6 .5l6 .6l6 .5l6 .5l6 .4l6 .2l6 .2l6 .1l6 .1l6 0l6 .1l6 .2l6 .4l6 .5l6 .7l6 .8l6 .9l6 1.1l6 1l6 1l6 .8l6 .7l6 .4l6 .1l6-.2l6-.4l6-.7l6-.9l6-1l6-1.1l6-1.1l6-1l6-.9l6-.7l6-.5l6-.4l6-.2l6-.1l6 0l6 0l6-.1l6-.1l6-.2l6-.3l6-.4l6-.4l6-.5l6-.4l6-.3l6-.2l6 0l6 .2l6 .5l6 .8l6 1l6 1.1l6 1.3l6 1.2l6 1.3l6 1.1V24H0z'/%3E%3C/svg%3E") 0 0 repeat-x}
+/* Space over the water: what stands between the options and the waves. */
+.area{padding-bottom:32px}
+.area.has{padding-bottom:35px}
+.win.bare .area{height:78px;padding:0}
+/* Something went wrong with nothing in the window: said in the sky, clear of the reeds and birds. */
+.win.bare .msg{width:442px}
+.scene .bird{transition:opacity .15s}
+.win:has(#msg:not(:empty)) .scene.mid,.win:has(#msg:not(:empty)) .scene .bird{opacity:0}
+.win.bare .deep{height:138px}
+.win.list .deep{min-height:184px}
+.win.list.folded .deep{min-height:0}
+/* The empty window: a hook over the water. It stands still, and is there only with nothing else. */
+.scene{position:absolute;left:0;top:-78px;width:625px;height:216px;pointer-events:none;overflow:visible;opacity:0;visibility:hidden;transition:opacity .15s,visibility .15s}
+.win.bare .scene{opacity:1;visibility:visible;transition-delay:.12s}
+.scene.back{z-index:-1}
+.scene.front{z-index:1}
+.deep{isolation:isolate}
+.scene .lum{fill:var(--lum)}
+.scene .sun{display:none}
+:root[data-theme=light] .scene .sun{display:block}
+:root[data-theme=light] .scene .moon{display:none}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]) .scene .sun{display:block}:root:not([data-theme=dark]) .scene .moon{display:none}}
+.scene .thin{fill:none;stroke:var(--sil);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.scene .s1{fill:var(--sil)}
+.scene .s2{fill:var(--sil2)}
+.scene .eye{fill:var(--g0)}
+.scene .fl{stroke:var(--hook);stroke-width:1.2;opacity:.5}
+.scene .hk{fill:none;stroke:var(--hook)}
+.scene .hk .barb{fill:var(--hook);stroke:none}
+.scene .cork{fill:var(--mut)}
+.scene .pale{fill:var(--hook)}
+.scene .rod{stroke:var(--mut);stroke-width:2;stroke-linecap:round}
+.scene .ring{fill:none;stroke:var(--far);stroke-width:1.5;stroke-linecap:round}
+.win.getting .scene .on{display:none}
+@media (max-width:560px){.scene{left:auto;right:-20px}.scene.front{right:-105px}.scene .far{display:none}}
+.empty,.first{position:absolute;z-index:3;left:44px;top:18px;width:340px}
+.empty h2,.first h2{font-size:18px;line-height:24px;font-weight:700}
+.empty p,.first p{color:var(--mut);text-wrap:balance}
+.empty .inote{margin-top:8px;height:28px}
+/* It fades with the scene around it, both ways: gone at once, it left the rows that Undo brings back
+   beside a hook that was still fading. */
+.win:not(.bare) .empty{opacity:0;visibility:hidden;transition:opacity .15s,visibility .15s}
+.win.bare .empty{transition:opacity .2s ease .1s,visibility 0s .1s}
+.empty{animation:fadein .2s ease .1s backwards}
+@media (max-width:560px){.empty,.first{left:28px;width:calc(100% - 56px)}.empty p{max-width:230px}}
+/* The first start: the same place says what's being fetched, the fishing line is its bar. */
+.first{width:auto;right:44px}
+.first .l1,.first .l3{display:flex;align-items:baseline;gap:12px}
+.first .l1 h2{flex:1}
+.first .pc{font-size:18px;line-height:24px;font-weight:700;color:var(--acct);font-variant-numeric:tabular-nums}
+.first .lane{height:22px}
+.first .l3 p{flex:1}
+.first .l3 b{font-weight:600;font-variant-numeric:tabular-nums}
+.first.bad .l3{align-items:center}
+.first .pill{margin-top:4px}
+@media (max-width:560px){.first:not(.bad) .l3 b{display:none}.first.bad .lane{display:none}.first.bad .l3{flex-wrap:wrap;gap:0}.first.bad .l3 p{flex:0 0 100%}}
+@media (max-width:390px){.first .l3{flex-wrap:wrap;gap:0}.first .l3 p{flex:0 0 100%}}
+/* In the empty window the water grows for a long message (a narrow window, the browser's zoom). */
+.win.bare.getting .deep{height:auto;min-height:138px}
+.win.bare.getting .first{position:relative;left:auto;right:auto;top:auto;margin:18px 44px 16px}
+@media (max-width:560px){.win.bare.getting .first{margin:18px 28px 16px}}
+/* With a link already in the window it takes one line at the bottom, over the water, so the first
+   card changes no height; what went wrong takes two, with its button beside them. */
+.win.getting:not(.bare):not(.list) .deep:has(.first.bad){height:92px}
+.win.getting:not(.bare):not(.list) .first.bad{padding-right:150px}
+.win.getting:not(.bare):not(.list) .first.bad .lane{display:none}
+.win.getting:not(.bare):not(.list) .first.bad .pill{position:absolute;right:0;top:6px;margin:0}
+@media (max-width:560px){
+  .win.getting:not(.bare):not(.list) .deep:has(.first.bad){height:140px}
+  .win.getting:not(.bare):not(.list) .first.bad{padding-right:0}
+  .win.getting:not(.bare):not(.list) .first.bad .pill{position:static;margin-top:6px}
+}
+.win.getting:not(.bare):not(.list) .first{top:2px;left:30px;right:30px}
+.win.getting:not(.bare):not(.list) .first:not(.bad){top:-4px;display:flex;align-items:center;gap:14px}
+.win.getting:not(.bare):not(.list) .first:not(.bad) .l1{display:contents}
+.win.getting:not(.bare):not(.list) .first:not(.bad) h2{flex:none}
+.win.getting:not(.bare):not(.list) .first:not(.bad) .lane{flex:1}
+.win.getting:not(.bare):not(.list) .first:not(.bad) .pc{order:1}
+.win.getting:not(.bare):not(.list) .first h2,.win.getting:not(.bare):not(.list) .first .pc{font-size:14px;line-height:20px;font-weight:600}
+.win.getting:not(.bare):not(.list) .first:not(.bad) .l3{display:none}
+.win.list .first{display:none}
+
+/* ---------- the downloads ---------- */
+.jobs{position:relative;z-index:3;flex:0 1 auto;min-height:0;display:flex;flex-direction:column;padding:0 14px 16px}
+.lbar{flex:none;display:flex;align-items:center;height:36px;padding:0 10px}
+.lhead{flex:1;min-width:0;display:flex;align-items:center;color:var(--mut)}
+#lsum{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lsum b{font-weight:600;color:var(--fg)}
+#lsum .bad{color:var(--err)}
+#lchev .i{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.win.folded #lchev .i{transform:rotate(180deg)}
+.win.folded .deep:not(.held,.glide) #list{height:0;visibility:hidden}
+.win.folded .jobs{padding-bottom:12px}
+#list{flex:0 1 auto;min-height:0;margin:0 -10px 0 0;overflow:hidden auto;scrollbar-gutter:stable;overscroll-behavior:contain}
+/* A row is as tall in every state: nothing under it moves when a download starts, fails or ends. */
+.job{position:relative;display:flex;flex-wrap:wrap;align-items:center;margin-top:4px;padding:10px;border-radius:20px;transition:background .15s}
+.job:hover{background:var(--wh)}
+.job.running{background:var(--act)}
+.side{flex:none;position:relative;width:100px;height:56px;margin-right:14px;border-radius:11px;overflow:hidden;background:var(--wh);color:var(--mut);display:grid;grid-template:100%/100%;place-items:center}
+.side>*{grid-area:1/1}
+.side .pic{width:100%;height:100%;display:grid;place-items:center;opacity:0;transition:opacity .25s}
+.side .pic.ok{opacity:1}
+.side img{display:block;width:100%;height:100%;object-fit:cover}
+.side .pic.sq img{width:56px}
+.side .veil{width:100%;height:100%;display:grid;place-items:center;color:#fff;background:rgba(8,12,14,.5);opacity:0;transition:opacity .08s}
+.side .veil .i{width:26px;height:26px;fill:currentColor;stroke:none}
+button.side:hover .veil,button.side:focus-visible .veil{opacity:1}
+.side .n{position:absolute;right:4px;bottom:4px;padding:0 5px;border-radius:6px;background:rgba(10,12,14,.8);color:#fff;font-size:12px;line-height:17px;font-weight:600}
+.job.cancelled .side .pic{opacity:.45}
+.job.bad .side{background:var(--eb)}
+.job.bad .side .pic{opacity:.16}
+.job.bad .side .kind{opacity:0}
+.rip{width:56px;height:56px;fill:var(--err);animation:fadein .25s ease .2s backwards}
+.rip .ex{stroke:var(--eb);stroke-width:1.8;stroke-linecap:round}
+.rip text{font-size:10px;font-weight:800;letter-spacing:.08em}
+.job .body{flex:1;min-width:0;height:56px;display:flex;flex-direction:column;justify-content:center}
+.top{display:flex;align-items:center;gap:12px;height:20px}
+.name{flex:0 1 auto;min-width:0;font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pct{flex:none;margin-left:auto;min-width:46px;text-align:right;font-size:18px;line-height:20px;font-weight:700;color:var(--acct)}
+.pct:empty{display:none}
+.lane{position:relative;height:0;transition:height .25s cubic-bezier(.2,.8,.2,1)}
+.lane canvas{position:absolute;left:-6px;top:50%;width:calc(100% + 12px);height:44px;margin-top:-22px;pointer-events:none;opacity:0;transition:opacity .15s}
+.job.running .lane canvas,.first .lane canvas{opacity:1}
+.job.running .lane{height:18px}
+.line2{display:flex;align-items:center;gap:5px;height:18px;color:var(--mut)}
+.line2 .i{width:18px;height:18px;margin-left:-2px}
+.line2 .ok{color:var(--ok);stroke-width:2.6}
+.nums{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nums .bad,.nums.bad{color:var(--err)}
+/* What went wrong may take two lines: the reason is the one thing on that row worth reading whole. */
+.job:is(.error,.stuck) .line2{height:auto}
+.job.stuck .line2{align-items:flex-start}
+.job:is(.error,.stuck) .nums{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.left{flex:none;margin-left:7px;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
+.left:empty{display:none}
+.acts{flex:none;display:flex;align-items:center;gap:2px;margin-left:12px}
+.acts.soon{visibility:hidden}
+/* (One width for Retry, Resume and Sign in, in both languages: they stand in a column.) */
+.acts .pill{min-width:120px;margin-right:2px;padding:0 14px 0 10px}
+.job .acts>*{animation:fadein .2s ease backwards}
+.acts .quiet{opacity:.72}
+.job:hover .quiet,.acts .quiet:focus-visible{opacity:1}
+/* Just finished: the row glows green for a moment. */
+.job.just::before,.job.here::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:color-mix(in srgb,var(--ok) 16%,transparent);animation:glow 1.5s ease both}
+.job.here::before{background:color-mix(in srgb,var(--fg) 14%,transparent)}
+@keyframes glow{0%,100%{opacity:0}15%,45%{opacity:1}}
+/* A row that comes opens up from nothing, one that goes folds up; the rows under it glide. */
+.job.grow{overflow:hidden;transition:height .28s cubic-bezier(.2,.8,.2,1),padding .28s cubic-bezier(.2,.8,.2,1),margin .28s cubic-bezier(.2,.8,.2,1),opacity .2s ease}
+.job.bye{overflow:hidden;pointer-events:none;opacity:0;height:0!important;padding-top:0!important;padding-bottom:0!important;margin-top:0!important;transition:height .24s cubic-bezier(.4,0,.2,1),padding .24s cubic-bezier(.4,0,.2,1),margin .24s cubic-bezier(.4,0,.2,1),opacity .15s ease}
+/* The pencil: the two fields take the place of the row's two lines. */
+.job.editing .body{gap:4px}
+.job.editing .name,.job.editing .pct,.job.editing .line2,.job.editing .lane{display:none}
+.job.editing .top{height:24px}
+.job input.ed{flex:0 1 auto;align-self:flex-start;field-sizing:content;min-width:9em;max-width:100%;height:24px;margin:0 0 0 -8px;padding:0 8px;border:0;border-radius:8px;outline:0;background:var(--wh);color:var(--fg);font:450 13px/18px Onest,system-ui,sans-serif;cursor:text;animation:comein .15s ease backwards}
+.job input.ed.t{font-size:15px;font-weight:600}
+.job input.ed:focus{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--fg) 50%,transparent)}
+@keyframes comein{from{opacity:.35}}
+.sub{flex:0 0 100%;padding:6px 0 0 114px;color:var(--err);overflow:hidden}
+@media (max-width:560px){
+  .side{width:80px;margin-right:12px}
+  .acts{margin-left:8px}
+  .acts .pen{display:none}
+  .acts .pill{min-width:0;padding:0;width:36px}
+  .acts .pill span{display:none}
+  .sub{padding-left:92px}
+  #allB:not([hidden])+#copyall{display:none}
+}
+/* Zoomed in to 200 %: the names need the room more than the pictures do. */
+@media (max-width:390px){.side,.pvp{display:none}}
+/* What just happened, with a way back ("Cleared 3. The files stay. Undo"). */
+.inote{display:flex;align-items:center;gap:10px;min-width:0;color:var(--fg);animation:comein .18s ease backwards;transition:opacity .15s}
+.inote.out{opacity:0;pointer-events:none}
 .inote .nt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.inote .nb{flex:none;height:28px;padding:0 12px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);transition:background .08s}
-.inote .nb:hover{background:color-mix(in srgb,var(--acc) 22%,transparent)}
-/* The logo and the sign-in badge on it are one thing (the YouTube account): they tilt and press
-   together, not each on its own (the owner). */
-.logob{transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
-.logob:hover{transform:rotate(-6deg) scale(1.06)}
-.logob:active{transform:scale(.94);transition-duration:.1s}
-.logo:hover,.logob:active .logo{transform:none}
-.logob.can:hover .badge{transform:none}
-.job .acts .ibtn.acc:hover{color:var(--tonal);background:color-mix(in srgb,var(--acc) 16%,transparent);border-color:color-mix(in srgb,var(--acc) 40%,transparent)}
-.chip:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-/* The pencil (editRow in page.js): two fields in the row's own two lines, the row's height as it was.
-   Their text starts where the words did, and each is as wide as its text (up to the line's end): the
-   words become editable, not a form. A field takes the words' place in the same frame, so both fade
-   in from a third (comein), as the buttons that swap with them do: from nothing they blinked. */
-.job input.ed{flex:0 1 auto;field-sizing:content;min-width:7em;max-width:100%;height:22px;margin:0 0 0 -7px;padding:0 6px;background:color-mix(in srgb,var(--fg) 6%,transparent);color:var(--fg);border:1px solid transparent;border-radius:6px;font:inherit;font-size:14.5px;outline:none;animation:comein .15s cubic-bezier(.2,.8,.2,1) backwards;transition:border-color .08s,background .08s}
-.job .line2>input.ed{font-size:12.5px;margin-right:auto}
-.job input.ed:hover{border-color:var(--line2)}
-.job input.ed:focus{border-color:var(--acc);background:transparent}
-.job input.ed:read-only{color:var(--dim)}
-.job input.ed::placeholder{color:color-mix(in srgb,var(--fg) 35%,transparent)}
-.job.editing :is(.name,.st,.kind){display:none}
-.job.edited :is(.name,.st,.kind){animation:comein .15s cubic-bezier(.2,.8,.2,1) backwards}
-.job:is(.editing,.edited) .acts .ibtn{animation-name:comein;animation-duration:.15s}
-.ibtn:disabled{opacity:.45;pointer-events:none}
+.deep .inote .pill{flex:none;height:28px;padding:0 12px;border-radius:14px}
+/* A row's menu: one for the whole list, over it. */
+#rowMenu{position:fixed;left:0;top:0;right:auto;bottom:auto;width:236px;min-width:0}
+
+/* ---------- moving ---------- */
+/* The two zones change height together (glide() in page.js): the waterline goes to its new place
+   and the window's height follows. */
+.glide{transition:height .28s cubic-bezier(.2,.8,.2,1),padding .28s cubic-bezier(.2,.8,.2,1)}
+.area.glide,.area.held,.deep.glide,.deep.held{min-height:0!important}
+.area.glide,.area.held{overflow:hidden}
+.deep.glide,.deep.held{clip-path:inset(-240px 0 0 0 round 0 0 26px 26px)}
+.sunk{position:absolute;inset:0;z-index:0;overflow:hidden;border-radius:inherit;pointer-events:none}
+.sunk>*{position:absolute;margin:0;max-height:none}
+.sunk *{animation:none!important}
+.sunk.fading{opacity:0;transition:opacity .2s cubic-bezier(.6,0,.8,.4)}
+.leaving{position:absolute;inset:0;pointer-events:none;animation:leave .16s ease both}
+.leaving *{animation:none!important}
+@keyframes leave{to{opacity:0}}
+.comein{animation:comein .2s ease backwards}
+.fadein{animation:fadein .2s ease .1s backwards}
+@keyframes fadein{from{opacity:0}}
+/* The hint: one bubble for the whole page, placed by the script so it always fits. */
+#tip{position:fixed;left:0;top:0;z-index:60;max-width:280px;padding:7px 11px;border-radius:11px;background:#2d3338;color:#f2f4f5;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 8px 24px -8px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .08s ease}
+#tip.on{opacity:1}
+#live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+::-webkit-scrollbar{width:10px}
+::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:6px;background:color-mix(in srgb,var(--fg) 34%,transparent) padding-box}
+::-webkit-scrollbar-thumb:hover{background-color:color-mix(in srgb,var(--fg) 55%,transparent)}
+/* WebKitGTK keeps no room for a styled scrollbar with scrollbar-gutter (it says it does): a
+   scrollbar that is always there keeps the same room, and shows no thumb with nothing to scroll. */
+html[data-gtk] #list,html[data-gtk] .trks,html[data-gtk] .chaps,html[data-gtk] .hits,html[data-gtk] .many .pvl{overflow-y:scroll}
+/* While a zone changes height, what's in it doesn't fit for a moment: no scrollbar for that. */
+.deep.held #list::-webkit-scrollbar-thumb,.deep.glide #list::-webkit-scrollbar-thumb,.area.held ::-webkit-scrollbar-thumb,.area.glide ::-webkit-scrollbar-thumb{background:none}
+/* Windows' high contrast: the system's colours, no backgrounds of ours. What's drawn with a
+   background only (the strip, the ticks, what's picked) gets one from the system. */
+@media (forced-colors:active){
+  .pill,.chip,.panel,.pv,.found,.fly,.times input,.trk .tk,#tip,.vup{outline:1px solid ButtonText;outline-offset:-1px}
+  :focus-visible{outline:3px solid Highlight!important}
+  .pill.on,.chip.on,.pill.solid,.mi.on,.chap.on,.add.on,.tr-h,.tr-fill,.trk[aria-checked=true] .tk{forced-color-adjust:none;background:Highlight!important;color:HighlightText!important}
+  .pill.on .i,.chip.on .i,.pill.solid .i,.add.on .i,.trk[aria-checked=true] .tk .i{color:HighlightText}
+  .tr-track::before{forced-color-adjust:none;background:GrayText}
+  .deep{border-top:1px solid ButtonText}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

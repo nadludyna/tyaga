@@ -413,9 +413,9 @@ func soundtrackArtist(s song) string {
 var listNameRe = regexp.MustCompile(`^(\d{3,}) - `)
 
 // retitle writes the album's names into a finished song's tags (the audio is not re-encoded)
-// and, when rename, into its file name: "007 - Song" in a playlist, "Artist - Song" alone.
-// Returns the song as it now is; on any failure it stays as it was.
-func retitle(s song, artist, title, albumName string, rename bool) song {
+// and, when rename, into its file name: "007 - Song" in a playlist, "Artist - Song" alone, or the
+// next name that's free. Returns the song as it now is; on any failure it stays as it was. work: see temp.
+func retitle(work string, s song, artist, title, albumName string, rename bool) song {
 	if artist == s.Artist && title == s.Title && (albumName == "" || albumName == s.Album) {
 		return s
 	}
@@ -423,7 +423,7 @@ func retitle(s song, artist, title, albumName string, rename bool) song {
 	if albumName != "" {
 		meta["album"], meta["album_artist"] = albumName, artist
 	}
-	if !retag(s.Filepath, meta) {
+	if !retag(work, s.Filepath, meta) {
 		return s
 	}
 	s.Artist, s.Title = artist, title
@@ -443,20 +443,28 @@ func retitle(s song, artist, title, albumName string, rename bool) song {
 	if name == "" || name+ext == base {
 		return s
 	}
-	to := freeName(filepath.Join(dir, name), ext)
-	if os.Rename(s.Filepath, to) == nil {
-		s.Filepath = to
+	from := s.Filepath
+	to, found, err := give(from, dir, name, ext, func(to string) { archiveMoved(from, to) },
+		func(there string) (bool, string) { return compare(from, there, "") })
+	if err != nil || found && os.Remove(from) != nil {
+		return s
 	}
+	if found { // asked for again, this upload is that file (else it would be downloaded each time)
+		archiveMoved(from, to)
+	}
+	s.Filepath, s.found = to, found
 	return s
 }
 
 // retag sets tags of an audio file, keeping the rest. The audio is not re-encoded.
-func retag(path string, meta map[string]string) bool { return retagFile(path, meta, false) }
+func retag(work, path string, meta map[string]string) bool {
+	return retagFile(work, path, meta, false)
+}
 
 // retagFile sets tags of a finished file, keeping the rest. Nothing is re-encoded.
-func retagFile(path string, meta map[string]string, video bool) bool {
-	tmp := filepath.Join(filepath.Dir(path), "~"+filepath.Base(path)) // same extension: ffmpeg picks the format by it
-	// Audio and cover only: an M4A can carry a chapter data stream ffmpeg can't copy (tagChapters).
+func retagFile(work, path string, meta map[string]string, video bool) bool {
+	tmp := temp(work, path, filepath.Ext(path)) // same extension: ffmpeg picks the format by it
+	// Audio and cover only: an M4A can carry a chapter data stream ffmpeg can't copy (tagTracks).
 	args := []string{"-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:a", "-map", "0:v?", "-c", "copy"}
 	if video {
 		// A video: every stream in its place (the picture first, the cover last) but that data stream.

@@ -182,7 +182,7 @@ func TestRetitle(t *testing.T) {
 		out, _ := exec.Command(ffprobe, "-v", "error", "-show_entries", "format_tags=artist,album_artist,album,title,track", "-of", "default=nw=1", p).Output()
 		return strings.ToLower(string(out))
 	}
-	s := retitle(song{Filepath: mk("007 - ultra violence.mp3"), Title: "ultra violence"}, "Floating Door", "Ultra Violence", "Echo Point Nova OST", true)
+	s := retitle("", song{Filepath: mk("007 - ultra violence.mp3"), Title: "ultra violence"}, "Floating Door", "Ultra Violence", "Echo Point Nova OST", true)
 	if filepath.Base(s.Filepath) != "007 - Ultra Violence.mp3" {
 		t.Errorf("playlist file renamed to %q", filepath.Base(s.Filepath))
 	}
@@ -192,13 +192,13 @@ func TestRetitle(t *testing.T) {
 			t.Errorf("no %s in\n%s", want, got)
 		}
 	}
-	s = retitle(song{Filepath: mk("Echo Point Nova OST - ultra violence.mp3")}, "Floating Door", "Ultra Violence", "Echo Point Nova OST", true)
+	s = retitle("", song{Filepath: mk("Echo Point Nova OST - ultra violence.mp3")}, "Floating Door", "Ultra Violence", "Echo Point Nova OST", true)
 	if filepath.Base(s.Filepath) != "Floating Door - Ultra Violence.mp3" {
 		t.Errorf("single file renamed to %q", filepath.Base(s.Filepath))
 	}
 	// A cut piece keeps its name (the times are in it).
 	p := mk("Echo Point Nova OST - ultra violence (0_10-0_20).mp3")
-	if s := retitle(song{Filepath: p}, "Floating Door", "Ultra Violence", "", false); s.Filepath != p {
+	if s := retitle("", song{Filepath: p}, "Floating Door", "Ultra Violence", "", false); s.Filepath != p {
 		t.Errorf("a file that mustn't be renamed was: %q", s.Filepath)
 	}
 	if _, err := os.Stat(p); err != nil {
