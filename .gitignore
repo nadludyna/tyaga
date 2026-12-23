@@ -14,3 +14,6 @@ dist/
 tyaga-data/
 .tyaga-data/
 /tyaga.png
+
+# Python runs the fake yt-dlp (stand/)
+__pycache__/
