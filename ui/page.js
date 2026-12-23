@@ -8,119 +8,131 @@ var TOKEN = new URLSearchParams(location.search).get('t');
   if (q.get('os') === 'linux') document.documentElement.dataset.os = wm;
   else if (q.get('gtk') === '1') document.documentElement.dataset.gtk = wm;
 })(new URLSearchParams(location.search));
+var LINUX = !!(document.documentElement.dataset.os || document.documentElement.dataset.gtk);
 
-// Languages: English and Russian, switched like the theme (the button next to it) and
-// remembered (the tray menu reads it too); Windows' language until one is picked. The words
-// are written in English everywhere (the program's own texts too) and T() gives them in the
-// language picked.
+// ---------------------------------------------------------------------------
+//  Words
+// ---------------------------------------------------------------------------
+
+// Languages: English and Russian, switched like the theme (the button next to it) and remembered
+// (the tray menu reads it too). The words are written in English everywhere (the program's own
+// texts too) and T() gives them in the language picked; a phrase put together from parts is
+// written in both on the spot (tr).
 var LANG = (function () {
   try { var l = localStorage.getItem('tyaga-lang'); if (l === 'en' || l === 'ru') return l; } catch (e) {}
   return 'en'; // English until Russian is picked with the globe button (the owner: English by default)
 })();
 var RU = {
-  'Reel it in.': 'Подсекай.', 'Download': 'Скачать', 'Audio': 'Аудио', 'Video': 'Видео', 'Best': 'Лучшее',
-  'whole playlist': 'весь плейлист', 'Fragment': 'Фрагмент',
-  'for editing': 'для монтажа', 'For editing': 'Для монтажа', 'from': 'с', 'to': 'до', 'end': 'конец',
-  'More': 'Ещё', 'Downloads': 'Загрузки',
-  'Clear finished': 'Убрать готовые',
-  'Undo': 'Вернуть', 'Language': 'Язык',
-  'Sign in to YouTube': 'Войти в YouTube', 'Sign out?': 'Выйти?',
-  'Sign in': 'Войти', 'Retry': 'Повторить', 'Copy error': 'Копировать ошибку', 'Copied': 'Скопировано',
-  "Couldn't copy": 'Не вышло', 'Show file': 'Показать файл',
-  'Queued': 'В очереди', 'Downloading': 'Скачивается', 'Waiting': 'Ждём', 'Getting ready': 'Готовимся',
-  'Finishing': 'Завершаем', 'Done': 'Готово', 'Already there': 'Уже есть', 'Failed': 'Ошибка', 'Already in the list': 'Уже в списке', 'Not finished': 'Не докачано',
-  'Cancelled': 'Отменено', 'Waiting for setup': 'Ждём установки', 'Cancel': 'Отменить',
-  'track': 'трек', 'video': 'видео', 'of': 'из', 'one file': 'одним файлом',
-  'Reading the video page': 'Читаю страницу видео', 'Asking YouTube for the formats': 'Спрашиваю у YouTube форматы',
-  'Picked the best format': 'Выбран лучший формат', "Passing YouTube's check": 'Прохожу проверку YouTube',
-  'Downloading the picture': 'Качаю картинку', 'Downloading the sound': 'Качаю звук',
-  'Joining the picture and the sound': 'Склеиваю картинку и звук', 'Adding the cover': 'Добавляю обложку',
-  'Cutting out the sponsors': 'Вырезаю рекламу', 'Already in the folder': 'Уже в папке',
-  'Found the album cover': 'Нашёл обложку альбома', 'Tagging the tracks': 'Подписываю треки', 'Gluing into one file': 'Склеиваю в один файл',
-  'Private video.': 'Приватное видео.', 'Removed or not available.': 'Удалено или недоступно.',
-  'SponsorBlock didn\'t answer: turn cutting the ads off, then Retry.': 'SponsorBlock не ответил: выключи вырезание рекламы и нажми «Повторить».',
-  'Signed in. Click to sign out': 'Вход выполнен. Нажми, чтобы выйти',
-  'ТЯГА is still getting ready. Sign in again once it\'s done.': 'ТЯГА ещё готовится. Войди снова, когда она будет готова.',
-  "Couldn't open the sign-in window.": 'Не удалось открыть окно входа.',
-  "Couldn't take the sign-in from that window. Try once more.": 'Не удалось взять вход из того окна. Попробуй ещё раз.',
-  'Not signed in: the window was closed before YouTube opened with your account.': 'Вход не выполнен: окно закрыли раньше, чем YouTube открылся с твоим аккаунтом.',
-  "Couldn't save the sign-in next to the program.": 'Не удалось сохранить вход рядом с программой.',
-  'The fragment times look wrong. Examples: 1:20, 0:45, 1:02:03; "to" after "from".': 'Время фрагмента не похоже на правду. Примеры: 1:20, 0:45, 1:02:03; «до» позже «с».',
-  'YouTube asks you to sign in: sign in, then Retry.': 'YouTube просит войти: войди и нажми «Повторить».',
-  'YouTube asks you to sign in: put a fresh youtube-cookies.txt next to ТЯГА.': 'YouTube просит войти: положи свежий youtube-cookies.txt рядом с ТЯГОЙ.',
-  'YouTube is limiting requests: try again later.': 'YouTube ограничивает запросы: попробуй позже.',
-  'YouTube refused (403): Retry usually helps.': 'YouTube отказал (403): нажми «Повторить».',
-  'ТЯГА is not responding. Start the program again.': 'ТЯГА не отвечает. Запусти программу заново.',
-  "That didn't work. Try again.": 'Не получилось. Попробуй ещё раз.',
-  'Nothing on the hook yet': 'На крючке пока пусто', 'Add at least one link.': 'Добавь хотя бы одну ссылку.',
-  'Light theme': 'Светлая тема', 'Dark theme': 'Тёмная тема', 'Minimize': 'Свернуть',
-  "Couldn't copy the file": 'Не удалось скопировать файл',
-  'Edit title and author': 'Изменить название и автора', 'Title': 'Название', 'Author': 'Автор', 'Save': 'Сохранить', 'Saving': 'Сохраняю',
-  'Enter a title.': 'Впиши название.',
-  "Couldn't change the file. If it's open in a player, close it and try again.": 'Не удалось изменить файл. Если он открыт в плеере, закрой его и попробуй ещё раз.',
-  "The file isn't there any more: it was moved or deleted.": 'Файла уже нет на месте: его перенесли или удалили.',
-  'Done ✓': 'Готово ✓',
-  "Nothing on the hook yet. Cast a link above.": "На крючке пусто. Закинь ссылку сверху.",
-  "Paste links any way you like": "Вставляй ссылки как угодно",
-  "Video quality": "Качество видео",
-  "Best quality": "Лучшее качество",
-  "Audio format": "Формат звука",
-  "Original": "Оригинал",
-  "Original YouTube audio, no conversion": "Оригинальный звук YouTube, без конвертации",
-  "Converted to MP3. Plays anywhere": "В MP3. Играет везде",
-  "Download only part of the video": "Скачать только часть видео",
-  "A fragment is for one video at a time": "Фрагмент — только для одного видео",
-  "Paste a link to a video first": "Сначала вставь ссылку на видео",
-  "Only a part of it": "Скачать только кусок",
-  "Reset": "Сбросить",
-  "Open": "Открыть",
-  "For editing: H.264 + AAC, opens in any editor. Up to 1080p: above that YouTube has only VP9": "Для монтажа: H.264 + AAC, откроется в любом редакторе. До 1080p: выше у YouTube только VP9",
-  "For editing above 1080p: YouTube has no H.264 there, it comes in VP9 + AAC. Not every editor opens VP9": "Для монтажа выше 1080p: H.264 у YouTube там нет, придёт VP9 + AAC. Не каждый редактор его откроет",
-  "For editing: only for video": "Для монтажа: только для видео",
-  "The link starts there. Off: from the beginning": "Ссылка начинается отсюда. Выключить — скачать с начала",
-  "Pin on top": "Закрепить поверх окон",
-  "Unpin": "Открепить",
-  "Change…": "Сменить…", "Music and Videos": "Музыка и Видео",
-  'Audio goes to Music, video to Videos': 'Аудио — в «Музыку», видео — в «Видео»', 'Music': 'Музыка', 'Videos': 'Видео',
-  'Pick what to download from the playlist': 'Выбрать, что скачать из плейлиста',
-  'The picked videos are no longer in the playlist.': 'Выбранных видео в плейлисте больше нет.', 'Nothing picked in the playlist': 'В плейлисте ничего не выбрано',
+  // the header
+  'Minimize': 'Свернуть', 'Close': 'Закрыть', 'Close to tray': 'Свернуть в трей', 'Close. Downloads go on, then ТЯГА quits': 'Закрыть. ТЯГА докачает и выйдет сама',
+  'Language': 'Язык', 'Light or dark theme': 'Светлая или тёмная тема', 'Light theme': 'Светлая тема', 'Dark theme': 'Тёмная тема',
+  'Keep on top': 'Держать поверх окон', 'Keep on top of other windows': 'Держать поверх других окон', 'Let other windows cover it': 'Не держать поверх других окон',
+  'YouTube account': 'Аккаунт YouTube', 'Sign in to YouTube': 'Войти в YouTube', 'Signed in to YouTube': 'Вход в YouTube есть', 'Waiting for you to sign in': 'Жду, пока ты войдёшь',
+  'Only some videos need it: 18+, private ones, those for members. ТЯГА never sees the password.': 'Это нужно не всем видео, а только 18+, закрытым и тем, что для спонсоров. Пароль ТЯГА не видит.',
+  'Finish on the page that opened in your browser.': 'Заверши вход на странице, которая открылась в браузере.', 'Finish in the window that opened.': 'Заверши вход в окне, которое открылось.',
+  'Sign in': 'Войти', 'Sign out': 'Выйти', 'Open the page again': 'Открыть страницу ещё раз',
+  'Updating…': 'Обновляю…', 'Update after the downloads finish': 'Обновить можно, когда закончатся загрузки',
+  "ТЯГА is still getting what it needs to work. Update once that's done.": 'ТЯГА ещё докачивает нужные программы. Обновишь, когда закончит.',
+  "The new version couldn't be put in place. It goes in at the next start.": 'Не получилось поставить новую версию. Она встанет при следующем запуске.', "The new version couldn't be started. It goes in at the next start.": 'Новая версия не запустилась. Она встанет при следующем запуске.',
+  "A part of ТЯГА keeps disappearing: an antivirus may be deleting it. Add ТЯГА's folder to its exceptions.": 'Часть ТЯГИ всё время пропадает: возможно, её удаляет антивирус. Добавь папку ТЯГИ в его исключения.',
+  "There's no new version to update to.": 'Новой версии для обновления нет.', 'Wait for the downloads to finish, then update.': 'Дождись конца загрузок, потом обновляй.',
+  // the field and the options
+  'YouTube link, or a name to search for': 'Ссылка с YouTube или название для поиска', 'Another link, or a name to search for': 'Ещё одна ссылка или название',
+  'Paste': 'Вставить', 'Find': 'Найти', 'Add': 'Добавить', 'Clear': 'Очистить',
+  'Video': 'Видео', 'Audio': 'Аудио', 'Download': 'Скачать', 'Best': 'Лучшее',
+  'Video or audio': 'Видео или аудио', 'Video quality': 'Качество видео', 'Audio format': 'Формат звука', 'Where files go': 'Куда сохранять',
+  'Up to 1080p the video opens anywhere, in video editors too.': 'До 1080p видео откроется везде, и в видеоредакторах тоже.',
+  'Plays anywhere': 'Играет везде', "YouTube's own sound, as it is": 'Звук YouTube как есть',
+  'Music': 'Музыка', 'Videos': 'Видео', 'Open the folder': 'Открыть папку', 'Another folder…': 'Другая папка…', 'Back to Music and Videos': 'Вернуть «Музыку» и «Видео»',
   'Back to Music and Videos.': 'Снова в «Музыку» и «Видео».',
-  "Close to tray": "Свернуть в трей",
-  "Copy all files": "Копировать все файлы",
-  "Clear finished. Files stay on disk": "Убрать готовые. Файлы останутся",
-  "Clear the box": "Очистить поле",
-  "Updating…": "Обновляюсь…",
-  "Update after the downloads finish": "Обновить можно, когда закончатся загрузки",
-  "There's no new version to update to.": "Новой версии для обновления нет.",
-  "Wait for the downloads to finish, then update.": "Дождись конца загрузок, потом обновляй.",
-  "Hide downloads list": "Скрыть список загрузок",
-  "Show downloads list": "Показать список загрузок",
-  "Copy file": "Копировать файл",
-  "Join into one file with chapters": "Склеить в один файл с главами",
-  "Split into tracks by chapters": "Разрезать на треки по главам",
-  "Cut ads marked by SponsorBlock": "Вырезать рекламу по разметке SponsorBlock",
-  "Checking sign-in…": "Проверяю вход…",
-  "Finish signing in on the page that opened": "Заверши вход на открывшейся странице",
-  "Finish signing in in the new window": "Заверши вход в новом окне",
-  "Click again to sign out": "Нажми ещё раз, чтобы выйти",
-  "Sign in to YouTube. Some videos need it": "Войти в YouTube. Некоторые видео без этого не скачать", 'Checking for yt-dlp updates…': 'Проверяю обновления yt-dlp…',
+  "There's no link in it.": 'Ссылки в этом нет.',
+  'Add at least one link.': 'Добавь хотя бы одну ссылку.',
+  'First paste a link or type a name.': 'Сначала вставь ссылку или напиши название.',
+  "Copy a video's link first, then paste it.": 'Сначала скопируй ссылку на видео, потом вставь её сюда.',
+  "There's no link in what you copied.": 'В том, что скопировано, нет ссылки.',
+  'Press Ctrl+V to paste.': 'Нажми Ctrl+V, чтобы вставить.',
+  "This link is cut short: copy it again.": 'Ссылка обрезана: скопируй её ещё раз.',
+  "This is a YouTube page, not a video: open a video and copy its link.": 'Это страница YouTube, а не видео: открой видео и скопируй его ссылку.',
+  'Already above': 'Уже добавлено', 'Already in the list': 'Уже в списке', 'Already downloaded': 'Уже скачано', 'Nothing picked in the playlist': 'В плейлисте ничего не выбрано', 'Nothing picked': 'Ничего не выбрано',
+  'No details, but you can still try to download it': 'Подробностей нет, но скачать можно попробовать', 'No details': 'Подробностей нет',
+  // a link's card
+  'Remove': 'Убрать', 'Remove all': 'Убрать все', 'Looking at the link…': 'Смотрю, что за ссылка…', 'Still looking. You can download without waiting.': 'Всё ещё смотрю. Скачать можно и не дожидаясь.',
+  'Fragment': 'Фрагмент', 'Download only a part of it': 'Скачать только часть', 'The whole of it': 'Целиком', 'from': 'с', 'to': 'до',
+  'Without ads': 'Без рекламы', 'Only the music': 'Только музыка',
+  'Cut out the ads people marked in SponsorBlock': 'Вырезать рекламу, которую отметили люди в SponsorBlock', 'Cut out the talking people marked in SponsorBlock': 'Вырезать разговоры, которые отметили люди в SponsorBlock',
+  'A file for each chapter': 'Каждую главу отдельным файлом', 'One file with chapters': 'Один файл с главами', 'As one file': 'Одним файлом',
+  'The link starts there': 'Ссылка ведёт на это место', 'Live': 'Эфир',
+  'Pick what to download': 'Выбрать, что скачать', 'This video': 'Это видео', 'Tick all': 'Выбрать все', 'Untick all': 'Снять все',
+  // found by words
+  'Close the search': 'Закрыть поиск', 'Add and keep looking': 'Добавить и искать дальше',
+  "Couldn't search": 'Поиск не удался', 'Nothing found': 'Ничего не нашлось', 'No connection to YouTube. Check your internet.': 'Нет связи с YouTube. Проверь интернет.',
+  'YouTube is limiting requests: try again later.': 'YouTube ограничивает запросы: попробуй позже.', 'Something went wrong on the way. Try once more, or paste a link.': 'Что-то пошло не так. Попробуй ещё раз или вставь ссылку.',
+  "I'll search as soon as ТЯГА is ready": 'Поищу, как только всё будет готово', 'Try again': 'Повторить', 'Try other words, or paste a link.': 'Попробуй другие слова или вставь ссылку.',
+  // the empty window, the first start
+  'Nothing on the hook yet': 'На крючке пока пусто',
+  'Paste a link above: a video, a song or a whole playlist. Or type a name, and ТЯГА will find it.': 'Вставь ссылку на видео, песню или целый плейлист. Или напиши название, и ТЯГА найдёт сама.',
+  'Getting the tackle ready': 'Готовлю снасти', 'Unpacking': 'Распаковываю', 'Less than a minute': 'Меньше минуты',
+  'Fetching the programs it needs, only once. You can paste a link and press Download: it starts by itself.': 'Докачиваю нужные программы, только один раз. Уже можно вставить ссылку и нажать «Скачать»: начнётся само.',
+  'You can paste a link and press Download: it starts by itself.': 'Уже можно вставить ссылку и нажать «Скачать»: начнётся само.', 'Checking the sign-in': 'Проверяю вход', 'It takes a few seconds.': 'Это займёт несколько секунд.',
+  "Couldn't get the programs ТЯГА needs": 'Нужные программы не скачались',
+  'Check your internet connection.': 'Проверь подключение к интернету.', 'Something is missing': 'Чего-то не хватает',
+  "GitHub doesn't answer from this network, and ТЯГА's tools are there. Try another network or a VPN.": 'GitHub из этой сети не отвечает, а нужные ТЯГЕ программы лежат там. Попробуй другую сеть или VPN.',
+  "There's no space left on the disk: ТЯГА needs about 700 MB.": 'На диске кончилось место: ТЯГЕ нужно около 700 МБ.', 'The download came damaged. ТЯГА tries again.': 'Скачалось с ошибкой. ТЯГА пробует ещё раз.',
+  "ТЯГА can't write in its own folder: move it somewhere else, to the Desktop for example.": 'ТЯГА не может писать в свою папку: перенеси её в другое место, например на рабочий стол.',
+  // the list
+  'Downloads': 'Загрузки', "Couldn't download": 'Не скачалось', 'Downloaded': 'Скачано',
+  'Copy all files': 'Копировать все файлы', 'Clear finished. The files stay': 'Убрать готовые. Файлы останутся', 'Clear the ones that failed or were stopped': 'Убрать то, что не скачалось и остановлено', 'Hide the list': 'Свернуть список', 'Show the list': 'Развернуть список',
+  'Stop all': 'Остановить все', 'Resume all': 'Докачать все', 'Retry all': 'Повторить все',
+  'The file was moved or deleted': 'Файл перенесли или удалили', 'Download again': 'Скачать ещё раз', 'Undo': 'Вернуть', 'Removed from the list.': 'Убрано из списка.', 'Removed from the list. The file stays.': 'Убрано из списка. Файл на месте.',
+  'Queued': 'В очереди', 'Getting ready': 'Готовлюсь', 'Finishing': 'Завершаю', 'Done': 'Готово', 'Cancelled': 'Отменено', 'Stopped': 'Остановлено',
+  'Starts when ТЯГА is ready': 'Начну, когда всё будет готово', 'Waiting for YouTube': 'YouTube просит подождать',
+  
+  'Retry': 'Повторить', 'Resume': 'Докачать', 'Stop': 'Остановить', 'More': 'Ещё', 'Play': 'Включить', 'Open': 'Открыть', 'Show in the folder': 'Показать в папке', 'Copy the file': 'Копировать файл',
+  'Rename': 'Переименовать', 'Also as video': 'Скачать ещё и видео', 'Also as audio': 'Скачать ещё и звук', 'Download as video': 'Скачать как видео', 'Download as audio': 'Скачать как звук', 'Copy the link': 'Копировать ссылку', 'Open on YouTube': 'Открыть на YouTube', 'Open the page': 'Открыть страницу', 'Copy the error': 'Копировать ошибку', 'Remove from the list': 'Убрать из списка',
+  'Copied': 'Скопировано', "Couldn't copy": 'Не получилось скопировать', 'File copied. Paste it into a chat: Ctrl+V': 'Файл скопирован. Вставь его в чат: Ctrl+V',
+  'Title': 'Название', 'Author': 'Автор', 'Save': 'Сохранить', 'Cancel': 'Отменить', 'Enter a title.': 'Впиши название.',
+  // steps (jobs.go)
+  'Reading the video page': 'Читаю страницу видео', 'Asking YouTube about the video': 'Спрашиваю у YouTube про это видео', "Passing YouTube's check": 'Прохожу проверку YouTube',
+  'Downloading the picture': 'Качаю картинку', 'Downloading the sound': 'Качаю звук', 'Joining the picture and the sound': 'Склеиваю картинку и звук', 'Adding the cover': 'Добавляю обложку',
+  'Cutting out the ads': 'Вырезаю рекламу', 'Finding where the ads are': 'Ищу, где реклама', 'Downloading the video': 'Качаю видео', 'Downloading the fragment': 'Качаю фрагмент', 'Already in the folder': 'Уже скачано', 'Found the album cover': 'Нашёл обложку альбома', 'Tagging the tracks': 'Подписываю треки', 'Gluing into one file': 'Склеиваю в один файл',
+  'YouTube changed something. Updating and trying again': 'YouTube что-то поменял. Обновляюсь и пробую ещё раз',
+  // what went wrong (jobs.go, login.go, edit.go)
+  'This playlist is private or was removed.': 'Этот плейлист закрыт или удалён.', 'This channel has nothing there: try the link to its videos, Shorts or playlists.': 'На этой странице канала ничего нет: попробуй ссылку на его видео, Shorts или плейлисты.', "Couldn't open it.": 'Не получилось открыть.', "This channel was removed or isn't available.": 'Этот канал удалили или он недоступен.',
+  'This video is private.': 'Это закрытое видео.', "This video was removed or isn't available.": 'Это видео удалили или оно недоступно.', "Only for this channel's members.": 'Это видео только для спонсоров канала.',
+  "This video isn't available in your country.": 'Это видео недоступно в твоей стране.', "It hasn't started yet: try again after the premiere.": 'Ещё не началось: попробуй после премьеры.',
+  "It's live now: it can be downloaded when it ends.": 'Сейчас идёт эфир: скачать можно, когда закончится.', "There's nothing to download here.": 'Здесь нечего скачивать.',
+  'YouTube asks you to sign in.': 'YouTube просит войти в аккаунт.',
+  'Only for YouTube Music Premium.': 'Это только для YouTube Music Premium.', 'This video has to be bought or rented on YouTube.': 'Это видео на YouTube продают или дают напрокат.', "This video is protected: it can't be downloaded.": 'Это видео защищено: скачать его нельзя.',
+  "YouTube asks you to sign in to make sure you're not a robot.": 'YouTube просит войти: хочет убедиться, что ты не робот.', 'YouTube asks you to sign in: this video is for adults only.': 'YouTube просит войти: это видео только для взрослых.',
+  'ТЯГА takes the sign-in from a browser: install Firefox, sign in to YouTube in it and try again.': 'ТЯГА берёт вход из браузера: поставь Firefox, войди в нём в YouTube и попробуй ещё раз.',
+  'YouTube asks you to sign in. ТЯГА takes the sign-in from a browser: install Firefox, sign in to YouTube in it and try again.': 'YouTube просит войти. ТЯГА берёт вход из браузера: поставь Firefox, войди в нём в YouTube и попробуй ещё раз.',
+  "YouTube changed something and ТЯГА can't download this yet. Try again later.": 'YouTube что-то поменял, и ТЯГА пока не может это скачать. Попробуй позже.',
+  'YouTube refused: Retry usually helps.': 'YouTube отказал: обычно помогает «Повторить».', "The site doesn't answer. Check your internet.": 'Сайт не отвечает. Проверь интернет.',
+  "The files are downloaded, but they couldn't be joined into one. Copy the error to see the details.": 'Файлы скачаны, но склеить их в один не вышло. Подробности — в тексте ошибки, его можно скопировать.',
+  "ТЯГА can't read the sign-in from your browser any more. Sign in again if a video asks for it.": 'ТЯГА больше не может взять вход из твоего браузера. Войди ещё раз, если видео этого попросит.',
+  'This page has several videos, so only the first one.': 'На этой странице несколько видео, поэтому только первое.',
+  "The downloads folder isn't there: plug the drive in or pick another one.": 'Папки для загрузок нет на месте: подключи диск или выбери другую.',
+  'YouTube refused several times. Try again later.': 'YouTube несколько раз отказал. Попробуй позже.', "There's no space left on the disk. Free some up.": 'На диске кончилось место. Освободи немного.',
+  "ТЯГА can't write to this folder: pick another one.": 'В эту папку нельзя сохранять: выбери другую.', "ТЯГА can't download from this page.": 'С этой страницы ТЯГА качать не умеет.',
+  "Couldn't download it. Copy the error to see the details.": 'Скачать не получилось. Подробности — в тексте ошибки, его можно скопировать.',
+  "SponsorBlock didn't answer: the ads are still in.": 'SponsorBlock не ответил: реклама осталась.', 'The picked videos are no longer in the playlist.': 'Выбранных видео в плейлисте больше нет.',
+  "The fragment times look wrong. Examples: 1:20, 0:45, 1:02:03; \"to\" after \"from\".": 'Время фрагмента не похоже на правду. Примеры: 1:20, 0:45, 1:02:03; «до» позже «с».',
+  "ТЯГА is still getting ready. Sign in again once it's done.": 'ТЯГА ещё готовится. Войди снова, когда она будет готова.', "Couldn't open the sign-in window.": 'Не получилось открыть окно входа.',
+  "Couldn't take the sign-in from that window. Try once more.": 'Не получилось взять вход из того окна. Попробуй ещё раз.', 'Not signed in: the window was closed before YouTube opened with your account.': 'Вход не выполнен: окно закрыли раньше, чем YouTube открылся с твоим аккаунтом.',
+  "Couldn't save the sign-in next to the program.": 'Не получилось сохранить вход рядом с программой.', "Couldn't change the file. If it's open in a player, close it and try again.": 'Не получилось изменить файл. Если он открыт в плеере, закрой его и попробуй ещё раз.',
+  "The file isn't there any more: it was moved or deleted.": 'Файла уже нет на месте: его перенесли или удалили.',
+  'ТЯГА is not responding. Start the program again.': 'ТЯГА не отвечает. Запусти программу заново.', "That didn't work. Try again.": 'Не получилось. Попробуй ещё раз.',
 };
 var RU_RE = [
   [/^Playlist: (.*)$/, 'Плейлист: $1'], [/^Converting to (\w+)$/, 'Конвертирую в $1'],
-  [/^Waiting for YouTube · (\d+) s$/, 'YouTube просит подождать · $1 с'],
-  [/^Signed in via (.+)\. Click to sign out$/, 'Вход через $1. Нажми, чтобы выйти'],
-  [/^Downloads folder: (.+)$/, 'Папка загрузок: $1'],
-  [/^Update to (v[\d.]+)$/, 'Обновить до $1'],
-  [/^Downloads now go to (.+)\.$/, 'Теперь файлы сохраняются в $1.'],
+  [/^Signed in via (.+)$/, 'Вход через $1'], [/^Update to (v[\d.]+)$/, 'Обновить до $1'], [/^Downloads now go to (.+)\.$/, 'Теперь файлы сохраняются в $1.'],
   [/^This doesn't look like a link: (.+)$/, 'Это не похоже на ссылку: $1'],
   [/^A YouTube Mix never ends, so only the first (\d+) videos\.$/, 'Микс YouTube бесконечный, поэтому только первые $1 видео.'],
-  [/^Downloading (yt-dlp|ffmpeg|[Dd]eno)(.*)$/, function (m, n, rest) { return 'Скачиваю ' + n + Tnums(rest); }], // "… 34% (12 of 40 MB)"
   [/^Didn't see you sign in to YouTube in (.+)\. Sign in there, then click Sign in again\.$/, 'Не вижу входа в YouTube в $1. Войди там и нажми «Войти» ещё раз.'],
-  [/^Could not download (\S+)\. Check your internet and restart ТЯГА\. (.*)$/, function (m, a, b) { return 'Не удалось скачать ' + a + '. Проверь интернет и перезапусти ТЯГУ. ' + T(b); }],
-  [/^Download (\S+) manually and put it into the bin folder next to the program\.$/, 'Скачай $1 вручную и положи в папку bin рядом с программой.'],
-  [/^Put (\S+) into PATH\.$/, 'Добавь $1 в PATH.'],
-  [/^yt-dlp failed: (.*)$/, 'yt-dlp не справился: $1'],
-  [/^(\S+) not found\. (.*)$/, function (m, a, b) { return a + ' не найден. ' + T(b); }],
+  [/^There's no ready-made (\S+) for this computer\. Install it, and ТЯГА will find it\.$/, 'Для этого компьютера нет готового $1. Установи его, и ТЯГА его найдёт.'],
+  // Joining a playlist's files that differ: "… · 40%" once it's known how far.
+  [/^Making the (videos|tracks) alike, this takes a while(?: · (\d+)%)?$/, function (m, what, pct) { return 'Привожу ' + (what === 'videos' ? 'видео' : 'треки') + ' к одному виду, это не быстро' + (pct ? ' · ' + pct + '%' : ''); }],
+  [/^(\d+) (?:track|video)s? (?:was|were) skipped: (.*)\.$/, function (m, n, why) { return 'Пропущено: ' + n + ' (' + ({ 'private': 'доступ закрыт', 'removed or not available': 'удалено или недоступно', "only for the channel's members": 'только для спонсоров канала', 'not available in your country': 'недоступно в твоей стране', 'not out yet': 'ещё не вышло', 'only for YouTube Music Premium': 'только для YouTube Music Premium', 'paid': 'платное', 'protected': 'защищено' }[why] || why) + ').'; }],
   [/^(\d+) (?:track|video)s? (?:was|were) skipped\.\s*(.*)$/, function (m, n, rest) { return 'Пропущено: ' + n + '. ' + T(rest); }],
 ];
 function T(s) {
@@ -129,142 +141,191 @@ function T(s) {
   for (var i = 0; i < RU_RE.length; i++) if (RU_RE[i][0].test(s)) return s.replace(RU_RE[i][0], RU_RE[i][1]);
   return s;
 }
-// Sizes and times as yt-dlp's numbers come: "3 MB of 5 MB", "8 MB so far", "0:02 left".
+function tr(en, ru) { return LANG === 'ru' ? ru : en; }
+function quoted(s) { return tr('“' + s + '”', '«' + s + '»'); }
+// Sizes and times as yt-dlp's numbers come: "3.1 MB of 5 MB" (Russian writes a comma in them).
 function Tnums(s) {
   if (LANG !== 'ru' || !s) return s;
-  return s.replace(/ of /g, ' из ').replace(/ so far/g, ' пока').replace(/\bGB\b/g, 'ГБ').replace(/\bMB\b/g, 'МБ').replace(/\bKB\b/g, 'КБ')
-    .replace(/\/s\b/g, '/с').replace(/(\d+:\d+(?::\d+)?) left/g, 'ещё $1');
+  return s.replace(/(\d)\.(\d)/g, '$1,$2').replace(/ of /g, ' из ').replace(/([\d.,]+ [KMG]?B) so far/g, 'уже $1').replace(/\bGB\b/g, 'ГБ').replace(/\bMB\b/g, 'МБ').replace(/\bKB\b/g, 'КБ').replace(/\/s\b/g, '/с');
 }
-// The page's fixed words: data-t (text), data-ph (placeholder), data-tip (hints, translated when shown).
+function plural(n, one, few, many) { var a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; }
+// The page's fixed words: data-t (text), data-ph (placeholder), aria-label; hints (data-tip) are
+// translated when shown.
 function applyLang() {
   document.documentElement.lang = LANG;
   document.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = T(e.dataset.t); });
   document.querySelectorAll('[data-ph]').forEach(function (e) { e.placeholder = T(e.dataset.ph); });
-  // labels for screen readers, in the page's language too (the English one kept to start from)
-  document.querySelectorAll('[aria-label]').forEach(function (e) { if (!e.dataset.al) e.dataset.al = e.getAttribute('aria-label'); e.setAttribute('aria-label', T(e.dataset.al)); });
-  var b = document.getElementById('lang');
-  if (b) { b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>'; b.dataset.tip = LANG === 'ru' ? 'Переключить на английский' : 'Switch to Russian'; }
+  if (!booted) document.querySelectorAll('[aria-label]').forEach(function (e) { e.dataset.al = e.getAttribute('aria-label'); });
+  document.querySelectorAll('[data-al]').forEach(function (e) { e.setAttribute('aria-label', T(e.dataset.al)); });
+  $('msg').textContent = T(saidText);
+  // In the language it switches to: whoever needs it can't read the other one.
+  $('lang').dataset.tip = LANG === 'ru' ? 'Switch to English' : 'Переключить на русский';
 }
-// The theme: Windows' own until the theme button picks one; that choice is remembered (the
-// tray menu reads it too).
-try { var t0 = localStorage.getItem('tyaga-theme'); if (t0 === 'light' || t0 === 'dark') document.documentElement.dataset.theme = t0; } catch (e) {}
-// The page is always ТЯГА's own window (a plain browser tab is no longer a mode of its own):
-// its buttons minimise and close it.
-['Min', 'Close'].forEach(function (b) {
-  document.getElementById('w' + b).onclick = function () { act('/api/window', { text: b.toLowerCase() }); };
-});
-var LABEL = { queued: 'queued', running: 'downloading', done: 'done', error: 'failed', cancelled: 'cancelled' };
-var state = {}, OFFLINE = 'ТЯГА is not responding. Start the program again.';
+
+// ---------------------------------------------------------------------------
+//  Small tools
+// ---------------------------------------------------------------------------
 
 function $(id) { return document.getElementById(id); }
-
 function el(tag, cls, text) {
   var e = document.createElement(tag);
   if (cls) e.className = cls;
   if (text != null) e.textContent = text;
   return e;
 }
+function title(tag, cls, text) { var e = el(tag, cls, text); e.dir = 'auto'; return e; } // someone's own words: Arabic and Hebrew start at the right
+function setText(e, t) { if (e.textContent !== t) e.textContent = t; }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function clockOf(s) { s = Math.round(s || 0); var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + pad(m) : m) + ':' + pad(s % 60); }
+// "≈ 48 MB", "4.2 MB", "1.3 GB" (MB as yt-dlp counts them, 1024 × 1024).
+function sizeOf(b) { var mb = b / 1048576; return Tnums(mb >= 1000 ? (mb / 1024).toFixed(1) + ' GB' : (mb >= 10 ? Math.round(mb) : Math.max(.1, mb).toFixed(1)) + ' MB'); }
+function sizeText(b) { return '≈ ' + sizeOf(b); }
 
-// Request to the server: no body — GET, with a body — POST.
-function api(path, body) {
+// One set of icons, 24 × 24, drawn with one line (class i).
+var I = {
+  paste: '<path d="M9 4.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1.5"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  find: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>', plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+  video: '<rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="m10.2 9.3 4.6 2.7-4.6 2.7z"/>',
+  audio: '<path d="M9 18V5.5l11-2V16"/><circle cx="6.2" cy="18" r="2.8"/><circle cx="17.2" cy="16" r="2.8"/>',
+  chev: '<path d="m7.5 10 4.5 4.5 4.5-4.5"/>', up: '<path d="m7 14.5 5-5 5 5"/>',
+  folder: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.3a2 2 0 0 1 1.5.7L11.5 7h7A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/>',
+  folderTo: '<path d="M21 11V9.5A2.5 2.5 0 0 0 18.5 7h-7l-1.2-1.3a2 2 0 0 0-1.5-.7H5.5A2.5 2.5 0 0 0 3 7.5v9A2.5 2.5 0 0 0 5.5 19h6"/><path d="M15 17h6.5m-3-3 3 3-3 3"/>',
+  undo: '<path d="M4.5 9.5h9a5.5 5.5 0 0 1 0 11H9M4.5 9.5l4-4M4.5 9.5l4 4"/>',
+  down: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>', arrow: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  cut: '<circle cx="6" cy="6.5" r="2.8"/><circle cx="6" cy="17.5" r="2.8"/><path d="M20 5 8.3 15.9M14.5 13.7 20 19M8.3 8.2l3.2 2.8"/>',
+  noads: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
+  split: '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>', join: '<path d="M4 5h16M4 19h16M12 5v4.5m0 5V19M9 9.5 12 12.5l3-3M9 14.5"/>',
+  check: '<path d="m5.5 12.5 4.3 4.3L18.5 8"/>', x: '<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>', min: '<path d="M6.5 12h11"/>',
+  pen: '<path d="m4.5 19.5.9-4L16 4.9a1.9 1.9 0 0 1 2.7 0l.4.4a1.9 1.9 0 0 1 0 2.7L8.5 18.6zM14 7l3 3"/>',
+  copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6A2.5 2.5 0 0 0 13 3.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/>',
+  sweep: '<path d="M4 6.5h16M4 12h9M4 17.5h7M15.5 14.5l5 5m0-5-5 5"/>',
+  user: '<circle cx="12" cy="8.5" r="3.7"/><path d="M4.8 20a7.3 7.3 0 0 1 14.4 0"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17-5-5-5-12 0-17"/>',
+  retry: '<path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 4v4h-4"/>',
+  note: '<path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8zM14 3.5V8h4.5M9 12.5h6M9 16h4"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  pin: '<path class="pinb" d="M9 4h6l-.8 6 2.8 3v2H7v-2l2.8-3z"/><path d="M12 15v5.5"/>',
+  more: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3"/>',
+  play: '<path d="M8.5 5.8v12.4a1 1 0 0 0 1.5.9l10-6.2a1 1 0 0 0 0-1.8L10 4.9a1 1 0 0 0-1.5.9z"/>',
+  out: '<path d="M13.5 4.5h6v6M19.5 4.5 11 13M17 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2H10"/>',
+};
+function ic(n, c) { return '<svg class="i' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + I[n] + '</svg>'; }
+function setIcon(e, n) { if (e.dataset.i !== n || !e.firstChild) { e.dataset.i = n; e.setAttribute('viewBox', '0 0 24 24'); e.setAttribute('aria-hidden', 'true'); e.innerHTML = I[n]; } }
+document.querySelectorAll('svg[data-i]').forEach(function (e) { setIcon(e, e.dataset.i); });
+function button(cls, icon, tip, run) {
+  var b = el('button', cls);
+  b.type = 'button';
+  if (icon) b.innerHTML = ic(icon);
+  if (tip) hint(b, tip);
+  if (run) b.onclick = run;
+  return b;
+}
+// A button's hint, which is its name for a screen reader too. In English: translated where it's shown.
+function hint(b, tip) { if (b.dataset.tip === tip && b.dataset.al === tip) return; b.dataset.tip = b.dataset.al = tip; b.setAttribute('aria-label', T(tip)); }
+// Someone's own words (a channel, a track) in the middle of a line: from right to left, they'd mix up
+// the numbers after them.
+function iso(s) { return /[\u0590-\u08ff]/.test(s || '') ? '\u2068' + s + '\u2069' : s || ''; }
+
+// Request to the server: no body — GET, with a body — POST. ms: how long to wait for the answer
+// (left out: as long as it takes; a folder dialog or a look at a link takes its time), or a signal
+// that ends the waiting.
+function api(path, body, ms) {
   return fetch(path, {
     method: body ? 'POST' : 'GET',
     headers: { 'x-token': TOKEN, 'content-type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
+    signal: ms instanceof AbortSignal ? ms : ms && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined,
   }).then(function (r) {
     if (!r.ok) throw new Error(r.status);
     return r.json();
   });
 }
-// A button's call to ТЯГА: a failure is said under the links box, never swallowed (AGENTS.md).
-// ТЯГА gone: the "not responding" line; ТЯГА answered with an error: "That didn't work". The
-// caller gets {} then, so a .then() after it still runs (and refreshes the list). The next call
-// that works takes "That didn't work" away: it's no longer true.
-var FAILED = "That didn't work. Try again.";
-function act(path, body) {
+// The line under the field: what went wrong. One thing at a time; it goes when what it's about
+// changes: say('', why) clears only what was said for that reason. What to do next isn't said
+// here but in a bubble where the click was (tipNow). text: in English, it follows the language.
+var said = '', saidText = '', OFFLINE = 'ТЯГА is not responding. Start the program again.', FAILED = "That didn't work. Try again.";
+function say(text, why) {
+  var m = $('msg');
+  if (!text && why && said !== why) return;
+  said = text ? why || 'form' : '';
+  saidText = text || '';
+  if (m.textContent === T(saidText)) return;
+  glide(function () { m.textContent = T(saidText); });
+}
+// A call that didn't get an answer to use: ТЯГА answered with an error (a number), or not at all.
+// lost: a click never got there. When ТЯГА answers again, it's said that the click did nothing.
+var lost = false;
+function broke(e) { if (/^\d+$/.test(e && e.message)) say(FAILED, 'act'); else { lost = true; say(OFFLINE, 'offline'); } }
+// A button's call to ТЯГА: a failure is said, never swallowed (AGENTS.md). ТЯГА gone: the "not
+// responding" line; ТЯГА answered with an error: "That didn't work". The caller gets {} then, so a
+// .then() after it still runs (and refreshes the list). but: an error that's said somewhere else.
+function act(path, body, but) {
   return api(path, body).then(function (r) {
-    if ($('msg').textContent === T(FAILED)) $('msg').textContent = '';
-    return r;
-  }, function (e) {
-    $('msg').textContent = T(/^\d+$/.test(e && e.message) ? FAILED : OFFLINE);
-    return {};
-  });
+    say(r && r.error && !(but && but.test(r.error)) ? r.error : '', 'act');
+    return r || {};
+  }, function (e) { broke(e); return {}; });
 }
 
-// A switch made of several buttons: returns a function that gives the selected value.
-// With an argument it selects that value (used to restore the saved settings).
-function segmented(id, onChange) {
-  var value = $(id).querySelector('.on').dataset.v;
-  function pick(b) {
-    value = b.dataset.v;
-    $(id).querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
-    if (onChange) onChange(value);
-    save();
-  }
-  $(id).querySelectorAll('button').forEach(function (b) { b.onclick = function () { pick(b); }; });
-  return function (v) {
-    var b = v != null && $(id).querySelector('[data-v="' + v + '"]');
-    if (b) pick(b);
-    return value;
-  };
-}
-
-// Native title tooltips are slow and tiny: turn them into the styled data-tip bubbles.
-document.querySelectorAll('main [title]').forEach(function (e) {
-  e.dataset.tip = e.title;
-  e.removeAttribute('title');
-});
-
-// The ripple from where a control is pressed (transform and opacity only; gone in 0.6 s).
-var PRESS = '.seg button,.chip,.btn,.go,.tbtn,.wbtns button';
-addEventListener('pointerdown', function (e) {
-  var c = e.target.closest && e.target.closest(PRESS);
-  if (!c || e.button !== 0 || c.disabled || c.querySelector('input:disabled') || still()) return;
-  var r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  var d = 2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
-  var w = el('span', 'rip');
-  w.style.width = w.style.height = d + 'px';
-  w.style.left = x - d / 2 + 'px'; w.style.top = y - d / 2 + 'px';
-  c.append(w);
-  setTimeout(function () { w.remove(); }, 600);
-});
+// (one query, asked once: matchMedia every frame of the fishing line cost as much as drawing the fish)
+var REDUCE = matchMedia('(prefers-reduced-motion: reduce)');
+function still() { return REDUCE.matches; }
 
 // Hints: one bubble (#tip). It shows half a second after the mouse stops on something with a
-// hint, below it, or above when there's no room below (the window ends right under the first
-// card when the list is empty), and never past the window's edges. A click hides it.
-(function () {
-  var tip = $('tip'), on = null, timer = 0;
-  function hide() { clearTimeout(timer); on = null; tip.classList.remove('on'); }
-  function show(t) {
-    if (t.getAttribute('aria-expanded') === 'true') return; // its drop-down is open: the hint would cover it
-    var text = (t.dataset.tip || '').split('\n').map(T).join('\n');
+// hint, below it, or above when there's no room below, and never past the window's edges. A click
+// hides it; tipNow() says something at once, where the thing is (copied, a button that can't do
+// anything yet), for as long as it takes to read.
+var tipNow = (function () {
+  var tip = $('tip'), on = null, timer = 0, stay = 0;
+  function hide() { clearTimeout(timer); on = null; stay = 0; tip.classList.remove('on'); }
+  function show(t, text) {
+    if (!text && t.getAttribute('aria-expanded') === 'true') return; // its drop-down is open: the hint would cover it
+    text = text || (t.dataset.tip || '').split('\n').map(T).join('\n');
     if (!text || !t.isConnected || !t.getClientRects().length || getComputedStyle(t).pointerEvents === 'none') return; // gone meanwhile (✕ of a row that finished)
     tip.textContent = text;
-    var r = t.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 8;
+    var r = t.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 8, box = $('win').getBoundingClientRect();
     var below = r.bottom + gap + h <= innerHeight - 4;
-    var x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    var x = Math.max(box.left + 8, Math.min(box.right - w - 8, r.left + r.width / 2 - w / 2));
     var y = below ? r.bottom + gap : Math.max(4, r.top - gap - h);
-    tip.style.transition = 'none';
-    tip.style.transform = 'translate(' + x + 'px,' + (y + (below ? -4 : 4)) + 'px)';
-    void tip.offsetWidth;
-    tip.style.transition = '';
-    tip.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    tip.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
     tip.classList.add('on');
   }
-  addEventListener('mouseover', function (e) {
-    var t = e.target.closest && e.target.closest('[data-tip]');
-    if (t === on) return;
+  // Only for a pointer that has moved since the last click or key: what appears or changes under one
+  // at rest isn't being asked about.
+  var rest = false, atX = 0, atY = 0;
+  function press(e) { hide(); rest = true; if (e.clientX !== undefined) { atX = e.clientX; atY = e.clientY; } }
+  addEventListener('mousemove', function (e) { if (rest && Math.abs(e.clientX - atX) + Math.abs(e.clientY - atY) > 2) { rest = false; over(e); } atX = rest ? atX : e.clientX; atY = rest ? atY : e.clientY; });
+  addEventListener('mouseover', over);
+  function over(e) {
+    if (rest) return;
+    var t = e.target.closest && (e.target.closest('[data-tip]') || cutOff(e.target.closest('.name,.nums,.pvt,.pvm,.hn,.hm,.cn,.nt,.pvh>span')));
+    if (t === on || Date.now() < stay) return;
     hide();
     if (!t) return;
     on = t;
-    timer = setTimeout(function () { if (on === t) show(t); }, 500);
-  });
-  window.tipNow = function (t) { hide(); on = t; show(t); };
-  addEventListener('pointerdown', hide, true);
-  addEventListener('keydown', hide, true);
-  addEventListener('wheel', hide, { passive: true });
-  document.documentElement.addEventListener('mouseleave', hide);
+    timer = setTimeout(function () { if (on === t) show(t, t.dataset.tip ? '' : t.textContent); }, 500);
+  }
+  // A name that didn't fit: its hint is the whole of it.
+  function cutOff(t) { return t && (t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1) ? t : null; }
+  addEventListener('pointerdown', press, true);
+  addEventListener('keydown', press, true);
+  addEventListener('wheel', press, { passive: true });
+  document.documentElement.addEventListener('mouseleave', function () { if (Date.now() >= stay) hide(); });
+  return function (t, text) {
+    hide();
+    on = t;
+    show(t, text);
+    $('live').textContent = tip.textContent; // for a screen reader: the bubble alone isn't read out
+    var ms = Math.max(2200, 1200 + tip.textContent.length * 45); // as long as it takes to read
+    stay = Date.now() + ms;
+    timer = setTimeout(hide, ms);
+  };
 })();
+
+// Enter held down does one thing: held on a card's ×, it went on to the next card's as that one got
+// the focus, and took all of them away; held in the field, it added the link and downloaded it before
+// its card was seen.
+addEventListener('keydown', function (e) { if (e.repeat && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }, true);
 
 // A double-click on a button that goes away at the first click (the editor's ×, a drop-down's
 // item, ✕ on a row): the second click fell on whatever took its place (Copy file, the row under
@@ -281,96 +342,435 @@ addEventListener('pointerdown', function (e) {
   });
 })();
 
-// Elements with data-for="audio" / "video" are visible only in their mode.
-var mode = segmented('mode', function (m) {
-  document.querySelectorAll('[data-for]').forEach(function (e) { e.hidden = e.dataset.for !== m; });
-  if (window.state && window.render && state.jobs) render(); // the folder button names this mode's folder
-  // The preview too: what's offered depends on audio or video ("split into tracks" is audio's;
-  // it only appeared on the next redraw, a language switch moved the list by its height).
-  if (window.syncBoxes) syncBoxes(); else if (window.optLabels) optLabels();
-});
-var format = segmented('format', function () { closeFly(); optLabels(); });
-var quality = segmented('quality', function () { closeFly(); optLabels(); });
-// The switches that stay the same from link to link are remembered in this browser (audio
-// or video, the format, the quality, "for editing"). Storage may be unavailable (private
-// mode), then they just start from the defaults.
-var restoring = true;
-function save() {
-  if (restoring) return;
-  var s = { mode: mode(), format: format(), quality: quality(), edit: $('edit').checked };
-  try { localStorage.setItem('tyaga', JSON.stringify(s)); } catch (e) {}
-}
-function restore() {
+// ---------------------------------------------------------------------------
+//  The options: what every download is made with
+// ---------------------------------------------------------------------------
+
+var state = { jobs: [] }; // ТЯГА's last answer (/api/state)
+var opt = { mode: 'audio', format: 'mp3', quality: '1080' };
+// What stays the same from link to link is remembered in this browser. Storage may be unavailable
+// (private mode): then it starts from the defaults.
+(function () {
   var s = null;
   try { s = JSON.parse(localStorage.getItem('tyaga')); } catch (e) {}
-  if (s) {
-    mode(s.mode); format(s.format); quality(s.quality);
-    if (typeof s.edit === 'boolean') $('edit').checked = s.edit;
-  }
-  restoring = false;
+  if (!s) return;
+  if (s.mode === 'video' || s.mode === 'audio') opt.mode = s.mode;
+  if (s.format === 'mp3' || s.format === 'm4a') opt.format = s.format;
+  if (/^\d+$/.test(s.quality)) opt.quality = String(s.quality);
+})();
+function save() { try { localStorage.setItem('tyaga', JSON.stringify(opt)); } catch (e) {} }
+function setOpt(k, v) {
+  if (opt[k] === v) return;
+  opt[k] = v;
+  save();
+  renderOpts(); renderCards(); renderDest();
 }
-$('edit').addEventListener('change', save);
+$('mode').querySelectorAll('.pill').forEach(function (b) { b.onclick = function () { setOpt('mode', b.dataset.v); }; });
 
-// What each link is (inspect.go), and the options that go with it. Every link in the box
-// gets a line under it: its picture, its title, what's in it, and only the switches that make
-// sense for it, already set the sensible way:
-// - a video inside a playlist: "only this video" or "the whole playlist";
-// - audio of an album uploaded as one video (music with 3 chapters or more): split into
-//   tracks, on; other videos with chapters: offered, off;
-// - ads that SponsorBlock knows of: cut them, on; none known: nothing to switch;
-// - a whole playlist: as one file, off.
-// What's set by hand for a link stays (picks). The rest (format, quality, a fragment, for
-// editing) is under "More", for all the links.
-var facts = {}, picks = {}, pvRows = {}, lookT = 0, TIMES = ['cutFrom', 'cutTo'];
-function tr(en, ru) { return LANG === 'ru' ? ru : en; }
-function isListLink(l) { return /youtube\.com\/(playlist\?|@|channel\/|c\/|user\/)/.test(l); }
-// A link's preview fills in as fast as each part can be had: the picture at once (its address
-// is the video's id), the title and channel in a moment (YouTube's oEmbed, /api/peek), the rest
-// (length, chapters, qualities, ads) when yt-dlp has looked: that takes seconds, 2.5 of them
-// just for it to start. At most LOOKS of those at a time, in the order pasted: ten at once
-// made each slower and took every connection the page has to ТЯГА (the owner: it choked).
-var LOOKS = 4, looking = 0, toLook = [];
-function look(link) {
+// The qualities to choose from: what the videos above come in, all of them together; with nothing
+// known about them yet, the usual ones. 240p and 144p only when there's nothing better.
+var USUAL = [2160, 1440, 1080, 720, 480, 360];
+function heights() {
+  var seen = {}, all = [];
+  cards.forEach(function (c) { ((facts[c.link] || {}).heights || []).forEach(function (h) { if (!seen[h]) { seen[h] = 1; all.push(h); } }); });
+  if (!all.length) return USUAL;
+  all.sort(function (a, b) { return b - a; });
+  var fine = all.filter(function (h) { return h >= 360; });
+  return fine.length ? fine : all;
+}
+function known() { return cards.some(function (c) { return ((facts[c.link] || {}).heights || []).length; }); }
+function topHeight() { return known() ? heights()[0] : 0; }
+// A quality above what the videos have is Best for them, and only for them: the pick itself stays
+// for the next link (saving Best here lost it for good, and the next video came in 4K).
+function qualityShown() { var top = topHeight(); return top && +opt.quality >= top ? '0' : opt.quality; }
+function qName(h) { return h >= 4320 ? '8K' : h >= 2160 ? '4K' : h + 'p'; }
+function renderOpts() {
+  $('mode').querySelectorAll('.pill').forEach(function (b) { var on = b.dataset.v === opt.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  document.querySelectorAll('[data-for]').forEach(function (e) { e.hidden = e.dataset.for !== opt.mode; });
+  var q = qualityShown(), top = topHeight();
+  setText($('qualT'), q !== '0' ? qName(+q) : top ? qName(top) : T('Best'));
+  setText($('fmtT'), opt.format.toUpperCase());
+  $('qualB').setAttribute('aria-label', T('Video quality') + ': ' + $('qualT').textContent);
+  $('fmtB').setAttribute('aria-label', T('Audio format') + ': ' + $('fmtT').textContent);
+}
+// on: true or false in a menu where one of them is picked.
+function item(icon, name, small, on, run, two) {
+  var b = el('button', 'mi' + (on ? ' on' : '') + (two ? ' two' : ''));
+  b.type = 'button';
+  b.setAttribute('role', on === undefined ? 'menuitem' : 'menuitemradio');
+  if (on !== undefined) b.setAttribute('aria-checked', on);
+  b.innerHTML = on ? ic('check', 'tick') : icon ? ic(icon) : '';
+  if (two) { var s = el('span'); s.append(el('b', '', name), el('small', '', small)); b.append(s); }
+  else { b.append(el('b', '', name)); if (small) b.append(el('small', '', small)); }
+  b.onclick = run;
+  return b;
+}
+// Filled as they open, so the sizes are those of the links above at that moment.
+function fillQuality() {
+  var box = $('quality'), q = qualityShown(), hs = heights(), top = topHeight();
+  box.innerHTML = '';
+  var pick = function (v) { return function () { closeFly(); setOpt('quality', v); }; };
+  box.append(item('', top ? T('Best') + ', ' + qName(top) : T('Best'), sizeAt('0'), q === '0', pick('0')));
+  hs.forEach(function (h) { if (h !== top) box.append(item('', qName(h), sizeAt(String(h)), q === String(h), pick(String(h)))); });
+}
+function fillFormat() {
+  var box = $('format');
+  box.innerHTML = '';
+  [['mp3', 'Plays anywhere'], ['m4a', "YouTube's own sound, as it is"]].forEach(function (f) {
+    box.append(item('', f[0].toUpperCase(), T(f[1]), opt.format === f[0], function () { closeFly(); setOpt('format', f[0]); }, true));
+  });
+}
+// How big everything above comes out at that quality; '' when it isn't known for all of it.
+function sizeAt(q) {
+  var sum = 0;
+  if (!cards.length) return '';
+  for (var i = 0; i < cards.length; i++) {
+    var b = cardSize(cards[i], q);
+    if (!b) return '';
+    sum += b;
+  }
+  return sizeOf(sum);
+}
+function musicName() { return opt.mode === 'audio' ? state.musicName : state.videoName; }
+function renderDest() {
+  var name = state.picked && state.outName ? state.outName.split(' › ').pop() : T(opt.mode === 'audio' ? 'Music' : 'Videos');
+  setText($('destT'), name);
+  $('dest').dataset.tip = 'Where files go';
+  $('dest').setAttribute('aria-label', T('Where files go') + ': ' + name);
+  $('pick').hidden = !state.canPick;
+  $('std').hidden = !state.picked || !state.canPick;
+  var p = $('destP'), where = state.picked ? state.outName : musicName(), k = LANG + opt.mode + where + state.picked;
+  if (p.dataset.k === k) return;
+  p.dataset.k = k;
+  p.innerHTML = '';
+  if (state.picked) p.append(tr('Files go to ', 'Файлы — в папку '), el('b', '', state.outName || name), '.'); // the whole path: two folders may have one name
+  else p.append(tr('Audio goes to ', 'Звук — в папку '), el('b', '', T('Music')), tr(', video to ', ', видео — в папку '), el('b', '', T('Videos')), '.');
+}
+$('open').onclick = function () { closeFly(); act('/api/open', { text: opt.mode, lang: LANG }); };
+$('std').onclick = function () { closeFly(); act('/api/std', {}).then(function (r) { if (r.ok) note('Back to Music and Videos.'); refresh(); }); };
+$('pick').onclick = function () {
+  closeFly();
+  act('/api/folder', {}).then(function (r) { if (r.out) note('Downloads now go to ' + r.out + '.'); refresh(); });
+};
+
+// Drop-downs: one open at a time, under its button (above it when there's no room below), never
+// past the surface's sides. Only under a folded list the window grows for one: everywhere else
+// they're short enough for it, and over its bottom edge there's the clear margin.
+var flyOpen = null, FILL = { qualFly: fillQuality, fmtFly: fillFormat };
+function closeFly(now) {
+  if (!flyOpen) return;
+  var fly = flyOpen.fly, btn = flyOpen.btn, back = fly.contains(document.activeElement);
+  flyOpen = null;
+  btn.setAttribute('aria-expanded', 'false');
+  if (back && btn.isConnected) btn.focus({ preventScroll: true }); // picked by keyboard: the focus goes back to its button
+  clearTimeout(fly.closing);
+  var done = function () { fly.classList.remove('out'); fly.hidden = true; fitLater(); };
+  if (now || still()) return done();
+  fly.classList.add('out');
+  fly.closing = setTimeout(done, 110);
+}
+function flyItems(fly) { return [].filter.call(fly.querySelectorAll('button'), function (b) { return !b.hidden && !b.disabled && b.offsetParent; }); }
+function openFly(btn, fly, byKey, place) {
+  closeFly(true);
+  document.querySelectorAll('.fly.out').forEach(function (o) { clearTimeout(o.closing); o.classList.remove('out'); if (o !== fly) o.hidden = true; });
+  $('tip').classList.remove('on');
+  if (FILL[fly.id]) FILL[fly.id]();
+  fly.classList.remove('up');
+  fly.style.left = '';
+  fly.hidden = false;
+  if (place) place(fly); else {
+    // Inside the surface, 8 px from its sides. (Measured by layout: its rectangle is still scaled,
+    // it's opening.)
+    var box = $('win').getBoundingClientRect(), from = fly.offsetParent.getBoundingClientRect().left, x = from + fly.offsetLeft;
+    var to = Math.max(box.left + 8, Math.min(x, box.right - 8 - fly.offsetWidth));
+    if (Math.abs(to - x) > .5) fly.style.left = to - from + 'px';
+    // Lower than the window goes now (a folded list): it's made room for, below the surface
+    // everything is clear. No room on the screen either: it opens upwards.
+    var need = Math.ceil(btn.getBoundingClientRect().bottom + 6 + fly.offsetHeight + 8);
+    if (need > innerHeight && need > MAX_H) fly.classList.add('up'); else if (need > innerHeight) askHeight(need).catch(function () {});
+  }
+  btn.setAttribute('aria-expanded', 'true');
+  flyOpen = { btn: btn, fly: fly };
+  if (byKey) { var items = flyItems(fly); (fly.querySelector('button.on:not([hidden])') || items[0] || btn).focus(); }
+}
+[['qualB', 'qualFly'], ['fmtB', 'fmtFly'], ['dest', 'destMenu'], ['acct', 'acctFly']].forEach(function (p) {
+  $(p[0]).onclick = function (e) {
+    e.stopPropagation();
+    if (flyOpen && flyOpen.btn === this) closeFly(); else openFly(this, $(p[1]), e.detail === 0); // detail 0: Enter or Space
+  };
+});
+addEventListener('click', function (e) { if (flyOpen && !flyOpen.fly.contains(e.target)) closeFly(); });
+addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && flyOpen) { e.stopImmediatePropagation(); var b = flyOpen.btn; closeFly(); b.focus(); return; }
+  // As in a menu of any program: the arrows step through it, Home and End jump to its ends.
+  if (!flyOpen || !/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key)) return;
+  var items = flyItems(flyOpen.fly), i = items.indexOf(document.activeElement);
+  if (!items.length) return;
+  e.preventDefault();
+  i = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+  items[i].focus();
+}, true);
+// Tab past an open drop-down closes it. Only keyboard focus: a press on another one's button
+// focuses it before its click, and closing here would roll up the first instead of switching.
+addEventListener('focusin', function (e) {
+  if (flyOpen && !flyOpen.fly.contains(e.target) && e.target !== flyOpen.btn && e.target.matches(':focus-visible')) closeFly();
+});
+
+// ---------------------------------------------------------------------------
+//  Links
+// ---------------------------------------------------------------------------
+
+// A link cleaned of YouTube's share junk (?si=, &pp=…).
+function cleanLink(u) {
+  try {
+    var x = new URL(u);
+    ['si', 'pp', 'feature', 'fbclid', 'gclid', 'utm_source', 'utm_medium', 'utm_campaign', 'ab_channel'].forEach(function (k) { x.searchParams.delete(k); });
+    return x.toString().replace(/\?$/, '');
+  } catch (e) { return u; }
+}
+// Links in any text: with https:// or without it (youtube.com/…, vimeo.com/…, as people write them
+// in chats), without the comma or full stop after them. Links stuck together (one put at the end
+// or in the middle of another, or glued in a message) are split first: every http(s):// and every
+// YouTube address after a letter or digit starts a link of its own.
+var SITE = '(?:[a-z0-9-]+\\.)+(?:com|net|org|info|app|live|video|[a-z]{2})\\/[^\\s<>"\'«»]';
+var LINK = new RegExp('(?:https?:\\/\\/|(?<![\\w.@\\/-])(?=' + SITE + '))[^\\s<>"\'«»]+', 'gi');
+function linksIn(text) {
+  text = text.replace(/(?<=\S)(?=https?:\/\/)/gi, ' ').replace(/(?<=[\w-])(?=(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\/)/gi, ' ');
+  return (text.match(LINK) || []).map(function (l) {
+    l = l.replace(/[.,;:!?)\]*~|]+$/, '');
+    return cleanLink(/^https?:\/\//i.test(l) ? l : 'https://' + l);
+  });
+}
+// A YouTube link's video id and playlist id, however it's written (watch?v=, youtu.be/, shorts/,
+// live/), or '' for each.
+function ytIds(l) {
+  var v = /(?:[?&]v=|youtu\.be\/|\/(?:shorts|live|embed|watch|v)\/)([\w-]{11})/.exec(l), list = /[?&]list=([\w-]+)/.exec(l);
+  return { v: v ? v[1] : '', list: list ? list[1] : '' };
+}
+// The same video (or playlist) however its link is written: youtu.be/…, watch?v=…, shorts/…,
+// music.…, with or without extra bits. whole: a video inside a playlist taken as the playlist.
+function linkKey(l, whole) {
+  var id = ytIds(l);
+  return whole && id.list ? 'l:' + id.list : id.v ? 'v:' + id.v : id.list ? 'l:' + id.list : l;
+}
+function isYouTube(l) { return /^https?:\/\/([\w-]+\.)*(youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(l); }
+// YouTube's own page of search results: the words that were searched for.
+function searchPage(l) {
+  try { var u = new URL(l); return isYouTube(l) && /^\/(results|search)\/?$/.test(u.pathname) && (u.searchParams.get('search_query') || u.searchParams.get('q')) || ''; } catch (e) { return ''; }
+}
+function isListLink(l) { var id = ytIds(l); return /(?:youtube\.com|youtu\.be)\/(playlist\?|@|channel\/|c\/|user\/)/.test(l) || isYouTube(l) && !!id.list && !id.v; }
+// A video's link cut off in the middle: no id where one should be, or not all 11 letters of it.
+// (What else a link may be is ТЯГА's to say: links.go.)
+function cutShort(l) {
+  var id = ytIds(l), m = /^https?:\/\/(?:[\w-]+\.)*(?:youtube\.com\/watch|youtu\.be)\/?([^?#]*)/.exec(l);
+  return !!m && !id.v && !id.list && /^[\w-]{0,10}$/.test(m[1]);
+}
+// The time a YouTube link starts at (?t=90, t=90s, t=1m30s, t=1h2m3s, start=90), in seconds.
+function linkStart(link) {
+  var t = '';
+  try { var u = new URL(link); t = u.searchParams.get('t') || u.searchParams.get('start') || ''; } catch (e) { return 0; }
+  if (/^\d+s?$/.test(t)) return parseInt(t, 10);
+  var m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(t);
+  return t && m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+}
+
+// What each link is (inspect.go). It's known piece by piece: the picture at once (its address is
+// the video's id), the title and channel in a moment (YouTube's oEmbed, /api/peek), the rest
+// (length, chapters, qualities, ads) when yt-dlp has looked: that takes seconds, 2.5 of them just
+// for it to start. At most LOOKS of those at a time, in the order added: ten at once made each
+// slower and took every connection the page has to ТЯГА (the owner: it choked).
+var facts = {}, LOOKS = 4, looking = 0, toLook = [], looks = {}; // looks: what ends the waiting for a link's answer
+function look(link, again) {
   var was = facts[link];
-  if (was && was.dropped) { delete was.dropped; toLook.push(link); nextLook(); return; } // pasted again: looked up after all
-  if (was) return;
-  facts[link] = { looking: true, id: ytIds(link).v };
-  api('/api/peek', { text: link }).then(function (p) {
-    var f = facts[link];
-    if (!f || !f.looking || !p.title) return;
-    f.title = p.title; f.channel = p.channel;
-    syncBoxes();
-  }, function () {});
+  if (was && was.dropped) { delete was.dropped; if (!was.title) peek(link); toLook.push(link); nextLook(); return; } // added again: looked up after all
+  if (was && !(again && (was.failed || was.stop))) return; // (what couldn't be downloaded then may be fine by now)
+  facts[link] = { looking: true, id: ytIds(link).v, title: was && was.title, channel: was && was.channel };
+  peek(link);
   toLook.push(link);
   nextLook();
 }
+// One title at a time: ten at once took every connection the page has to ТЯГА, and with YouTube slow
+// to answer the window and Download waited for all of them.
+var toPeek = [], peeking = false;
+function peek(link) { toPeek.push(link); nextPeek(); }
+function nextPeek() {
+  if (peeking || !toPeek.length) return;
+  var link = toPeek.shift(), f = facts[link], next = function () { peeking = false; nextPeek(); };
+  if (!f || f.title || f.dropped) return nextPeek(); // removed meanwhile, or looked at already
+  peeking = true;
+  api('/api/peek', { text: link }, 6000).then(function (p) {
+    var f = facts[link];
+    if (!f || f.title || !p.title) return;
+    f.title = p.title; f.channel = p.channel;
+    learned();
+  }).then(next, next);
+}
 function nextLook() {
-  while (looking < LOOKS && toLook.length) (function (link) {
+  while (state.ready !== false && looking < LOOKS && toLook.length) (function (link) {
     looking++;
-    var done = function (f) { looking--; facts[link] = f; syncBoxes(); nextLook(); };
-    var failed = function () { var was = facts[link] || {}; done({ failed: true, id: was.id, title: was.title, channel: was.channel }); }; // what the preview had stays
-    api('/api/inspect', { text: link }).then(function (f) { if (f.error) failed(); else done(f); }, failed);
+    var stop = looks[link] = new AbortController();
+    setTimeout(function () { var f = facts[link]; if (f && f.looking && !f.dropped) { f.slow = true; learned(true); } }, 5000);
+    api('/api/inspect', { text: link }, stop.signal).then(function (f) {
+      looking--; delete looks[link];
+      // ТЯГА isn't ready yet (the first start): looked at again as soon as it is (render).
+      if (f.error === 'not ready') { toLook.unshift(link); state.ready = false; return; }
+      facts[link] = f.error ? failed(link) : f.stop ? keepShown(link, f) : f;
+      var past = cards.filter(function (c) { return c.link === link && fitPart(c); })[0];
+      learned(true); nextLook();
+      if (cards.some(function (c) { return c.link === link && plan(c).stop; })) $('live').textContent = (f.title || shortLink(link)) + ': ' + T(f.stop); // for a screen reader: Download leaves it out
+      if (past) tipNow(past.el.t, tr('The video is only ' + clockOf(f.duration) + ' long', 'Видео длится всего ' + clockOf(f.duration)));
+    }, function () { looking--; if (!stop.signal.aborted) { delete looks[link]; facts[link] = failed(link); learned(true); } nextLook(); });
   })(toLook.shift());
 }
-function plan(link, m) {
-  var f = facts[link] || { looking: true }, p = picks[link] || {}, audio = (m || mode()) === 'audio';
-  var kind = f.kind || (isListLink(link) ? 'list' : /[?&]list=/.test(link) ? 'inlist' : 'video');
+// What the card had stays when the look brings less: YouTube names a video it then won't give
+// without a sign-in.
+function keepShown(link, f) { var was = facts[link] || {}; ['id', 'title', 'channel', 'duration'].forEach(function (k) { f[k] = f[k] || was[k]; }); return f; }
+function failed(link) { return keepShown(link, { failed: true }); }
+// Something was found out about a link. A few cards show it at once; with many, what comes within a
+// tenth of a second is shown together: each time all of them are measured, and a hundred links kept
+// the window busy for seconds.
+var learnedT = 0, learnedSlide = false;
+function learned(slide) {
+  if (cards.length <= 10) return changed(slide);
+  learnedSlide = learnedSlide || !!slide;
+  if (!learnedT) learnedT = setTimeout(function () { var s = learnedSlide; learnedT = 0; learnedSlide = false; changed(s); }, 100);
+}
+// slide: what changed may make a card taller (a second row of options), so it's one move.
+function changed(slide) { if (slide) glide(changed); else { renderOpts(); renderCards(); } }
+
+// ---------------------------------------------------------------------------
+//  What's about to be downloaded: a card for each link
+// ---------------------------------------------------------------------------
+
+// Every card has its link and what was picked on it (p); what isn't picked is what suits the
+// video (plan). Changes are kept as steps, so Ctrl+Z brings back a card that was removed, and the
+// cards that have just gone to download.
+var cards = [], cardN = 0, past = [], future = [];
+function snap() { return cards.map(function (c) { return { n: c.n, link: c.link, p: JSON.parse(JSON.stringify(c.p)) }; }); }
+// (A step that changed nothing isn't one: Ctrl+Z seemed dead after a click into a time.)
+function step() { var s = snap(); future = []; if (alike(s, past[past.length - 1])) return; past.push(s); if (past.length > 60) past.shift(); }
+function alike(a, b) { return !!b && !b.text && JSON.stringify(a) === JSON.stringify(b); }
+// One step for a run of small changes made by one control: the arrows on a handle, the letters
+// typed into a time.
+function stepOnce(e) { if (e.mark && e.mark === past[past.length - 1]) return; step(); e.mark = past[past.length - 1]; }
+function undoStep(back) {
+  var from = back ? past : future, now = snap(), s;
+  do s = from.pop(); while (alike(now, s));
+  if (!s) return false;
+  (back ? future : past).push(now);
+  // The cards that are still there stay the same ones, so what's open in them goes on working.
+  setCards(s.map(function (x) { var c = cards.filter(function (y) { return y.n === x.n; })[0]; if (!c) return x; c.p = x.p; c.link = x.link; return c; }));
+  if (s.text && !$('links').value) { $('links').value = s.text; renderField(); } // the words the × took
+  return true;
+}
+function setCards(list) {
+  glide(function () {
+    var were = cards, on = function (cs, l) { return cs.some(function (c) { return c.link === l; }); };
+    cards = list;
+    // A card that's gone isn't looked up any more: thirty links pasted and removed kept the next
+    // one waiting for all of them. (One that went to download is no longer among those that were.)
+    drop(function (l) { return on(were, l) && !on(cards, l); }, true);
+    cards.forEach(function (c) { look(c.link); fitPart(c); });
+    renderCards(); renderOpts(); renderField();
+  }, !list.length);
+}
+// These links aren't looked up any more. going: nor is the answer waited for where one is being looked
+// at (ТЯГА finishes that look and keeps the answer, in case the link comes back).
+function drop(which, going) {
+  toLook = toLook.filter(function (l) { if (!which(l)) return true; if (facts[l]) facts[l].dropped = true; return false; });
+  if (going) Object.keys(looks).filter(which).forEach(function (l) { looks[l].abort(); delete looks[l]; facts[l].dropped = true; });
+}
+// Adds links as cards: the same video isn't added twice (its card is shown instead). A card for a
+// piece of a video doesn't count: the next one may be another piece of it.
+function addLinks(links) {
+  var keys = {}, fresh = [], twice = null, bad = '', more = false;
+  cards.forEach(function (c) { if (!c.p.from && !c.p.to) keys[linkKey(c.link)] = c; });
+  links.forEach(function (l) {
+    if (cutShort(l)) { bad = 'This link is cut short: copy it again.'; return; }
+    var k = linkKey(l);
+    if (keys[k]) {
+      twice = keys[k];
+      // The same video, this time out of a playlist: its card takes this link, and offers the playlist.
+      if (ytIds(l).list && !ytIds(twice.link).list) {
+        if (!more) step();
+        more = true;
+        var was = facts[twice.link] || {}, old = twice.link;
+        twice.link = l;
+        drop(function (x) { return x === old; }, true);
+        look(l);
+        ['title', 'channel', 'duration'].forEach(function (k) { if (!facts[l][k]) facts[l][k] = was[k]; });
+      } else look(twice.link, true);
+      return;
+    }
+    keys[k] = { n: ++cardN, link: l, p: {} };
+    look(l, true);
+    fresh.push(keys[k]);
+  });
+  if (fresh.length) {
+    step();
+    // Words left in the field (a search that found nothing useful) go: the next step is Download now,
+    // for the button and for Enter. Ctrl+Z brings them back.
+    if (fieldDoes() === 'find') { past[past.length - 1].text = $('links').value; $('links').value = ''; }
+    glide(function () { closeFound(true); setCards(cards.concat(fresh)); });
+  }
+  else if (more) changed(true);
+  say(bad);
+  if (fresh.length) reveal(fresh[fresh.length - 1]);
+  else if (twice && twice.el) { reveal(twice); tipNow(twice.el.t, T('Already above')); }
+  return fresh.length;
+}
+// Scrolls the cards so that this one is seen whole. (Not scrollIntoView: that scrolls every box
+// around it too, the zone that is growing at that moment among them.)
+function reveal(c) {
+  requestAnimationFrame(function () {
+    var L = $('pv').list, b = c.el && c.el.box;
+    if (!L || !b || !b.isConnected) return;
+    var top = b.offsetTop, low = top + b.offsetHeight - L.clientHeight, to = top < L.scrollTop ? top : low > L.scrollTop ? Math.min(top, low) : -1;
+    if (to >= 0) L.scrollTo({ top: to, behavior: still() ? 'auto' : 'smooth' });
+  });
+}
+function dropCard(c) {
+  step();
+  setCards(cards.filter(function (x) { return x.n !== c.n; }));
+  if (!cards.length) $('links').focus();
+}
+
+// What a link comes down as: what was picked on its card, and what suits it otherwise:
+// - a video inside a playlist: only this video, or the whole playlist;
+// - audio of an album uploaded as one video (music with 3 chapters or more): split into tracks,
+//   on; other videos with chapters: offered, off;
+// - ads that SponsorBlock knows of: cut them, on; none known: nothing to switch;
+// - a playlist: all of it, each video in a file of its own.
+function plan(c, m) {
+  var f = facts[c.link] || { looking: true }, p = c.p, audio = (m || opt.mode) === 'audio';
+  var kind = f.kind || (isListLink(c.link) ? 'list' : /[?&]list=/.test(c.link) ? 'inlist' : 'video');
   var o = { kind: kind, whole: kind === 'list' || (kind === 'inlist' && !!p.whole) };
   var junk = audio && f.offtopic >= 20; // music: talking and intros SponsorBlock knows of
-  o.canSplit = audio && !o.whole && f.chapters >= 2;
-  o.split = o.canSplit && (p.split !== undefined ? p.split : !!(f.music && f.chapters >= 3));
-  o.canAds = !o.whole && (f.ads > 0 || junk);
+  // It can't be downloaded: said on the card, Download leaves it out. (Of a video in a playlist only the
+  // video itself; the rest of the playlist may be fine.)
+  o.stop = f.stop && (kind === 'list' || !o.whole) ? f.stop : '';
+  o.part = !o.whole && !!(p.from || p.to);
+  o.from = o.part ? p.from || 0 : 0; o.to = o.part ? p.to || 0 : 0; // seconds; 0: the video's own start or end
+  o.canSplit = audio && !o.whole && !o.part && f.chapters >= 2;
+  o.album = o.canSplit && !!f.music && f.chapters >= 3; // its chapters are tracks; a talk's or a lesson's are only chapters
+  o.split = o.canSplit && (p.split !== undefined ? p.split : o.album);
+  o.canAds = o.whole ? !f.looking && !o.stop : !o.part && (f.ads > 0 || junk); // (a playlist: known only as its videos download)
   // Not known (still looking, couldn't look, a playlist): cutting stays on, it only cuts what's known.
-  o.sponsors = o.canAds ? (p.sponsors !== undefined ? p.sponsors : true) : !(f.ads === 0 && !junk);
-  o.canMerge = o.whole;
-  o.merge = o.whole && !!p.merge;
-  // Which of a playlist's videos: all of them unless some were unticked (trkChip). items: the rest,
-  // as yt-dlp's --playlist-items takes them ("1-3,5"); empty when it's all of them.
-  var n = o.whole && f.entries ? f.entries.length : 0;
+  // A fragment is taken as it is (buildArgs).
+  o.sponsors = !o.part && (p.sponsors !== undefined ? p.sponsors : o.canAds || !(f.ads === 0));
+  o.canMerge = o.whole && !o.stop && f.listCount !== 1; // (one video is one file anyway)
+  o.merge = o.canMerge && !!p.merge;
+  // Which of a playlist's videos: all of them unless some were unticked. items: the rest, as
+  // yt-dlp's --playlist-items takes them ("1-3,5"); empty when it's all of them.
+  // The private and deleted ones aren't there to pick, and don't count.
+  var n = o.whole && f.entries ? f.entries.length : 0, gone = [];
+  if (n) f.entries.forEach(function (e, i) { if (e.gone) gone.push(i + 1); });
   o.canPick = n >= 2;
   o.off = o.canPick && p.off ? p.off : [];
-  o.picked = n - o.off.length;
-  o.items = o.off.length ? pickRanges(n, o.off) : '';
+  o.gone = gone.length;
+  o.all = n - gone.length;
+  o.picked = o.all - o.off.length;
+  o.items = o.off.length ? pickRanges(n, o.off.concat(gone)) : '';
   return o;
 }
 function pickRanges(n, off) {
@@ -382,444 +782,299 @@ function pickRanges(n, off) {
   }
   return out.join(',');
 }
-function clockOf(s) { s = Math.round(s || 0); var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + pad(m) : m) + ':' + pad(s % 60); }
-function plural(n, one, few, many) { var a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; }
-function pvFacts(f, o) {
-  if (f.looking) return tr('Looking at the link…', 'Смотрю, что за ссылка…');
-  if (f.failed) return tr("Couldn't look it up: it'll download with the usual settings", 'Не вышло посмотреть: скачаю с обычными настройками');
-  var bits = [], b = pvSize(f, o);
-  if (b) bits.push(sizeText(b));
-  if (o.kind === 'list') bits.push(tr('Playlist · ' + f.listCount + ' videos', 'Плейлист · ' + f.listCount + ' видео'));
-  else {
-    if (f.duration && !f.id) bits.push(clockOf(f.duration)); // (with a picture, the length is on it)
-    if (f.chapters >= 2) bits.push(tr(f.chapters + ' chapters', f.chapters + ' ' + plural(f.chapters, 'глава', 'главы', 'глав')));
-    if (f.ads > 0) bits.push(tr(f.ads + (f.ads === 1 ? ' ad' : ' ads') + ' inside', f.ads + ' ' + plural(f.ads, 'рекламная вставка', 'рекламные вставки', 'рекламных вставок')));
-  }
-  return bits.join(' · ');
+// How long the file will be, in seconds (0: not known).
+function cardTime(c, o) {
+  var f = facts[c.link] || {}, d = f.duration || 0;
+  if (o.whole) return (f.entries || []).reduce(function (a, e, i) { return a + (o.off.indexOf(i + 1) < 0 && e.dur || 0); }, 0);
+  if (o.part && d) return (o.to || d) - o.from;
+  if (!d) return o.part && o.to ? o.to - o.from : 0;
+  return d;
 }
-// How big the file will be, from what yt-dlp says of the video's formats (size.go) and what's
-// picked: audio or video, the format, the quality, for editing; a fragment is that part of it, cut
-// ads take their length off. 0: not known (a whole playlist is looked at only as a list).
-function pvSize(f, o) {
-  var s = f.sizes, d = f.duration;
-  if (!s || !d || o.whole) return 0;
-  var audio = mode() === 'audio', b = s[audio ? (format() === 'mp3' ? 'mp3' : 'm4a') : ($('edit').checked ? 'e' : 'v') + qualityShown()];
+// How big it will be, from what yt-dlp says of the video's formats (size.go) and what's picked; a
+// piece is that share of it, ads that are cut take their length off. 0: not known.
+function cardSize(c, q) {
+  var f = facts[c.link] || {}, s = f.sizes, d = f.duration, o = plan(c), audio = opt.mode === 'audio';
+  if (o.stop || !s || !d || o.whole) return 0;
+  var b = audio ? s[opt.format] : s['v' + q] || s.v0;
   if (!b) return 0;
-  if (cutOn() && linksIn($('links').value).length === 1) { var e = trimEnds(d); return b * (e[1] - e[0]) / d; }
+  if (o.part) return b * cardTime(c, o) / d;
   if (o.sponsors) b *= Math.max(0, d - (f.adsSec || 0) - (audio && f.offtopic || 0)) / d;
   return b;
 }
-// "≈ 48 MB", "≈ 4.2 MB", "≈ 1.3 GB" (MB as yt-dlp counts them, 1024 × 1024).
-function sizeText(b) {
-  var mb = b / 1048576;
-  return '≈ ' + Tnums(mb >= 1000 ? (mb / 1024).toFixed(1) + ' GB' : (mb >= 10 ? Math.round(mb) : mb.toFixed(1)) + ' MB');
+function set(c, k, v) { step(); c.p[k] = v; changed(true); }
+
+function trackWord(n) { return opt.mode === 'audio' ? tr(n === 1 ? 'track' : 'tracks', plural(n, 'трек', 'трека', 'треков')) : tr(n === 1 ? 'video' : 'videos', 'видео'); }
+// How many are taken from a list: "31", or "500+" when not even YouTube says how many there are.
+function listLong(f, o) { return o.canPick ? String(o.picked) : f.listCount ? f.listCount + (f.listMore ? '+' : '') : ''; }
+var UNKNOWN = 'No details, but you can still try to download it'; // (whether it can be, nobody knows)
+function meta(c, o) {
+  var f = facts[c.link] || { looking: true }, bits = [];
+  if (o.stop) return T(f.stop);
+  if (o.whole) {
+    var n = o.canPick ? o.picked : f.listCount;
+    if (n && f.mix) bits.push(tr('First ' + n + ' ' + trackWord(n) + ' of the mix', 'Первые ' + n + ' ' + trackWord(n) + ' микса'));
+    else if (n) bits.push(listLong(f, o) + ' ' + trackWord(n) + (o.gone && !o.off.length ? tr(', ' + o.gone + ' unavailable', ', ' + o.gone + ' ' + plural(o.gone, 'недоступен', 'недоступны', 'недоступны')) : ''));
+    else if (o.canPick) bits.push(T('Nothing picked')); // (the line stays: without it the list below jumped under the pointer)
+    var t = cardTime(c, o);
+    if (t) bits.push(clockOf(t));
+  } else {
+    if (f.channel) bits.push(iso(f.channel));
+    var b = cardSize(c, qualityShown());
+    if (b) bits.push(sizeText(b));
+  }
+  if (f.failed) {
+    var no = T(c.many ? 'No details' : UNKNOWN); // (in a list of cards the hint has the rest)
+    bits.push(bits.length ? no.charAt(0).toLowerCase() + no.slice(1) : no);
+  }
+  else if (f.looking) {
+    if (state.ready === false) bits.push(bits.length ? tr('more once ТЯГА is ready', 'остальное чуть позже') : tr('More once ТЯГА is ready', 'Подробности чуть позже'));
+    else if (f.slow) return T('Still looking. You can download without waiting.');
+    else bits.push(bits.length ? tr('looking…', 'смотрю…') : T('Looking at the link…'));
+  }
+  return bits.join(' · ');
 }
-// The sizes follow the switches (the quality, the format, the fragment's handles) as they change.
-function pvSizes() {
-  Object.keys(pvRows).forEach(function (l) { var f = facts[l]; if (f) setText(pvRows[l].f, pvFacts(f, plan(l))); });
-}
-// A switch in a preview line: a chip, on or off.
-function pvChip(on, text, tip, flip) {
-  var b = el('button', 'chip' + (on ? ' on' : ''));
+
+function chip(cls, icon, text, tip, run) {
+  var b = el('button', 'chip' + (cls ? ' ' + cls : ''));
   b.type = 'button';
-  b.setAttribute('aria-pressed', on);
+  if (icon) b.innerHTML = ic(icon);
   b.append(el('span', '', text));
   if (tip) b.dataset.tip = tip;
-  b.onclick = flip;
+  if (run) b.onclick = run;
   return b;
 }
-var ICON = {
-  queued: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
-  // Failed: ТЯГА's fish, belly up, RIP (what the fishing line showed when it happened).
-  error: '<svg viewBox="0 0 24 24"><g transform="translate(12.5 14.5) scale(1 -1)"><ellipse rx="5.6" ry="4.8"/><path d="M-4.2 0L-8.2-4.1Q-7.2 0-8.2 4.1Z"/><circle cx="3.2" cy="-1.4" r=".6" fill="currentColor"/></g><text x="12" y="6.4" text-anchor="middle" font-size="5.2" font-weight="700" fill="currentColor" stroke="none" font-family="system-ui,sans-serif">RIP</text></svg>',
-  cancelled: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9 9l6 6M15 9l-6 6"/></svg>',
-  audio: '<svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>',
-  video: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>',
-  list: '<svg viewBox="0 0 24 24"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M17 13.5v6l4.5-3z"/></svg>',
-  retry: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5"/></svg>',
-  folder: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
-  cancel: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-  copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
-  user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.3 3.9-5 7-5s5.8 1.7 7 5"/></svg>',
-  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-  edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>',
-  // The states, all in one style: a circle with what it means inside.
-  sDone: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16.2 9.5"/></svg>',
-  sFailed: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/></svg>',
-  sQueued: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>',
-  sCancelled: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 15.5l7-7"/></svg>',
-  sDownloading: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v8M8.5 12.5l3.5 3.5 3.5-3.5"/></svg>',
-  sWaiting: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>',
-  sFinishing: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>',
-};
-function renderPv() {
-  var links = linksIn($('links').value), box = $('pv'), seen = {};
-  // Looked up once the box is still for a moment: typing a link by hand doesn't look up every half of it.
-  clearTimeout(lookT);
-  if (links.some(function (l) { return !facts[l]; })) lookT = setTimeout(function () { linksIn($('links').value).forEach(look); }, 400);
-  links.forEach(function (link, i) {
-    var f = facts[link] || { looking: true }, o = plan(link), r = pvRows[link];
-    seen[link] = 1;
-    if (!r) {
-      r = pvRows[link] = { el: el('div', 'pvi'), pic: el('div', 'pvp'), t: el('div', 'pvt'), ch: el('div', 'pvch'), f: el('div', 'pvf'), c: el('div', 'pvc'), k: el('div', 'trkp') };
-      var b = el('div', 'pvb');
-      b.append(r.t, r.ch, r.f, r.c);
-      r.el.append(r.pic, b, r.k);
-    }
-    if (box.children[i] !== r.el) box.insertBefore(r.el, box.children[i] || null);
-    var key = JSON.stringify([LANG, mode(), f, o, $('cutFrom').value, links.length]);
-    if (r.key === key) return;
-    r.key = key;
-    r.el.classList.toggle('looking', !!f.looking);
-    var pic = f.id && o.kind !== 'list' ? 'https://i.ytimg.com/vi/' + f.id + '/mqdefault.jpg' : '';
-    var icon = o.kind === 'list' ? 'list' : mode() === 'audio' ? 'audio' : 'video';
-    if (r.picSrc !== pic || r.icon !== icon) {
-      r.picSrc = pic; r.icon = icon;
-      r.pic.innerHTML = ICON[icon];
-      if (pic) { var im = new Image(); im.onload = function () { if (r.picSrc === pic) { r.pic.innerHTML = ''; r.pic.append(im); if (r.durT) r.pic.append(el('i', '', r.durT)); } }; im.src = pic; }
-    }
-    // its length on the picture, like YouTube
-    r.durT = o.kind !== 'list' && f.duration ? clockOf(f.duration) : '';
-    var di = r.pic.querySelector('i');
-    if (r.durT && r.pic.querySelector('img')) { if (!di) r.pic.append(di = el('i')); setText(di, r.durT); } else if (di) di.remove();
-    // The channel's name alone: a grey person in front of it read as a missing picture (the owner).
-    r.ch.innerHTML = '';
-    if (f.channel && o.kind !== 'list') r.ch.append(el('span', '', f.channel));
-    r.ch.hidden = !r.ch.firstChild;
-    setText(r.t, o.kind === 'list' ? (f.listTitle || link) : (f.title || link.replace(/^https?:\/\/(www\.)?/, '')));
-    setText(r.f, pvFacts(f, o));
-    r.c.innerHTML = '';
-    var set = function (k, v) { picks[link] = picks[link] || {}; picks[link][k] = v; syncBoxes(); };
-    if (o.kind === 'inlist' && !f.looking) {
-      var seg = el('div', 'seg pvseg');
-      [[false, tr('Only this video', 'Только это видео')], [true, tr('Whole playlist · ' + f.listCount, 'Весь плейлист · ' + f.listCount)]].forEach(function (c) {
-        var b = el('button', o.whole === c[0] ? 'on' : '', c[1]);
-        b.type = 'button';
-        b.onclick = function () { set('whole', c[0]); };
-        seg.append(b);
-      });
-      r.c.append(seg);
-    }
-    if (o.canPick) r.c.append(trkChip(link, f, o, r));
-    if (o.canSplit) r.c.append(pvChip(o.split, tr('Split into ' + f.chapters + ' tracks', 'Разбить на ' + f.chapters + ' ' + plural(f.chapters, 'трек', 'трека', 'треков')),
-      'Split into tracks by chapters', function () { set('split', !o.split); }));
-    if (o.canAds) r.c.append(pvChip(o.sponsors, f.ads > 0 ? tr('Cut the ads (' + clockOf(f.adsSec) + ')', 'Вырезать рекламу (' + clockOf(f.adsSec) + ')')
-      : tr('Cut the non-music parts (' + clockOf(f.offtopic) + ')', 'Вырезать не-музыку (' + clockOf(f.offtopic) + ')'),
-      'Cut ads marked by SponsorBlock', function () { set('sponsors', !o.sponsors); }));
-    if (o.canMerge) r.c.append(pvChip(o.merge, tr('As one file', 'Одним файлом'), 'Join into one file with chapters', function () { set('merge', !o.merge); }));
-    // A link with a time in it (YouTube's Share → "Start at"): the fragment starts there, said
-    // here and switched off in one click.
-    var ls = links.length === 1 && !o.whole ? linkStart(link) : 0;
-    if (ls > 0) r.c.append(pvChip($('cutFrom').value === clockOf(ls), tr('From ' + clockOf(ls) + ', as in the link', 'С ' + clockOf(ls) + ', как в ссылке'),
-      'The link starts there. Off: from the beginning', function () {
-        $('cutFrom').value = $('cutFrom').value === clockOf(ls) ? '' : clockOf(ls);
-        optLabels(); renderPv();
-      }));
-    // The row of switches keeps its place in both modes when the other mode has some ("split into
-    // tracks" is audio's): switching audio and video never changes the window's height (rule 1b).
-    if (!o.canPick && r.open) trkOpen(link, false, true);
-    if (r.open) trkSync(link);
-    var oo = plan(link, mode() === 'audio' ? 'video' : 'audio');
-    r.c.hidden = !r.c.firstChild && !(oo.canSplit || oo.canAds);
-    r.c.style.minHeight = !r.c.firstChild && !r.c.hidden ? '28px' : '';
-  });
-  Object.keys(pvRows).forEach(function (l) { if (!seen[l]) { pvRows[l].el.remove(); delete pvRows[l]; } });
-  box.hidden = !links.length;
-  if (links.length) endFoldPv();
-  trkHold();
-  capPv();
-  $('empty').hidden = !!links.length || !document.body.classList.contains('solo');
+function sw(on, icon, text, tip, run) { var b = chip(on ? 'on' : '', on ? 'check' : icon, text, tip, run); b.setAttribute('aria-pressed', on); return b; }
+function partName(c, o) {
+  var f = facts[c.link] || {}, d = f.duration || 0, ch = chapterOf(f, o.from, o.to || d);
+  return ch ? ch.title : clockOf(o.from) + '–' + (o.to || d ? clockOf(o.to || d) : '…');
 }
-// A playlist's videos, to untick the ones not wanted (the owner). "All tracks ▾" comes first in
-// its preview's row, "As one file" right after it (both about this playlist; pushed to the row's
-// end it left a hole between them), and opens the list right under the preview, inside it: it
-// stays with its playlist however many links there are, and the previews' box scrolls as it does
-// anyway. Six rows in sight, the rest scroll. Ticking redraws the chip;
-// the list itself stays as it is (and where it's scrolled to).
-function trkChip(link, f, o, r) {
-  var n = f.entries.length, b = el('button', 'chip pick' + (o.picked < n ? ' on' : ''));
-  b.type = 'button';
-  b.setAttribute('aria-expanded', !!r.open);
-  // One width whatever it says, in either language and mode: a new count never moves or wraps the row.
-  var words = el('span', 'tw');
-  words.append(el('span', '', o.picked < n ? tr(o.picked + ' of ' + n, o.picked + ' из ' + n) : mode() === 'audio' ? tr('All tracks', 'Все треки') : tr('All videos', 'Все видео')));
-  ['All tracks', 'Все треки', 'All videos', 'Все видео', n + ' of ' + n, n + ' из ' + n].forEach(function (t) { words.append(el('span', 'ghost', t)); });
-  b.append(words);
-  b.insertAdjacentHTML('beforeend', '<svg class="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>');
-  b.dataset.tip = 'Pick what to download from the playlist';
-  b.onclick = function () { trkOpen(link, !pvRows[link].open); };
-  return b;
-}
-function trkName(e) {
-  return e.title === '[Private video]' ? tr('Private video', 'Закрытое видео') : e.title === '[Deleted video]' ? tr('Deleted video', 'Удалённое видео') : e.title || '—';
-}
-// The list's rows, built when it first opens (and again if the playlist was looked at again).
-function trkFill(link, r) {
-  var es = facts[link].entries, inner = el('div', 'trkin'), head = el('div', 'fh'), list = el('div', 'trks');
-  r.kFor = es;
-  var all = el('button', 'lnk tw');
-  all.type = 'button';
-  all.append(el('span'), el('span', 'ghost'));
-  all.onclick = function () { var off = (picks[link] || {}).off || []; trkSet(link, off.length ? [] : es.map(function (e, i) { return i + 1; })); };
-  head.append(el('b', 'trv'), all);
-  es.forEach(function (e, i) {
-    var b = el('button', 'trk' + (e.gone ? ' gone' : ''));
-    b.type = 'button';
-    b.append(el('i', 'ck'), el('span', 'tn', i + 1), el('span', 'cn', trkName(e)), el('span', 'ct', e.dur ? clockOf(e.dur) : ''));
-    b.onclick = function () {
-      var off = ((picks[link] || {}).off || []).slice(), k = off.indexOf(i + 1);
-      if (k < 0) off.push(i + 1); else off.splice(k, 1);
-      trkSet(link, off.sort(function (a, z) { return a - z; }));
-    };
-    list.append(b);
-  });
-  // The arrows step through the rows, as in a list.
-  list.addEventListener('keydown', function (e) {
-    if (!/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key)) return;
-    var rows = [].slice.call(list.children), i = rows.indexOf(document.activeElement);
-    e.preventDefault();
-    i = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
-    rows[i].focus();
-  });
-  inner.append(head, list);
-  r.k.innerHTML = '';
-  r.k.append(inner);
-  trkSync(link);
-}
-function trkSet(link, off) {
-  picks[link] = picks[link] || {};
-  picks[link].off = off;
-  syncBoxes();
-}
-// The rows' ticks and the header's words, from picks.
-function trkSync(link) {
-  var r = pvRows[link], f = facts[link];
-  if (!r || !f || !f.entries || r.kFor !== f.entries) return;
-  var off = (picks[link] || {}).off || [], n = f.entries.length;
-  r.k.querySelectorAll('.trk').forEach(function (b, i) { var on = off.indexOf(i + 1) < 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-  setText(r.k.querySelector('.trv'), tr(n - off.length + ' of ' + n + ' picked', 'Выбрано ' + (n - off.length) + ' из ' + n));
-  var sw = r.k.querySelectorAll('.lnk>span'), none = !off.length;
-  setText(sw[0], none ? tr('Untick all', 'Снять все') : tr('Tick all', 'Выбрать все'));
-  setText(sw[1], none ? tr('Tick all', 'Выбрать все') : tr('Untick all', 'Снять все'));
-}
-// Opens and closes by sliding (0.2 s); the window grows at once and shrinks once it's closed.
-function trkOpen(link, on, now) {
-  var r = pvRows[link], f = facts[link];
-  if (!r || !!r.open === on) return;
-  r.open = on;
-  if (on && r.kFor !== f.entries) trkFill(link, r);
-  var chip = r.c.querySelector('.chip.pick');
-  if (chip) chip.setAttribute('aria-expanded', on);
-  clearTimeout(r.kT);
-  var done = function () { r.k.classList.remove('moving'); trkHold(); capPv(); fitLater(); };
-  trkHold(on);
-  if (now || still()) { r.k.classList.toggle('open', on); return done(); }
-  r.k.classList.add('moving');
-  void r.k.offsetHeight;
-  r.k.classList.toggle('open', on);
-  capPv();
-  r.kT = setTimeout(done, 230);
-}
-// With nothing in the list the preview sits in the middle of its area; a list opening under it
-// would push it up as the area outgrows its least height. While one is open (or sliding) the
-// preview is held where it was, and goes back to the middle once none is.
-function trkHold(opening) {
-  var area = $('area'), held = !!area.style.paddingTop;
-  if (opening && !held && document.body.classList.contains('solo')) {
-    var top = $('pv').offsetTop;
-    area.style.justifyContent = 'flex-start';
-    area.style.paddingTop = top + 'px';
-  } else if (!opening && held && !$('pv').querySelector('.trkp.open,.trkp.moving')) area.style.justifyContent = area.style.paddingTop = '';
-}
-// Three previews in sight at most and the top of the fourth, so it's plain there are more: the
-// rest scroll inside the box (the owner: ten links made the window as tall as the screen, and
-// "and 4 more" hid them). Every link gets its preview, scrolled to.
-function capPv() {
-  var box = $('pv'), it = box.querySelectorAll('.pvi');
-  var cap = it.length > 3 && !box.hidden ? Math.ceil(it[2].offsetTop + it[2].offsetHeight - it[0].offsetTop + 30) + 'px' : '';
-  if (box.style.maxHeight !== cap) { box.style.maxHeight = cap; fitLater(); }
-}
-// The drop-downs follow the links: a fragment is for one video; the qualities are the ones
-// that video has (the rest hidden).
-// The time a YouTube link starts at: ?t=90, t=90s, t=1m30s, t=1h2m3s (or start=90), in seconds.
-var fromLink = {};
-function linkStart(link) {
-  var t = '';
-  try { var u = new URL(link); t = u.searchParams.get('t') || u.searchParams.get('start') || ''; } catch (e) { return 0; }
-  if (/^\d+s?$/.test(t)) return parseInt(t, 10);
-  var m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(t);
-  return t && m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
-}
-function cutOn() { return TIMES.some(function (id) { return $(id).value !== ''; }); }
-function topHeight() {
-  var links = linksIn($('links').value), f = links.length === 1 && facts[links[0]];
-  return f && f.heights && f.heights.length ? f.heights[0] : 0;
-}
-function syncBoxes() {
-  var links = linksIn($('links').value), one = links.length === 1 ? plan(links[0]) : null;
-  var canCut = !!(one && !one.whole); // a part of one video: no link, nothing to cut (the owner)
-  // Several links: Fragment stays where it is, greyed out (it vanishing made the buttons after it jump).
-  $('cutB').setAttribute('aria-disabled', !canCut); // (not disabled: its hint still shows under the mouse)
-  $('cutB').dataset.canCut = canCut ? '1' : '';
-  if (!canCut && flyOpen && flyOpen.btn === $('cutB')) closeFly();
-  if (!canCut && cutOn()) TIMES.forEach(function (id) { $(id).value = ''; });
-  // A link with a time in it starts the fragment there, once (cleared by hand, it stays cleared).
-  if (one && canCut) {
-    var ls = linkStart(links[0]);
-    if (ls > 0 && !fromLink[links[0]]) { fromLink[links[0]] = true; if (!cutOn()) $('cutFrom').value = clockOf(ls); }
+function chapterOf(f, a, z) { return (f.parts || []).filter(function (p) { return Math.abs(p.start - a) < 1.5 && Math.abs(p.end - z) < 1.5; })[0]; }
+function fillChips(c, f, o) {
+  // A playlist's options come together, once it has been looked at: when some were there from the
+  // start, the ones that came later took their places, and a click got another option (rule 1c).
+  var box = c.el.c, chips = [], wait = !!f.looking && o.kind !== 'video';
+  if (o.kind === 'inlist' && !wait) {
+    // (as many as there are to download: the private and deleted ones are named in the card's line)
+    var seg = el('div', 'pvseg'), all = f.entries ? f.entries.filter(function (e) { return !e.gone; }).length : f.listCount;
+    [[false, T('This video')], [true, f.mix ? tr('First ' + f.listCount + ' of the mix', 'Первые ' + f.listCount + ' из микса') : tr('Whole playlist', 'Плейлист') + (all ? ', ' + all + (f.listMore ? '+' : '') : '')]].forEach(function (x) {
+      var b = chip(o.whole === x[0] ? 'on' : '', '', x[1], '', function () { if (o.whole !== x[0]) { openPanel(c, ''); set(c, 'whole', x[0]); } });
+      b.setAttribute('aria-pressed', o.whole === x[0]);
+      seg.append(b);
+    });
+    chips.push(seg);
   }
-  var top = topHeight(), shown = qualityShown();
-  document.querySelectorAll('#quality button').forEach(function (b) {
-    var h = +b.dataset.v;
-    // Only what this video has (the owner: greyed-out ones were noise); with no link, several or
-    // a playlist nothing is known, so all of them.
-    b.hidden = !!(top && h && h > top);
-    b.classList.toggle('on', b.dataset.v === shown);
-  });
-  optLabels();
-  renderPv();
-}
-// The quality as this video gets it: one picked higher than the video goes shows as Best (that's
-// what it downloads: the best up to the pick), but stays picked and saved for the next video.
-// Saving Best here lost the pick for good, and the next video came in 4K.
-function qualityShown() {
-  var q = quality(), top = topHeight();
-  return top && +q > top ? '0' : q;
-}
-// What each drop-down shows: what's picked now.
-function optLabels() {
-  var q = qualityShown(), top = topHeight();
-  setText($('qualT'), q === '0' ? T('Best') : q + 'p'); // narrow: the short word
-  setText($('qBest'), T('Best') + (top ? ' (' + top + 'p)' : ''));
-  setText($('fmtT'), format() === 'mp3' ? 'MP3' : T('Original'));
-  // The icons alone (the owner): the picked value is in the hint. They look the same whatever is
-  // picked (lighting up a changed one was tried in build 15: the owner said no).
-  $('qualB').dataset.tip = 'Video quality\n' + (q === '0' ? 'Best' : q + 'p');
-  $('fmtB').dataset.tip = 'Audio format\n' + (format() === 'mp3' ? 'MP3' : 'Original');
-  var on = cutOn(), lk = linksIn($('links').value), ff = lk.length === 1 && facts[lk[0]], dur = ff && ff.duration ? Math.round(ff.duration) : 0;
-  $('cutTo').placeholder = dur ? clockOf(dur) : '–';
-  $('cutOff').hidden = !cutOn(); // nothing to reset until a part is set
-  renderChaps(ff && ff.parts && ff.parts.length >= 2 ? ff.parts : [], dur);
-  renderTrim(dur);
-  $('cutB').classList.toggle('on', on);
-  var part = (timeOf('cutFrom') || '0:00') + '–' + (timeOf('cutTo') || (dur ? clockOf(dur) : '…'));
-  setText($('cutT'), on ? part : T('Fragment'));
-  $('cutB').dataset.tip = !$('cutB').dataset.canCut ? (linksIn($('links').value).length ? 'A fragment is for one video at a time' : 'Paste a link to a video first')
-    : on ? 'Only a part of it' + '\n' + part : 'Download only part of the video';
-  $('editB').setAttribute('aria-pressed', $('edit').checked);
-  // In audio it stays in its place, greyed out (hidden, it left a hole in the row: build 19);
-  // it says why in its hint. Nothing moves when switching.
-  var vid = mode() === 'video';
-  $('editB').setAttribute('aria-disabled', vid ? 'false' : 'true');
-  // Above 1080p YouTube has no H.264: the quality picked wins, in VP9 (videoCodec in jobs.go).
-  $('editB').dataset.tip = !vid ? 'For editing: only for video' : $('edit').checked && +q > 1080 ? 'For editing above 1080p: YouTube has no H.264 there, it comes in VP9 + AAC. Not every editor opens VP9' : 'For editing: H.264 + AAC, opens in any editor. Up to 1080p: above that YouTube has only VP9';
-  if (!vid) $('editB').setAttribute('aria-pressed', 'false');
-  pvSizes();
-}
-// Drop-downs: one open at a time; under the button, or above it when there's no room below in
-// the window (the window never grows for one); at the right edge they open leftwards.
-var flyOpen = null;
-// Closing rolls it back up into its button (0.1 s), then it's hidden and the card's clip closes;
-// going straight to another drop-down (now = true) hides it at once, as menus do.
-function closeFly(now) {
-  if (!flyOpen) return;
-  var fly = flyOpen.fly, btn = flyOpen.btn, card = document.querySelector('.card.form');
-  btn.setAttribute('aria-expanded', 'false');
-  flyOpen = null;
-  // Picked from it by keyboard: the focus goes back to its button, not to nowhere.
-  if (fly.contains(document.activeElement)) btn.focus();
-  var done = function () { fly.classList.remove('out'); fly.hidden = true; if (!flyOpen) card.style.clipPath = ''; };
-  clearTimeout(fly.closing);
-  if (now || still()) return done();
-  fly.classList.add('out');
-  fly.closing = setTimeout(done, 110);
-}
-// Over the list, the top card is clipped at its bottom edge (its shadow would darken the list's
-// top). An open drop-down hangs out of it: the clip opens only where the drop-down is, so the
-// card's shadow still doesn't fall on the list (turning the clip off darkened the seam).
-function clipFor(fly) {
-  var card = document.querySelector('.card.form');
-  if ($('jobsCard').hidden) return;
-  var c = card.getBoundingClientRect(), f = fly.getBoundingClientRect();
-  var H = c.height, l = f.left - c.left - 14, r = f.right - c.left + 14, b = f.bottom - c.top + 34;
-  if (b <= H) return;
-  card.style.clipPath = 'polygon(-40px -40px,' + (c.width + 40) + 'px -40px,' + (c.width + 40) + 'px ' + H + 'px,' + r + 'px ' + H + 'px,' + r + 'px ' + b + 'px,' + l + 'px ' + b + 'px,' + l + 'px ' + H + 'px,-40px ' + H + 'px)';
-}
-// The items of a list drop-down (quality, format, the folder menu) that can be stepped through.
-function flyItems(fly) { return [].filter.call(fly.querySelectorAll('button'), function (b) { return !b.hidden && !b.disabled && b.offsetParent; }); }
-function openFly(btn, fly, byKey) {
-  closeFly(true);
-  // One at a time: another one still rolling up goes at once (as going straight to it does).
-  document.querySelectorAll('.opts .fly.out').forEach(function (o) { if (o !== fly) { clearTimeout(o.closing); o.classList.remove('out'); o.hidden = true; } });
-  $('tip').classList.remove('on');
-  clearTimeout(fly.closing); // opened again while rolling up: it unrolls from where it is
-  if (fly.classList.contains('out')) { fly.classList.remove('out'); fly.style.animation = 'none'; void fly.offsetWidth; fly.style.animation = ''; }
-  fly.classList.remove('up', 'end');
-  fly.style.left = '';
-  fly.hidden = false;
-  // The picked chapter in view (the list shows three at a time).
-  var lit = fly.querySelector('.chap.on');
-  if (lit) lit.parentNode.scrollTop = lit.offsetTop - lit.parentNode.offsetTop - 6;
-  var r = fly.getBoundingClientRect(), b = btn.getBoundingClientRect();
-  // Its right edge: the card's (the window may be wider than the card, and a drop-down sticking
-  // out of the card's side looked broken in a narrow window).
-  var edge = Math.min(innerWidth, document.querySelector('.card.form').getBoundingClientRect().right) - 8;
-  if (r.right > edge) {
-    fly.classList.add('end');
-    // A narrow window: neither under its left edge nor its right one fits. Pull it in from the right.
-    if (fly.getBoundingClientRect().left < 8) { fly.classList.remove('end'); fly.style.left = (edge - r.width - r.left) + 'px'; }
+  if (o.canPick) {
+    var n = o.all, pick = chip(o.picked < n ? 'on' : '', '', o.picked < n ? tr(o.picked + ' of ' + n, o.picked + ' из ' + n) : opt.mode === 'audio' ? tr('All tracks', 'Все треки') : tr('All videos', 'Все видео'), 'Pick what to download', function () { openPanel(c, c.open === 'trk' ? '' : 'trk'); });
+    // As wide with either of its words, so a tick below doesn't move what's beside it.
+    pick.querySelector('span').className = 'wide';
+    pick.querySelector('span').dataset.w = o.picked < n ? opt.mode === 'audio' ? tr('All tracks', 'Все треки') : tr('All videos', 'Все видео') : tr(n + ' of ' + n, n + ' из ' + n);
+    pick.insertAdjacentHTML('beforeend', ic('chev', 'chev'));
+    pick.setAttribute('aria-expanded', c.open === 'trk');
+    pick.dataset.k = 'trk';
+    chips.push(pick);
   }
-  // Where ТЯГА's window really ends: under its last card (a browser's page may go on further).
-  var cards = [].filter.call(document.querySelectorAll('main>.card'), function (c) { return !c.hidden && c.offsetParent; });
-  var bottom = Math.min(innerHeight, cards.length ? cards[cards.length - 1].getBoundingClientRect().bottom : innerHeight);
-  if (r.bottom > bottom - 12 && b.top - r.height - 8 >= 4) fly.classList.add('up');
-  clipFor(fly);
-  btn.setAttribute('aria-expanded', 'true');
-  flyOpen = { btn: btn, fly: fly };
-  var first = fly.querySelector('input,button.on,button:not(:disabled)');
-  if (first && fly.id === 'cutFly') first.focus();
-  // Opened by keyboard: the focus on what's picked (or the first item), so the arrows work.
-  else if (byKey) { var items = flyItems(fly); (fly.querySelector('button.on:not([hidden])') || items[0] || btn).focus(); }
+  if (o.canMerge && !wait) chips.push(sw(o.merge, 'join', T('As one file'), 'One file with chapters', function () { set(c, 'merge', !o.merge); }));
+  // The link has a time in it (YouTube's Share → "Start at"): offered, not assumed, so it's a
+  // question (a value on a button is what's set). The fragment opens with its start there.
+  var ls = o.whole || o.stop || o.part || c.open === 'cut' ? 0 : linkStart(c.link);
+  if (f.duration && ls >= f.duration - 1) ls = 0;
+  c.el.cut.hidden = !c.many || o.whole || !!o.stop || o.part || ls > 0;
+  c.el.cut.setAttribute('aria-expanded', c.open === 'cut');
+  if (!o.whole && !o.stop && !wait && (!c.many || o.part || ls > 0)) {
+    var cut = chip(o.part ? 'on' : '', 'cut', o.part ? partName(c, o) : ls > 0 ? tr('Only from ' + clockOf(ls) + '?', 'Только с ' + clockOf(ls) + '?') : T('Fragment'), o.part ? '' : ls > 0 ? 'The link starts there' : 'Download only a part of it', function () {
+      if (ls > 0) setPart(c, ls, 0, true);
+      openPanel(c, c.open === 'cut' ? '' : 'cut');
+    });
+    cut.setAttribute('aria-expanded', c.open === 'cut');
+    cut.dataset.k = 'cut';
+    if (o.part) {
+      cut.querySelector('span').dir = 'auto'; // (a chapter's name)
+      cut.setAttribute('aria-label', T('Fragment') + ': ' + partName(c, o));
+      var pair = el('div', 'pvseg'), x = chip('on chipx', '', '', 'The whole of it', function () { setPart(c, 0, 0, true); });
+      x.innerHTML = ic('x');
+      x.setAttribute('aria-label', T('The whole of it'));
+      pair.append(cut, x);
+      chips.push(pair);
+    } else chips.push(cut);
+  }
+  if (o.canSplit) chips.push(sw(o.split, 'split', tr('Split into ' + f.chapters + (o.album ? ' tracks' : ' chapters'), 'Разбить на ' + f.chapters + ' ' + (o.album ? plural(f.chapters, 'трек', 'трека', 'треков') : plural(f.chapters, 'главу', 'главы', 'глав'))), 'A file for each chapter', function () { set(c, 'split', !o.split); }));
+  // From sound the talking goes along with the ads: the time is of both, and the hint says what of what.
+  var ads = f.ads > 0 && f.adsSec || 0, talk = opt.mode === 'audio' && f.offtopic || 0;
+  if (o.canAds) chips.push(sw(o.sponsors, 'noads',
+    o.whole ? T('Without ads') : T(f.ads > 0 ? 'Without ads' : 'Only the music') + ', −' + clockOf(ads + talk),
+    !o.whole && ads && talk ? tr('Cut out the ads (' + clockOf(ads) + ') and the talking (' + clockOf(talk) + ') people marked in SponsorBlock', 'Вырезать рекламу (' + clockOf(ads) + ') и разговоры (' + clockOf(talk) + '), которые отметили люди в SponsorBlock') :
+      o.whole || f.ads > 0 ? 'Cut out the ads people marked in SponsorBlock' : 'Cut out the talking people marked in SponsorBlock', function () { set(c, 'sponsors', !o.sponsors); }));
+  // Rebuilt chip by chip only where something changed: the focus and what's under the pointer stay.
+  chips.forEach(function (n, i) {
+    var was = box.children[i];
+    if (was && was.outerHTML === n.outerHTML) { was.onclick = n.onclick; if (n.classList.contains('pvseg')) [].forEach.call(was.children, function (b, k) { b.onclick = n.children[k].onclick; }); return; }
+    if (was) { n.style.animation = 'none'; [].forEach.call(n.children, function (k) { k.style.animation = 'none'; }); was.replaceWith(n); } else box.append(n);
+  });
+  while (box.children.length > chips.length) box.lastChild.remove();
+  box.classList.toggle('wait', wait); // (their room is kept)
+  box.classList.toggle('up', o.kind === 'video'); // Fragment is there before the look: what doesn't fit beside it goes over it
+  // Two rows of them leave room for one line of the title (the hint has all of it): the card, and
+  // the window with it, stays as tall.
+  c.el.box.classList.toggle('tight', !c.many && box.offsetHeight > 45);
 }
-[['qualB', 'qualFly'], ['fmtB', 'fmtFly'], ['cutB', 'cutFly'], ['dest', 'destMenu']].forEach(function (p) {
-  $(p[0]).onclick = function (e) {
-    e.stopPropagation();
-    if (this.getAttribute('aria-disabled') === 'true') return;
-    if (flyOpen && flyOpen.btn === $(p[0])) closeFly(); else openFly($(p[0]), $(p[1]), e.detail === 0); // detail 0: Enter or Space
-  };
-});
-addEventListener('click', function (e) { if (flyOpen && !flyOpen.fly.contains(e.target)) closeFly(); });
-addEventListener('keydown', function (e) {
-  if (e.key === 'Escape' && flyOpen) { var b = flyOpen.btn; closeFly(); b.focus(); return; }
-  // In a list drop-down, as in a Windows menu: the arrows step through it, Home and End jump to
-  // its ends (the fragment's has fields and a slider of its own, the arrows are theirs).
-  if (!flyOpen || flyOpen.fly.id === 'cutFly' || !/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key)) return;
-  var items = flyItems(flyOpen.fly), i = items.indexOf(document.activeElement);
-  if (!items.length) return;
-  e.preventDefault();
-  i = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1
-    : i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-  items[i].focus();
-});
-// The focus leaves an open drop-down by keyboard (Tab past it): it closes, as a click elsewhere
-// does. Only keyboard focus (:focus-visible): a press on another drop-down's button focuses it
-// before its click, and closing here would roll the first one up instead of switching at once.
+function makeCard(c) {
+  var e = c.el = { box: el('div', 'pvi'), p: el('div', 'pvp'), b: el('div', 'pvb'), t: title('div', 'pvt'), m: el('div', 'pvm'), c: el('div', 'pvc') };
+  e.x = button('ibtn pvx', 'x', 'Remove', function () { dropCard(c); });
+  // With several cards the fragment is a button beside the ×: its word on every row was noise.
+  e.cut = button('ibtn pvcut', 'cut', 'Download only a part of it');
+  var words = el('div', 'pvw'); // the title and the line under it: in a narrow window beside the picture, the options below both
+  words.append(e.t, e.m);
+  e.b.append(words, e.c);
+  e.box.append(e.p, e.b, e.cut, e.x);
+  e.box.setAttribute('role', 'group'); // named by its title (renderCards)
+  return e;
+}
+function setPic(c, f, o) {
+  var e = c.el, stack = o.whole, id = o.kind === 'list' ? (f.entries || []).reduce(function (a, x) { return a || (!x.gone && x.id) || ''; }, '') : f.id;
+  var src = id && isYouTube(c.link) ? 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' : /^https:/.test(f.thumb) ? f.thumb : '', k = stack + src + (src ? '' : opt.mode); // another site's own
+  if (e.picK !== k) {
+    e.picK = k;
+    e.p.classList.toggle('stack', stack);
+    e.p.innerHTML = '';
+    var pic = stack ? el('div', 'pic') : e.p;
+    if (stack) e.p.append(pic);
+    pic.insertAdjacentHTML('beforeend', ic(opt.mode === 'audio' ? 'audio' : 'video', 'big'));
+    if (src) { var im = new Image(); im.alt = ''; im.onload = function () { if (im.naturalWidth !== 120) im.classList.add('ok'); }; im.src = src; pic.append(im); } // 120 px wide: YouTube's grey stand-in for a picture that's gone
+    e.d = null;
+  }
+  // Its length on the picture, as on YouTube; a playlist: how many.
+  var d = f.live ? T('Live') : o.whole ? listLong(f, o) : cardTime(c, o) ? clockOf(cardTime(c, o)) : '';
+  if (!d) { if (e.d) { e.d.remove(); e.d = null; } return; }
+  if (!e.d) { e.d = el('span', 'dur'); e.p.append(e.d); }
+  e.d.classList.toggle('live', !!f.live);
+  if (e.dT !== String(d) + stack) { e.dT = String(d) + stack; e.d.textContent = d; if (stack) e.d.insertAdjacentHTML('afterbegin', ic('split')); }
+}
+function renderCards() {
+  renderAcct(); // a card that asks to sign in brings the header's account button with it
+  var box = $('pv'), L = box.list || box.appendChild(box.list = el('div', 'pvl')), many = cards.length > 1;
+  box.classList.toggle('many', many);
+  if (many && !box.head) {
+    box.head = el('div', 'pvh');
+    box.headT = el('span');
+    box.headX = el('button', 'lnk');
+    box.headX.append(el('span', '', T('Remove all')));
+    box.headX.type = 'button';
+    box.headX.onclick = function () { step(); setCards([]); $('links').focus(); };
+    box.head.append(box.headT, el('span', 'sp'), box.headX);
+    box.prepend(box.head);
+  } else if (!many && box.head) { box.head.remove(); box.head = null; }
+  // The cards that left go first: moving the others past them would start their fading in over.
+  [].slice.call(L.children).forEach(function (n) { if (!cards.some(function (c) { return (c.el || (box.els || {})[c.n] || {}).box === n; })) n.remove(); });
+  var needed = cards.filter(function (c) { return needsIn((facts[c.link] || {}).stop); })[0];
+  cards.forEach(function (c, i) {
+    var f = facts[c.link] || { looking: true }, o = plan(c);
+    if (!c.el) { var old = (box.els || {})[c.n]; if (old) c.el = old; else makeCard(c); }
+    var e = c.el, at = L.children[i];
+    c.many = many;
+    e.x.onclick = function () { dropCard(c); };
+    e.cut.onclick = function () { openPanel(c, c.open === 'cut' ? '' : 'cut'); };
+    if (at !== e.box) L.insertBefore(e.box, at || null);
+    var key = JSON.stringify([LANG, opt, f, o, c.open, many, state.ready, (state.login || {}).in, (state.login || {}).can, needsIn(f.stop) && !going() && needed === c]);
+    if (e.key === key) return;
+    e.key = key;
+    setPic(c, f, o);
+    setText(e.t, (o.whole ? f.listTitle : f.title) || shortLink(c.link));
+    e.box.setAttribute('aria-label', e.t.textContent);
+    setText(e.m, meta(c, o));
+    e.m.classList.toggle('bad', !!o.stop);
+    e.m.classList.toggle('full', !!f.failed && !many);
+    if (f.failed && many) e.m.dataset.tip = UNKNOWN; else delete e.m.dataset.tip;
+    fillChips(c, f, o);
+    if (needsIn(f.stop) && (state.login || {}).can && !(state.login || {}).in) {
+      if (!e.c.querySelector('.signin')) e.c.append(chip('on signin', 'user', T('Sign in'), '', signIn));
+      // The next step, when nothing here downloads without it (on one card: one solid button at a time).
+      e.c.querySelector('.signin').classList.toggle('solid', !going() && needed === c);
+    }
+    if (c.open === 'trk' && !o.canPick || c.open === 'cut' && (o.whole || o.stop)) openPanel(c, '', true);
+    if (c.open === 'cut' && e.cutK !== cutKey(c)) cutGrow(c); else if (c.open === 'cut') cutSync(c); else if (c.open === 'trk') trkSync(c);
+  });
+  box.els = {};
+  cards.forEach(function (c) { box.els[c.n] = c.el; });
+  if (many) headLine(box);
+  box.hidden = !cards.length || found.open;
+  zones();
+  renderGo();
+  mend();
+}
+// The keyboard's place. A button that has the focus often goes away with what it did (a card
+// removed, the × of a download that has stopped): the focus would fall to the top of the window and
+// the next Tab start from there. It goes to what took the button's place, or to its neighbour.
+var place = null;
 addEventListener('focusin', function (e) {
-  if (flyOpen && !flyOpen.fly.contains(e.target) && e.target !== flyOpen.btn && e.target.matches(':focus-visible')) closeFly();
+  var t = e.target, home = flyOpen && flyOpen.fly.contains(t) ? flyOpen.btn : t; // a menu's item: where its menu came from
+  place = null;
+  if (!t.matches(':focus-visible')) return;
+  var card = cards.filter(function (c) { return c.el && c.el.box.contains(home); })[0], row = home.closest('.job');
+  place = { e: t, card: card, row: row, at: card ? cards.indexOf(card) : row ? [].indexOf.call($('list').children, row) : 0, head: !!home.closest('.lbar'), was: home.closest('.cutp,.pvcut,[data-k=cut],.chipx') ? 'cut' : home.closest('.trkp,[data-k=trk]') ? 'trk' : home.closest('.pvseg') ? 'seg' : home.matches('.chip') ? 'chip' : '', i: home.matches('.chip') ? [].indexOf.call(home.parentNode.children, home) : 0 };
 });
-addEventListener('resize', function () { closeFly(true); optLabels(); });
-$('editB').onclick = function () { if (this.getAttribute('aria-disabled') === 'true') return; $('edit').checked = !$('edit').checked; $('edit').dispatchEvent(new Event('change')); };
-$('cutOff').onclick = function () { TIMES.forEach(function (id) { $(id).value = ''; }); optLabels(); closeFly(); };
-$('edit').addEventListener('change', optLabels);
-$('links').addEventListener('input', syncBoxes);
-restore();
-syncBoxes();
+addEventListener('pointerdown', function () { place = null; }, true);
+function onScreen(e) { return !!e && e.isConnected && !e.closest('.bye,.win:not(.bare) .empty') && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; }
+function mend() {
+  var p = place, A = document.activeElement;
+  if (!p || flyOpen || A && A !== document.body && onScreen(A)) return;
+  var some = [];
+  if (p.card) {
+    var c = cards.indexOf(p.card) >= 0 ? p.card : null, next = cards[Math.min(p.at, cards.length - 1)];
+    if (c) some.push(p.was === 'seg' ? c.el.c.querySelector('.pvseg .on') : p.was === 'cut' || p.was === 'trk' ? c.el.c.querySelector('[data-k=' + p.was + ']') : p.was === 'chip' ? c.el.c.children[p.i] : null, p.was === 'cut' ? c.el.cut : null, c.el.c.querySelector('.chip'), c.el.x);
+    else if (next) some.push(next.el.x);
+  } else if (p.row) {
+    var L = [].filter.call($('list').children, function (e) { return !e.classList.contains('bye'); });
+    if (L.indexOf(p.row) >= 0) { if (!(some[0] = p.row.querySelector('.acts:not(.soon) button'))) return; } // its last moment: the buttons are about to come
+    else some.push((L[Math.min(p.at, L.length - 1)] || document).querySelector('.acts button'), document.querySelector('.inote:not(.out) button'));
+  } else if (p.head) some.push(document.querySelector('.inote:not(.out) button'), $('lchev'));
+  some.push($('links'));
+  some.filter(onScreen)[0].focus({ preventScroll: true });
+}
+// What the two zones of the window hold: nothing at all (bare: the hook over the water), what's
+// about to be downloaded, the list.
+function zones() {
+  var up = cards.length > 0 || found.open, down = (state.jobs || []).length > 0;
+  $('area').classList.toggle('has', up);
+  $('win').classList.toggle('list', down);
+  $('win').classList.toggle('bare', !up && !down);
+}
+// Several: how many, how long, how big all of it is.
+function headLine(box) {
+  var t = 0, b = 0, all = true, sizes = true;
+  cards.forEach(function (c) { var o = plan(c); if (o.stop) return; var x = cardTime(c, o), y = cardSize(c, qualityShown()); if (!x) all = false; if (!y) sizes = false; t += x; b += y; });
+  var n = cards.length, single = cards.every(function (c) { return isYouTube(c.link) && !plan(c).whole; }), k = LANG + n + single + '|' + (all ? t : '') + '|' + (sizes ? b : '');
+  setText(box.headX.firstChild, T('Remove all'));
+  if (box.headK === k && box.headT.firstChild) return;
+  box.headK = k;
+  box.headT.innerHTML = '';
+  box.headT.append(el('b', '', n + ' ' + (single ? tr('videos', 'видео') : tr('links', plural(n, 'ссылка', 'ссылки', 'ссылок')))));
+  var rest = [all && t ? clockOf(t) : '', sizes && b ? sizeText(b) : ''].filter(Boolean).join(' · ');
+  if (rest) box.headT.append(' · ' + rest);
+}
 
-// Fragment times: one field each (the owner: four counters made the drop-down big). "1:30",
-// "1:02:03", or digits alone: up to two are seconds ("90" = 1:30), more end in the seconds
-// ("130" = 1:30). Written back as a clock when the field is left or Enter is pressed;
-// arrows step a second, Shift + arrow ten.
-function pad(n) { return (n < 10 ? '0' : '') + n; }
+// What opens inside a card: the fragment, the playlist's videos. One at a time in a card.
+function openPanel(c, what, inGlide) {
+  if ((c.open || '') === what) return;
+  var run = function () {
+    if (what && !inGlide) cards.forEach(function (x) { if (x !== c && x.open) openPanel(x, '', true); }); // in the same move: the surface goes from one height to the other
+    c.open = what;
+    if (c.el.panel) { c.el.panel.remove(); c.el.panel = null; }
+    if (what) {
+      c.el.panel = el('div', what === 'cut' ? 'cutp' : 'trkp');
+      c.el.box.append(c.el.panel);
+      if (what === 'cut') cutFill(c); else trkFill(c);
+      c.el.panel.classList.add('comein');
+    }
+    if (!inGlide) renderCards();
+  };
+  if (inGlide) return run();
+  glide(run);
+  if (what) reveal(c);
+}
+
+// The fragment: two times to type ("1:30", "1:02:03", or digits alone: up to two are seconds, more
+// end in the seconds, "130" = 1:30), a strip with two handles when the length is known, and the
+// video's chapters: one click takes one.
 function secsOf(v) {
   v = String(v || '').trim().replace(/[.,;\s]+/g, ':');
   if (!v) return null;
@@ -827,266 +1082,529 @@ function secsOf(v) {
   if (!/^\d+(:\d{1,2}){1,2}$/.test(v)) return NaN;
   return v.split(':').reduce(function (a, x) { return a * 60 + +x; }, 0);
 }
-function tidy(id) {
-  var n = secsOf($(id).value);
-  $(id).value = n === null || isNaN(n) ? '' : clockOf(n);
+function setPart(c, from, to, asStep) {
+  if (asStep) step();
+  c.p.from = Math.round(from) || 0; c.p.to = Math.round(to) || 0;
+  fitPart(c);
+  changed();
 }
-TIMES.forEach(function (id) {
-  $(id).addEventListener('change', function () { tidy(id); optLabels(); });
-  $(id).addEventListener('input', optLabels);
-  $(id).addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { e.preventDefault(); tidy(id); closeFly(); optLabels(); return; }
-    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    e.preventDefault();
-    var n = secsOf($(id).value) || 0;
-    $(id).value = clockOf(Math.max(0, (isNaN(n) ? 0 : n) + (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1)));
-    optLabels();
-  });
-});
-// The slider: the whole video as a strip, the part to download between two handles, what's
-// picked written in the drop-down's header (the owner: no typing times, no frame pictures). The
-// time fields stay as the state, and are shown only when the video's length isn't known.
-function trimDur() { var lk = linksIn($('links').value), ff = lk.length === 1 && facts[lk[0]]; return ff && ff.duration ? ff.duration : 0; }
-function trimEnds(dur) {
-  var a = secsOf($('cutFrom').value), z = secsOf($('cutTo').value);
-  a = a === null || isNaN(a) ? 0 : Math.min(Math.max(0, a), dur);
-  z = z === null || isNaN(z) ? dur : Math.min(Math.max(a, z), dur);
-  return [a, z];
+// Within the video, once its length is known (the times may have been typed before that): past its end
+// is the end, and a start there is none. True when a start went.
+function fitPart(c) {
+  var p = c.p, d = (facts[c.link] || {}).duration || 0, lost = d > 0 && p.from >= Math.round(d);
+  if (d && p.to >= d - 0.6) p.to = 0;
+  if (lost) p.from = 0;
+  if (!p.from && !p.to) { delete p.from; delete p.to; } // the whole of it, as before
+  return lost;
 }
-function renderTrim(dur) {
-  var box = $('cutTrim');
-  box.hidden = !dur;
-  $('cutTimes').hidden = !!dur; // the fields only when the length isn't known (no slider then)
-  var v = $('trV');
-  if (!dur) { setText(v, ''); return; }
-  var e = trimEnds(dur), pa = e[0] / dur * 100, pz = e[1] / dur * 100;
-  var fill = box.querySelector('.tr-fill'), hs = box.querySelectorAll('.tr-h');
-  fill.style.left = pa + '%'; fill.style.width = (pz - pa) + '%';
-  hs[0].style.left = pa + '%'; hs[1].style.left = pz + '%';
-  hs[0].setAttribute('aria-valuetext', clockOf(e[0])); hs[1].setAttribute('aria-valuetext', clockOf(e[1]));
-  setText(v, clockOf(e[0]) + '–' + clockOf(e[1]));
-  v.classList.toggle('on', cutOn());
-}
-(function () {
-  var track = $('trTrack'), drag = null;
-  var at = function (e) { var r = track.getBoundingClientRect(); return Math.min(Math.max(0, e.clientX - r.left), r.width) / r.width; };
-  var put = function (h, t, dur) {
-    var e = trimEnds(dur);
-    t = Math.round(Math.min(Math.max(0, t), dur));
-    if (h === 'a') { t = Math.min(t, e[1] - 1); $('cutFrom').value = t <= 0 ? '' : clockOf(t); }
-    else { t = Math.max(t, e[0] + 1); $('cutTo').value = t >= dur - 0.5 ? '' : clockOf(t); }
-    optLabels();
+function cutFill(c) {
+  var f = facts[c.link] || {}, d = Math.round(f.duration || 0), p2 = el('div', 'panel2'), trim = el('div', 'trim'), times = el('div', 'times'), e = c.el;
+  var field = function (which) {
+    var i = el('input');
+    i.type = 'text'; i.inputMode = 'numeric'; i.maxLength = 9; i.spellcheck = false; i.autocomplete = 'off';
+    i.setAttribute('aria-label', T(which === 'from' ? 'from' : 'to'));
+    // Counted from the times there were before typing (was), not from what the last letter made of
+    // them: "50:00" is "50" on the way. Past the end is the end; a start after the end takes the
+    // piece to the video's end; what can't be a time, or an end before the start, changes nothing.
+    var was = [0, 0], take = function () {
+      var n = secsOf(i.value), from = was[0], to = was[1], d = ends(c)[2], bad = n !== null && isNaN(n);
+      if (!bad && which === 'to') { to = n === null || (d && n >= d) ? 0 : n; bad = n !== null && n <= from; }
+      else if (!bad) { from = n || 0; bad = !!d && from >= d; if (to && from >= to) to = 0; }
+      i.classList.toggle('bad', !!bad);
+      if (bad) { from = was[0]; to = was[1]; }
+      if (from !== (c.p.from || 0) || to !== (c.p.to || 0)) { stepOnce(i); setPart(c, from, to); }
+    };
+    i.onfocus = function () { was = [c.p.from || 0, c.p.to || 0]; i.select(); };
+    i.onblur = function () { i.mark = null; };
+    i.oninput = take;
+    i.onchange = function () { take(); i.classList.remove('bad'); was = [c.p.from || 0, c.p.to || 0]; cutSync(c, true); };
+    i.onkeydown = function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); i.onchange(); openPanel(c, ''); return; }
+      if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
+      ev.preventDefault();
+      stepOnce(i);
+      nudge(c, which === 'from' ? 'a' : 'z', (ev.shiftKey ? 10 : 1) * (ev.key === 'ArrowUp' ? 1 : -1));
+      was = [c.p.from || 0, c.p.to || 0];
+      cutSync(c, true);
+    };
+    return i;
   };
-  track.addEventListener('pointerdown', function (e) {
-    var dur = trimDur(); if (!dur) return;
-    var t = at(e) * dur, ends = trimEnds(dur);
-    // the handle pressed, or the nearer one to where the strip was pressed
-    drag = e.target.dataset && e.target.dataset.h || (Math.abs(t - ends[0]) <= Math.abs(t - ends[1]) ? 'a' : 'z');
-    track.setPointerCapture(e.pointerId);
-    track.querySelector('.tr-h[data-h="' + drag + '"]').classList.add('drag');
-    put(drag, t, dur);
-    e.preventDefault();
-  });
-  track.addEventListener('pointermove', function (e) { var dur = trimDur(); if (drag && dur) put(drag, at(e) * dur, dur); });
-  var end = function () {
-    if (!drag) return;
-    track.querySelectorAll('.tr-h').forEach(function (x) { x.classList.remove('drag'); });
-    drag = null; renderPv();
-  };
-  track.addEventListener('pointerup', end);
-  track.addEventListener('pointercancel', end);
-  // A handle by the keyboard: arrows move it a second, Shift + arrow ten.
-  track.querySelectorAll('.tr-h').forEach(function (h) {
-    h.addEventListener('keydown', function (e) {
-      var dur = trimDur(), d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
-      if (!dur || !d) return;
-      e.preventDefault();
-      var ends = trimEnds(dur);
-      put(h.dataset.h, ends[h.dataset.h === 'a' ? 0 : 1] + d * (e.shiftKey ? 10 : 1), dur);
-      renderPv();
+  e.from = field('from'); e.to = field('to');
+  e.cutK = cutKey(c);
+  times.classList.toggle('long', d >= 36000);
+  if (d) {
+    e.track = el('div', 'tr-track');
+    e.fill = el('div', 'tr-fill');
+    e.ha = el('div', 'tr-h'); e.hz = el('div', 'tr-h');
+    [[e.ha, 'a', 'from'], [e.hz, 'z', 'to']].forEach(function (h) {
+      h[0].dataset.h = h[1]; h[0].tabIndex = 0; h[0].setAttribute('role', 'slider'); h[0].setAttribute('aria-label', T(h[2])); h[0].setAttribute('aria-valuemin', 0); h[0].setAttribute('aria-valuemax', d);
+      h[0].onkeydown = function (ev) {
+        var k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[ev.key];
+        if (!k) return;
+        ev.preventDefault();
+        stepOnce(h[0]);
+        nudge(c, h[1], k * (ev.shiftKey ? 10 : 1)); cutSync(c, true);
+      };
+      h[0].onblur = function () { h[0].mark = null; };
     });
-  });
-})();
-// The video's chapters under the times: one click sets "from" and "to" to it, no numbers to know
-// (the owner: knowing timestamps is a chore). The picked one is lit.
-function renderChaps(parts, dur) {
-  var box = $('cutChaps'), key = JSON.stringify(parts);
-  if (box.dataset.k !== key) {
-    box.dataset.k = key;
-    box.innerHTML = '';
-    parts.forEach(function (p) {
+    e.track.append(e.fill, e.ha, e.hz);
+    slide(c, d);
+    times.append(e.from, e.track, e.to);
+  } else { e.track = null; times.append(el('span', '', T('from')), e.from, el('span', '', T('to')), e.to); }
+  trim.append(times);
+  p2.append(trim);
+  e.chaps = [];
+  if ((f.parts || []).length >= 2) {
+    var box = el('div', 'chaps');
+    f.parts.forEach(function (p) {
       var b = el('button', 'chap');
       b.type = 'button';
-      b.append(el('span', 'cn', p.title), el('span', 'ct', clockOf(p.start) + '–' + clockOf(p.end)));
-      b.dataset.tip = p.title;
-      b.onclick = function () {
-        $('cutFrom').value = p.start > 0 ? clockOf(p.start) : '';
-        $('cutTo').value = dur && p.end >= dur - 1 ? '' : clockOf(p.end);
-        optLabels(); renderPv();
-        closeFly();
-      };
-      b.dataset.s = Math.round(p.start); b.dataset.e = Math.round(p.end);
+      b.append(el('span', 'ct', clockOf(p.start)), title('span', 'cn', p.title), el('span', 'cl', clockOf(p.end - p.start)));
+      b.onclick = function () { setPart(c, p.start, p.end, true); openPanel(c, ''); };
+      e.chaps.push([b, p]);
       box.append(b);
     });
+    p2.append(box);
+    e.chapBox = box;
   }
-  box.hidden = !parts.length;
-  var a = secsOf($('cutFrom').value) || 0, z = secsOf($('cutTo').value);
-  if (z === null) z = dur;
-  box.querySelectorAll('.chap').forEach(function (b) { b.classList.toggle('on', cutOn() && +b.dataset.s === Math.round(a) && Math.abs(+b.dataset.e - z) <= 1); });
+  e.panel.append(p2);
+  cutSync(c, true);
+  var on = e.chaps.filter(function (x) { return x[0].classList.contains('on'); })[0];
+  if (on) requestAnimationFrame(function () { e.chapBox.scrollTop = on[0].offsetTop - e.chapBox.offsetTop - 60; });
 }
-// "m:ss" (or "h:mm:ss") for the server, or "" when the field is empty (= start / end).
-function timeOf(id) {
-  var n = secsOf($(id).value);
-  return n === null || isNaN(n) ? '' : clockOf(n);
+// Opened before the video was looked at: the strip and the chapters come when it has been, but not
+// while a time is being typed (what was typed went with the field; it's only judged by the length).
+function cutKey(c) { var f = facts[c.link] || {}; return Math.round(f.duration || 0) + '|' + (f.parts || []).length; }
+function cutGrow(c) {
+  var e = c.el, busy = e.panel && e.panel.contains(document.activeElement);
+  if (busy) { cutSync(c); if (document.activeElement.oninput) document.activeElement.oninput(); e.panel.addEventListener('focusout', function () { setTimeout(function () { if (c.open === 'cut' && e.cutK !== cutKey(c)) cutGrow(c); }, 0); }, { once: true }); return; }
+  glide(function () { e.panel.innerHTML = ''; cutFill(c); });
+}
+function ends(c) { var d = Math.round((facts[c.link] || {}).duration || 0); return [c.p.from || 0, c.p.to || d, d]; }
+function nudge(c, h, by) {
+  var e = ends(c);
+  if (h === 'a') setPart(c, Math.max(0, Math.min((e[1] || 1e9) - 1, e[0] + by)), c.p.to || 0);
+  else setPart(c, c.p.from || 0, Math.max(e[0] + 1, Math.min(e[2] || 1e9, (e[1] || e[0]) + by)));
+}
+function slide(c, d) {
+  var tk = c.el.track, drag = '';
+  var at = function (ev) { var r = tk.getBoundingClientRect(); return Math.min(Math.max(0, ev.clientX - r.left), r.width) / r.width * d; };
+  var put = function (t) {
+    var e = ends(c);
+    if (drag === 'a') setPart(c, Math.min(t, e[1] - 1), c.p.to || 0); else setPart(c, c.p.from || 0, Math.max(t, e[0] + 1));
+    cutSync(c, true);
+  };
+  tk.onpointerdown = function (ev) {
+    if (ev.button !== 0) return;
+    var t = at(ev), e = ends(c);
+    drag = ev.target.dataset.h || (Math.abs(t - e[0]) <= Math.abs(t - e[1]) ? 'a' : 'z');
+    step();
+    tk.setPointerCapture(ev.pointerId);
+    var h = drag === 'a' ? c.el.ha : c.el.hz;
+    h.classList.add('held');
+    if (!ev.target.dataset.h) put(t);
+    ev.preventDefault();
+    h.focus({ preventScroll: true }); // then the arrows move it on, second by second
+  };
+  tk.onpointermove = function (ev) { if (drag) put(at(ev)); };
+  tk.onpointerup = tk.onpointercancel = function () { drag = ''; c.el.ha.classList.remove('held'); c.el.hz.classList.remove('held'); };
+}
+function cutSync(c, times) {
+  var e = c.el, x = ends(c), d = x[2];
+  if (!e.panel || !e.from) return;
+  var A = document.activeElement;
+  if (times || A !== e.from) e.from.value = c.p.from || d ? clockOf(x[0]) : '';
+  if (times || A !== e.to) e.to.value = x[1] ? clockOf(x[1]) : '';
+  if (e.track && d) {
+    var pa = x[0] / d * 100, pz = x[1] / d * 100;
+    e.fill.style.left = pa + '%'; e.fill.style.right = 100 - pz + '%';
+    e.ha.style.left = pa + '%'; e.hz.style.left = pz + '%';
+    [[e.ha, x[0]], [e.hz, x[1]]].forEach(function (h) { h[0].setAttribute('aria-valuenow', h[1]); h[0].setAttribute('aria-valuetext', clockOf(h[1])); });
+  }
+  (e.chaps || []).forEach(function (k) {
+    var on = !!(c.p.from || c.p.to) && Math.abs(k[1].start - x[0]) < 1.5 && Math.abs(k[1].end - (x[1] || k[1].end)) < 1.5;
+    k[0].classList.toggle('on', on); k[0].setAttribute('aria-pressed', on);
+  });
 }
 
-// The picked videos by id: ТЯГА finds their places again when the download starts (the playlist
-// may have changed by then).
-function pickedIds(link, o) {
-  var es = (facts[link] || {}).entries;
-  if (!o.items || !es) return [];
-  return es.filter(function (e, i) { return e.id && o.off.indexOf(i + 1) < 0; }).map(function (e) { return e.id; });
+// A playlist's videos, to untick the ones not wanted.
+function trkName(e) { return e.title === '[Private video]' ? tr('Private video', 'Закрытое видео') : e.title === '[Deleted video]' ? tr('Deleted video', 'Удалённое видео') : e.title || '—'; }
+function trkFill(c) {
+  var es = facts[c.link].entries, p2 = el('div', 'panel2'), head = el('div', 'trkh'), list = el('div', 'trks'), e = c.el;
+  e.trkV = el('span');
+  e.trkAll = el('button', 'lnk');
+  e.trkAllT = el('span'); e.trkAll.append(e.trkAllT);
+  e.trkAll.type = 'button';
+  e.trkAll.onclick = function () { var off = c.p.off || []; set(c, 'off', off.length ? [] : es.map(function (x, i) { return x.gone ? 0 : i + 1; }).filter(Boolean)); };
+  head.append(e.trkV, el('span', 'sp'), e.trkAll);
+  e.trks = es.map(function (x, i) {
+    var b = el('button', 'trk');
+    b.type = 'button';
+    b.setAttribute('role', 'checkbox');
+    b.disabled = !!x.gone;
+    b.tabIndex = -1; // one Tab stop for the whole list, the arrows go through it
+    var tk = el('span', 'tk');
+    tk.innerHTML = ic('check');
+    b.append(tk, el('span', 'no', i + 1), title('span', 'cn', trkName(x)), el('span', 'cl', x.dur ? clockOf(x.dur) : ''));
+    b.onclick = function () {
+      var off = (c.p.off || []).slice(), k = off.indexOf(i + 1);
+      if (k < 0) off.push(i + 1); else off.splice(k, 1);
+      set(c, 'off', off.sort(function (a, z) { return a - z; }));
+    };
+    list.append(b);
+    return b;
+  });
+  list.onkeydown = function (ev) {
+    if (!/^(ArrowDown|ArrowUp|Home|End)$/.test(ev.key)) return;
+    var there = e.trks.filter(function (b) { return !b.disabled; }), i = there.indexOf(document.activeElement);
+    ev.preventDefault();
+    i = ev.key === 'Home' ? 0 : ev.key === 'End' ? there.length - 1 : Math.max(0, Math.min(there.length - 1, i + (ev.key === 'ArrowDown' ? 1 : -1)));
+    there[i].focus();
+  };
+  list.addEventListener('focusin', function (ev) { var b = ev.target.closest('.trk'); if (b) { e.trks.forEach(function (x) { x.tabIndex = -1; }); b.tabIndex = 0; } });
+  var one = e.trks.filter(function (b) { return !b.disabled; })[0];
+  if (one) one.tabIndex = 0;
+  p2.append(head, list);
+  e.panel.append(p2);
+  trkSync(c);
 }
-// The switches for one link, for /api/add.
-function options(link) {
-  var o = plan(link), cut = cutOn() && !o.whole;
+function trkSync(c) {
+  var e = c.el, o = plan(c), off = o.off;
+  if (!e.trkV) return;
+  e.trks.forEach(function (b, i) { b.setAttribute('aria-checked', !b.disabled && off.indexOf(i + 1) < 0); });
+  setText(e.trkV, tr(o.picked + ' of ' + o.all + ' picked', 'Выбрано ' + o.picked + ' из ' + o.all));
+  setText(e.trkAllT, T(off.length ? 'Tick all' : 'Untick all'));
+}
+
+// ---------------------------------------------------------------------------
+//  The field: a link, or words to search by
+// ---------------------------------------------------------------------------
+
+function fieldLinks() { return linksIn($('links').value); }
+// What the field's button does with what's in the field: nothing there, it pastes; words, it
+// searches; a link typed by hand, it adds it. Solid when it's the next step to take.
+function fieldDoes() { return !$('links').value.trim() ? 'paste' : fieldLinks().length ? 'add' : 'find'; }
+var FIELD = { paste: ['paste', 'Paste'], find: ['find', 'Find'], add: ['plus', 'Add'] }, fieldAt = 0;
+function renderField() {
+  var does = fieldDoes(), b = $('fieldB'), bare = !cards.length && !(state.jobs || []).length;
+  setIcon($('fieldI'), FIELD[does][0]);
+  setText($('fieldT'), T(FIELD[does][1]));
+  b.setAttribute('aria-label', T(FIELD[does][1]));
+  if (b.dataset.does !== does) { b.dataset.does = does; fieldAt = Date.now(); }
+  b.classList.toggle('solid', does === 'find' && !searched() || does === 'paste' && bare && !found.open);
+  $('links').dataset.ph = cards.length || found.open ? 'Another link, or a name to search for' : 'YouTube link, or a name to search for';
+  $('links').placeholder = T($('links').dataset.ph);
+  renderGo();
+}
+// The words in the field are the ones already searched for: the next step is no longer Find.
+function searched() { return !!found.hits && !found.error && found.words === $('links').value.replace(/\s+/g, ' ').trim(); }
+// Download: how many it will start. Quiet while there's nothing to start; a click then says what
+// to do first instead of nothing at all.
+function going() { return cards.filter(function (c) { var o = plan(c); return !o.stop && !(o.canPick && !o.picked); }).length + fieldLinks().filter(function (l) { return !cutShort(l) && !searchPage(l); }).length; }
+function renderGo() {
+  var n = going(), b = $('go');
+  b.classList.toggle('solid', n > 0 && (fieldDoes() !== 'find' || searched() && !(found.open && !found.hits.length)));
+  b.setAttribute('aria-disabled', n ? 'false' : 'true');
+  setText($('goT'), T('Download'));
+  $('goN').hidden = n < 2;
+  setText($('goN'), n > 1 ? String(n) : '');
+  b.classList.toggle('n2', n > 9); b.classList.toggle('n3', n > 99); // its arrow gives way to a long number
+}
+$('links').addEventListener('input', function () { say('', 'form'); if (!this.value.trim()) closeFound(); renderField(); });
+$('links').addEventListener('keydown', function (e) {
+  // By the key's place (e.code), not its letter: with the Russian layout Ctrl+Z is "я".
+  var mod = (e.ctrlKey || e.metaKey) && !e.altKey;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    var does = fieldDoes();
+    if (does === 'find') return found.open && $('go').classList.contains('solid') ? download() : search(); // several ticked in the results: Download is the next step
+    if (does === 'add') return takeField();
+    return download();
+  }
+  if (e.key === 'ArrowDown' && found.open && $('found').querySelector('.hitb')) { e.preventDefault(); $('found').querySelector('.hitb').focus(); return; }
+  if (mod && (e.code === 'KeyZ' || e.code === 'KeyY') && !this.value && undoStep(e.code === 'KeyZ' && !e.shiftKey)) e.preventDefault();
+});
+addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && !e.defaultPrevented) {
+    if (found.open) { closeFound(); return; }
+    var c = cards.filter(function (x) { return x.open; })[0];
+    if (c) { openPanel(c, ''); return; }
+  }
+  if (/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+  var mod = (e.ctrlKey || e.metaKey) && !e.altKey;
+  if (mod && (e.code === 'KeyZ' || e.code === 'KeyY')) { if (undoStep(e.code === 'KeyZ' && !e.shiftKey)) e.preventDefault(); return; }
+  // Ctrl+A anywhere outside a text field goes to the field, not over the whole page.
+  if (mod && e.code === 'KeyA') { e.preventDefault(); $('links').focus(); $('links').select(); return; }
+  // Typing with nothing chosen to type into goes to the field too: that's what is meant.
+  if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && !flyOpen) $('links').focus();
+});
+// The link typed by hand becomes a card.
+function takeField() {
+  var links = fieldLinks();
+  if (!links.length) return 0;
+  if (links.length === 1 && searchPage(links[0])) { took(links[0]); return 0; }
+  $('links').value = '';
+  renderField();
+  return addLinks(links);
+}
+$('linksX').onclick = function () { if ($('links').value.trim()) { step(); past[past.length - 1].text = $('links').value; } $('links').value = ''; $('links').focus(); say('', 'form'); closeFound(); renderField(); };
+$('fieldB').onclick = function (e) {
+  // The second click of a double-click on Paste isn't a click on Find, which has just come under
+  // the pointer: what was copied would go to YouTube before it was even seen. Nor is it another
+  // Paste: the link has just come, and it said "Already above".
+  if (e.detail > 1 && (fieldDoes() === 'paste' || Date.now() - fieldAt < 450)) return;
+  var does = fieldDoes();
+  if (does === 'find') return search();
+  if (does === 'add') { takeField(); $('links').focus(); return; }
+  paste();
+};
+// Paste: ТЯГА reads the clipboard (the page alone can't in every window it lives in); where it
+// can't, the page asks the browser.
+function paste() {
+  api('/api/clip', {}).then(function (r) {
+    if (r.ok) return r.text;
+    return navigator.clipboard.readText();
+  }).then(function (text) { took(text || '', true); }, function () { $('links').focus(); tipNow($('fieldB'), T('Press Ctrl+V to paste.')); });
+}
+// What was pasted: its links become cards; a few words go into the field, to search by.
+function took(text, byButton) {
+  var links = linksIn(text), words = text.replace(/\s+/g, ' ').trim();
+  if (links.length === 1 && searchPage(links[0])) { $('links').value = searchPage(links[0]); $('links').focus(); renderField(); search(); return true; }
+  if (links.length) { addLinks(links); $('links').focus({ preventScroll: true }); return true; }
+  var tell = function (t) { $('links').focus(); tipNow($(byButton ? 'fieldB' : 'links'), T(t)); return true; };
+  if (!words) return tell("Copy a video's link first, then paste it.");
+  if (words.length > 120 || /\n\s*\S/.test(text.trim())) return tell("There's no link in what you copied.");
+  if (!byButton) return false;
+  $('links').value = words;
+  $('links').focus();
+  say('', 'form');
+  renderField();
+  return true;
+}
+document.addEventListener('paste', function (e) {
+  var into = e.target.closest && e.target.closest('input'), text = (e.clipboardData || window.clipboardData).getData('text') || '';
+  if (into && into !== $('links')) return; // a row's title, a fragment's time: an ordinary paste
+  if (took(text, !into)) e.preventDefault();
+});
+// Drag a link (from the address bar, a YouTube page, a chat) anywhere onto the window. A file has
+// no link in it: the pointer says so, and the field doesn't light up for it.
+var dragDepth = 0;
+function dragText(e) { return [].some.call(e.dataTransfer.types || [], function (t) { return /^text\//.test(t); }); }
+addEventListener('dragenter', function (e) { if (++dragDepth === 1 && dragText(e)) document.body.classList.add('drop'); e.preventDefault(); });
+addEventListener('dragleave', function () { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('drop'); } });
+addEventListener('dragover', function (e) { e.preventDefault(); if (!dragText(e)) e.dataTransfer.dropEffect = 'none'; });
+addEventListener('drop', function (e) {
+  e.preventDefault();
+  dragDepth = 0;
+  document.body.classList.remove('drop');
+  var text = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain') || '';
+  if (linksIn(text).length) took(text); else tipNow($('links'), T("There's no link in it."));
+});
+// In ТЯГА's own window (WebView2) a right-click gives only what an app needs: copy and paste
+// in text, not the browser's Back / Reload / Print.
+if (window.chrome && window.chrome.webview) addEventListener('contextmenu', function (e) {
+  if (!e.target.closest('input,.name,.sub,.pvt,.nums.bad') && !String(getSelection())) e.preventDefault();
+});
+
+// ---------------------------------------------------------------------------
+//  Found by words
+// ---------------------------------------------------------------------------
+
+// The results take the cards' place until one is clicked (that's the one wanted: its card comes)
+// or they're closed. The round button at a result's right adds it and keeps the list open, for
+// taking several. The last search is kept: asked again, it opens at once.
+var found = { open: false, words: '', hits: null, error: '', n: 0, wait: false };
+function search() {
+  var words = $('links').value.replace(/\s+/g, ' ').trim();
+  if (!words) return;
+  say('', 'form');
+  if (found.words === words && found.hits && !found.error) { if (!found.open) openFound(); return; }
+  found.words = words; found.hits = null; found.error = ''; found.wait = false;
+  var n = ++found.n;
+  if (found.open) glide(renderFound); else openFound();
+  api('/api/search', { text: words }).then(function (r) {
+    if (n !== found.n) return;
+    if (r.error === 'not ready') { glide(function () { found.wait = true; renderFound(); }); return; } // the first start: asked again once ТЯГА is ready (render)
+    answer(r.hits || [], r.error || '');
+  }, function () { if (n === found.n) answer([], "couldn't search"); });
+}
+function answer(hits, error) { var show = function () { found.hits = hits; found.error = error; renderFound(); renderField(); }; if (hits.length) show(); else glide(show); }
+function openFound() { glide(function () { cards.forEach(function (c) { if (c.open) openPanel(c, '', true); }); found.open = true; $('found').hidden = false; renderFound(); renderCards(); renderField(); $('found').classList.add('comein'); }); }
+function closeFound(inGlide) {
+  if (!found.open) return;
+  found.open = false;
+  found.n++; // an answer still on its way is for nobody
+  if (!found.hits) found.words = '';
+  var run = function () { var in_ = $('found').contains(document.activeElement); $('found').hidden = true; $('found').classList.remove('comein'); renderCards(); renderField(); if (in_) $('links').focus({ preventScroll: true }); };
+  if (inGlide) run(); else glide(run, true);
+}
+function hitCard(h) { return cards.filter(function (c) { return ytIds(c.link).v === h.id; })[0]; }
+function viewsText(n) {
+  if (!n) return '';
+  var u = n >= 1e9 ? [n / 1e9, 'B', ' млрд'] : n >= 1e6 ? [n / 1e6, 'M', ' млн'] : n >= 1e3 ? [n / 1e3, 'K', ' тыс.'] : [n, '', ''];
+  var v = u[0] >= 10 || u[0] === n ? String(Math.floor(u[0])) : u[0].toFixed(1).replace(/\.0$/, '');
+  return Tnums(v) + tr(u[1] + (n === 1 ? ' view' : ' views'), u[2] + ' ' + (u[2] ? 'просмотров' : plural(n, 'просмотр', 'просмотра', 'просмотров')));
+}
+function renderFound() {
+  var box = $('found');
+  if (!found.open) return;
+  if (!box.firstChild) {
+    box.head = el('div', 'fh'); box.headT = el('span');
+    box.x = button('ibtn', 'x', 'Close the search', function () { closeFound(); });
+    box.list = el('div', 'hits');
+    box.head.append(box.headT, el('span', 'sp'), box.x);
+    box.append(box.head, box.list);
+    box.list.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      var hs = [].slice.call(box.list.querySelectorAll('.hitb')), i = hs.indexOf(document.activeElement);
+      e.preventDefault();
+      if (e.key === 'ArrowUp' && i <= 0) $('links').focus(); else if (hs[i + (e.key === 'ArrowDown' ? 1 : -1)]) hs[i + (e.key === 'ArrowDown' ? 1 : -1)].focus();
+    });
+  }
+  var none = found.wait || (found.hits && !found.hits.length);
+  box.headT.innerHTML = '';
+  if (!none) box.headT.append(found.hits ? tr('Found for ', 'Нашлось по запросу ') : tr('Looking for ', 'Ищу '));
+  box.headT.append(el('b', '', quoted(found.words)));
+  var L = box.list, key = found.n + '|' + LANG + '|' + (found.hits ? 'h' : found.wait ? 'w' : 'l') + found.error;
+  if (L.dataset.k === key) { L.querySelectorAll('.add').forEach(function (b) { b.sync(); }); return; }
+  L.dataset.k = key;
+  L.innerHTML = '';
+  L.scrollTop = 0;
+  // For a screen reader: what the list has now.
+  $('live').textContent = found.hits && found.hits.length ? box.headT.textContent + ': ' + found.hits.length : found.wait ? T("I'll search as soon as ТЯГА is ready") : found.error ? T("Couldn't search") : found.hits ? T('Nothing found') : box.headT.textContent;
+  L.classList.toggle('none', !!none);
+  if (!found.hits && !found.wait) {
+    for (var i = 0; i < 6; i++) { var g = el('div', 'hit ghost'), gt = el('div', 'ht'); gt.append(el('i'), el('i')); g.append(el('div', 'hp'), gt); L.append(g); }
+    return;
+  }
+  if (!found.hits || !found.hits.length) {
+    var no = el('div', 'nohit'), why = { 'no connection': 'No connection to YouTube. Check your internet.', 'too many': 'YouTube is limiting requests: try again later.' }[found.error];
+    no.append(el('h2', '', found.wait ? T("I'll search as soon as ТЯГА is ready") : found.error ? T("Couldn't search") : T('Nothing found')),
+      el('p', '', found.wait ? '' : T(found.error ? why || 'Something went wrong on the way. Try once more, or paste a link.' : 'Try other words, or paste a link.')));
+    if (found.error) { var b = el('button', 'pill'); b.type = 'button'; b.innerHTML = ic('retry'); b.append(el('span', '', T('Try again'))); b.onclick = function () { found.words = ''; search(); }; no.append(b); }
+    L.append(no);
+    return;
+  }
+  found.hits.forEach(function (h) {
+    var r = el('div', 'hit'), hp = el('div', 'hp'), ht = el('div', 'ht'), link = 'https://www.youtube.com/watch?v=' + h.id;
+    var go = el('button', 'hitb');
+    go.type = 'button';
+    go.setAttribute('aria-label', h.title);
+    go.onclick = function () { $('links').value = ''; if (hitCard(h)) { closeFound(); return; } know(h); addLinks([link]); };
+    var im = new Image(); im.alt = ''; im.loading = 'lazy'; im.onload = function () { if (im.naturalWidth !== 120) im.classList.add('ok'); }; im.onerror = function () { im.remove(); }; im.src = 'https://i.ytimg.com/vi/' + h.id + '/mqdefault.jpg';
+    hp.innerHTML = ic('video'); // seen until the picture comes, or instead of it
+    hp.append(im);
+    if (h.dur) hp.append(el('span', 'dur', clockOf(h.dur)));
+    ht.append(title('div', 'hn', h.title), el('div', 'hm', [iso(h.channel), viewsText(h.views)].filter(Boolean).join(' · ')));
+    var add = button('ibtn fill add', 'plus', 'Add and keep looking', function () {
+      var c = hitCard(h);
+      step();
+      if (c) { cards = cards.filter(function (x) { return x !== c; }); drop(function (l) { return l === c.link; }, true); }
+      else { know(h); cards = cards.concat([{ n: ++cardN, link: link, p: {} }]); look(link); }
+      renderCards(); renderOpts(); renderField(); add.sync();
+    });
+    add.sync = function () { var on = !!hitCard(h); add.classList.toggle('on', on); add.setAttribute('aria-pressed', on); add.dataset.tip = on ? 'Remove' : 'Add and keep looking'; add.setAttribute('aria-label', T(add.dataset.tip) + ': ' + h.title); add.innerHTML = ic(on ? 'check' : 'plus'); };
+    add.sync();
+    r.append(go, hp, ht, add);
+    L.append(r);
+  });
+}
+// What the search said about a video is on its card at once, before it's looked up.
+function know(h) {
+  var link = 'https://www.youtube.com/watch?v=' + h.id;
+  if (!facts[link]) { facts[link] = { looking: true, id: h.id, title: h.title, channel: h.channel, duration: h.dur }; toLook.push(link); nextLook(); }
+}
+
+// ---------------------------------------------------------------------------
+//  Download
+// ---------------------------------------------------------------------------
+
+function pickedIds(c, o) {
+  var es = (facts[c.link] || {}).entries;
+  if (!o.items || !es) return [];
+  return es.filter(function (e, i) { return e.id && !e.gone && o.off.indexOf(i + 1) < 0; }).map(function (e) { return e.id; });
+}
+// One card, for /api/add. The picked videos of a playlist go by id too: ТЯГА finds their places
+// again when the download starts (the playlist may have changed by then).
+function options(c) {
+  var o = plan(c);
   return {
-    text: link, mode: mode(), format: format(), quality: +quality(), edit: $('edit').checked,
-    playlist: o.whole, split: o.split, merge: o.merge, sponsors: o.sponsors, items: o.items, picked: pickedIds(link, o),
-    from: cut ? timeOf('cutFrom') : '', to: cut ? timeOf('cutTo') : '',
+    text: c.link, mode: opt.mode, format: opt.format, quality: +opt.quality, edit: false,
+    playlist: o.whole, split: o.split, merge: o.merge, sponsors: o.sponsors, items: o.items, picked: pickedIds(c, o),
+    from: o.from ? clockOf(o.from) : '', to: o.to ? clockOf(o.to) : '',
+    auto: !(facts[c.link] || {}).kind, // not known yet, or it couldn't be looked at: ТЯГА itself takes what suits the video, as the card would have
     lang: LANG, // the Video / Audio folder is named in the page's language
   };
 }
-
-// Each link goes in with its own switches, one after another (so the list keeps their order).
-function add() {
-  var links = linksIn($('links').value);
-  if (!links.length) { // not a link: the server says what's wrong with it
-    if ($('links').value.trim()) act('/api/add', { text: $('links').value.trim() }).then(function (r) { addMsg(T(r.error) || ''); });
+// The very same download is in the list already, says ТЯГА (again.go), so it wasn't added: one that was
+// stopped goes on, any other is pointed at. In another format or quality, another piece of it, with its
+// ads or to another folder it's another download.
+function goOn(x) { return x.status === 'cancelled' ? api('/api/retry', { id: x.there }) : x; }
+function sayThere(b, x, n) { here(x.there); tipNow(b, T(/^(queued|running)$/.test(x.status) ? 'Already in the list' : 'Already downloaded') + (n ? ': ' + n : '')); }
+var adding = {}; // sent to /api/add, not in the list yet
+function download() {
+  if (fieldDoes() === 'find' && !cards.length) return search();
+  say('', 'form');
+  if (fieldLinks().length) takeField();
+  if (found.open && !cards.length) return; // a search page's address: it's being searched
+  if (!cards.length) { $('links').focus(); if (!$('msg').textContent) tipNow($('go'), T('First paste a link or type a name.')); return; }
+  askNotify();
+  var stay = [], none = false, send = [], went = cards;
+  cards.forEach(function (c) {
+    var o = plan(c), body = options(c), k = JSON.stringify(body);
+    if (o.stop) { stay.push(c); return; }
+    if (o.canPick && !o.picked) { stay.push(c); none = true; return; }
+    if (adding[k]) return; // the click a moment ago does it
+    send.push([k, body, c]);
+    adding[k] = true;
+  });
+  var go = Promise.resolve(), have = [], bad = ''; // have: what was in the list already
+  // A link that ТЯГА won't take (not a video) stays on its card with the reason; the rest go.
+  send.forEach(function (s) {
+    go = go.then(function () { return api('/api/add', s[1]); }).then(goOn).then(function (x) {
+      if (x.there) have.push(x);
+      if (!x.error) return;
+      stay.push(s[2]);
+      if (!s[1].from && !s[1].to) facts[s[2].link] = keepShown(s[2].link, { stop: x.error }); // (with a fragment it may be its times: they can be changed)
+      bad = bad || x.error;
+    });
+  });
+  if (!send.length) {
+    if (none) tipNow($('go'), T('Nothing picked in the playlist'));
+    else if (stay.length) tipNow($('go'), T(facts[stay[0].link].stop)); // a stream on air, a private video
     return;
   }
-  // A link that's already waiting or downloading (in the same mode) isn't added twice: said
-  // instead. Downloaded before is fine: maybe in another format (and "Already there" says so).
-  // One left unfinished when ТЯГА closed ("Not finished") is resumed instead of added again.
-  var on = {}, dup = [], resume = [], sent = 0;
-  (state.jobs || []).forEach(function (j) {
-    var k = linkKey(j.url, j.list) + '|' + j.mode + '|' + (j.items || '');
-    if (j.status === 'queued' || j.status === 'running') on[k] = j;
-    else if (j.status === 'cancelled' && j.stopped && !on[k]) on[k] = { resume: j };
-  });
-  // A playlist with every video unticked: nothing to download, said instead.
-  var none = links.length;
-  links = links.filter(function (l) { var o = plan(l); return !o.canPick || o.picked > 0; });
-  none = none - links.length ? T('Nothing picked in the playlist') : '';
-  links = links.filter(function (l) {
-    var k = linkKey(l, plan(l).whole) + '|' + mode() + '|' + plan(l).items;
-    // Still on its way from a click a moment ago (a double-click, Enter twice): the list
-    // doesn't know it yet, and it came in two or three times.
-    if (adding[k]) { sent++; return false; }
-    if (on[k] && on[k].resume) { resume.push(on[k].resume); on[k] = true; return false; }
-    if (on[k]) { if (on[k] !== true) dup.push(on[k]); return false; }
-    on[k] = true;
-    return true;
-  });
-  if (sent && !links.length && !resume.length && !dup.length && !none) return; // the click before does it
-  var dupText = !dup.length ? '' : dup.length > 1 ? T('Already in the list') + ': ' + dup.length
-    : T('Already in the list') + ': ' + ((dup[0].title || knownTitle(dup[0].url) || '').replace(/^\[\d+\/\d+\] /, '') || dup[0].url.replace(/^https?:\/\/(www\.)?/, ''));
-  var go = Promise.resolve({});
-  resume.forEach(function (j) { go = go.then(function (r) { return r.error ? r : api('/api/retry', { id: j.id }); }); });
-  if (!links.length) { if (!none) clearForm(); addMsg(none || dupText); if (resume.length) go.then(refresh, function () { $('msg').textContent = T(OFFLINE); }); return; }
-  var keys = links.map(function (l) { return linkKey(l, plan(l).whole) + '|' + mode() + '|' + plan(l).items; });
-  keys.forEach(function (k) { adding[k] = true; });
-  links.forEach(function (l) { go = go.then(function (r) { return r.error ? r : api('/api/add', options(l)); }); });
-  // Until the list has them: the refresh after adding, or a failure.
-  var done = function () { keys.forEach(function (k) { delete adding[k]; }); };
-  go.then(function (r) {
-    addMsg(T(r.error) || dupText || none);
-    if (!r.error) { // a fragment is a one-off: the next link is whole again
-      // The links that went to download aren't looked up any more: each look is a yt-dlp run
-      // and a request to YouTube, next to the downloads, for nothing (the quick peek still
-      // names a queued row). A playlist still is: only the look has its name, for its row.
-      toLook = toLook.filter(function (l) {
-        if (links.indexOf(l) < 0 || isListLink(l)) return true;
-        facts[l].dropped = true;
-        return false;
-      });
-      // The first download: the preview stays until the list takes its place (setGone), in the
-      // same frame, so the window never shows an empty bottom in between.
-      if (fold.gone) { handOver = clearForm; setTimeout(function () { if (handOver === clearForm) { handOver = null; clearForm(); } }, 3000); }
-      else { foldPv(); clearForm(); }
-    }
+  var free = function () { send.forEach(function (s) { delete adding[s[0]]; }); };
+  go.then(function () {
+    // What went to download isn't looked up any more: each look is a yt-dlp run and a request to
+    // YouTube, next to the downloads, for nothing. A playlist still is: only the look has its name.
+    drop(function (l) { return !isListLink(l) && send.some(function (s) { return s[1].text === l; }); });
+    // The cards go in the same move that brings their rows: the waterline comes up once. Those
+    // pasted since the click stay.
+    leave = function () {
+      if (searched()) $('links').value = ''; // the search has given what it was for
+      closeFound(true); step(); cards = cards.filter(function (c) { return went.indexOf(c) < 0 || stay.indexOf(c) >= 0; }); renderCards(); renderOpts(); renderField();
+    };
+    leaveAt = asked + 1;
+    if (bad) tipNow($('go'), T(bad));
+    else if (have.length) sayThere($('go'), have.filter(function (x) { return x.status !== 'done'; })[0] || have[0], send.length > 1 ? have.length : 0);
     return refresh();
-  }).then(done, function () { done(); $('msg').textContent = T(OFFLINE); });
+  }).then(free, function (e) { free(); broke(e); });
 }
-var adding = {}; // links sent to /api/add that the list doesn't have yet (add)
-// What Download said (not a link, already in the list) is about the links that were in the
-// box: it goes as soon as the box changes, so it never stays saying something no longer true.
-var addSaid = false;
-function addMsg(text) {
-  if (!text && !addSaid) return;
-  $('msg').textContent = text;
-  addSaid = !!text;
-}
-$('links').addEventListener('input', function () { addMsg(''); });
+var leave = null, leaveAt = 0; // what the render of that answer (or a later one) does with the cards that went to download
+$('go').onclick = download;
 
-function clearForm() {
-  $('links').value = '';
-  boxUndo = []; boxRedo = [];
-  picks = {};
-  countLinks();
-  TIMES.forEach(function (id) { $(id).value = ''; });
-  fitBox();
-  syncBoxes();
-}
-var handOver = null;
-// The list on screen and the links gone to download: their previews fold up and fade, and the list
-// slides up after them (it jumped up by their height in one frame, under the pointer). A copy of
-// them folds; the box and the real previews are already clear for the next link. A link pasted
-// meanwhile ends the fold at once (renderPv).
-var pvFold = null;
-function foldPv() {
-  var a = $('area'), pv = $('pv');
-  if (still() || pv.hidden || pvFold || document.body.classList.contains('solo')) return;
-  var h = a.offsetHeight, g = pv.cloneNode(true);
-  g.removeAttribute('id');
-  g.classList.add('pvgo');
-  a.insertBefore(g, pv);
-  g.scrollTop = pv.scrollTop;
-  a.style.height = h + 'px';
-  a.classList.add('folding');
-  void a.offsetHeight;
-  a.classList.add('fold');
-  pvFold = { g: g, t: setTimeout(endFoldPv, 260) };
-}
-function endFoldPv() {
-  if (!pvFold) return;
-  clearTimeout(pvFold.t);
-  pvFold.g.remove();
-  pvFold = null;
-  var a = $('area');
-  a.classList.remove('folding', 'fold');
-  a.style.height = '';
-  fitLater();
-}
-$('go').onclick = function () { askNotify(); add(); };
-// The links box: as tall as its links (two lines at least, about five at most, then it scrolls).
-function fitBox() {
-  var t = $('links');
-  t.style.height = '';
-  var h = Math.min(150, Math.max(68, t.scrollHeight + 2));
-  t.style.height = h + 'px';
-}
-$('links').addEventListener('input', fitBox);
+// ---------------------------------------------------------------------------
+//  The header
+// ---------------------------------------------------------------------------
+
 function isDark() {
   var t = document.documentElement.dataset.theme;
   return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
 }
 var themeHooks = []; // what has to pick up the new colours (canvases draw with them)
-function syncThemeBtn() {
-  var b = $('theme'), dark = isDark();
-  b.classList.toggle('moon', dark);
-  b.dataset.tip = dark ? 'Light theme' : 'Dark theme';
-}
+function syncThemeBtn() { $('theme').classList.toggle('moon', isDark()); $('theme').dataset.tip = isDark() ? 'Light theme' : 'Dark theme'; }
+try { var th = localStorage.getItem('tyaga-theme'); if (th === 'dark' || th === 'light') document.documentElement.dataset.theme = th; } catch (e) {}
 $('theme').onclick = function () {
   var want = isDark() ? 'light' : 'dark', b = $('theme').getBoundingClientRect(), root = document.documentElement;
   var apply = function () {
@@ -1123,389 +1641,461 @@ addEventListener('click', function (e) {
   p.done.finally(function () {
     var t = document.elementFromPoint(x, y);
     if (!t || t === document.documentElement) return;
-    var b = t.closest('button,a,label,[role=menuitem],[role=button],[data-tip]');
-    if (b) b.click();
-    else if (t.closest('textarea,input')) t.closest('textarea,input').focus();
+    var b = t.closest('button,[role=menuitem],[role=button],[data-tip]');
+    if (b) b.click(); else if (t.closest('input')) t.closest('input').focus();
   });
 }, true);
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
-  syncThemeBtn(); themeHooks.forEach(function (f) { f(); });
-});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { syncThemeBtn(); themeHooks.forEach(function (f) { f(); }); });
 syncThemeBtn();
-applyLang();
-countLinks(); // "Download" in the language picked
+
 $('lang').onclick = function () {
-  var apply = function () {
-    LANG = LANG === 'ru' ? 'en' : 'ru';
-    try { localStorage.setItem('tyaga-lang', LANG); } catch (e) {}
-    applyLang(); countLinks(); syncBoxes(); // the link lines are written in the language too
-    Object.keys(rows).forEach(function (id) { rows[id].actsKey = ''; rows[id].st0 = ''; });
-    render();
-  };
-  // The words slide in where they are (fading the whole window out and in again looked like a blink).
-  var root = document.documentElement;
-  apply();
-  if (still()) return;
-  root.classList.remove('lang-swap'); void root.offsetWidth; root.classList.add('lang-swap');
-  clearTimeout(window.langT); window.langT = setTimeout(function () { root.classList.remove('lang-swap'); }, 250);
+  LANG = LANG === 'ru' ? 'en' : 'ru';
+  try { localStorage.setItem('tyaga-lang', LANG); } catch (e) {}
+  applyLang();
+  Object.keys(rows).forEach(function (id) { rows[id].key = rows[id].seen = ''; });
+  cards.forEach(function (c) { var o = c.open; if (o) { openPanel(c, '', true); openPanel(c, o, true); } }); // what's open is filled again
+  renderAll();
+  api('/api/lang', { text: LANG }).catch(function () {}); // the tray, the notifications and the folder dialog follow
 };
 // The pin: ТЯГА's window stays over all the others (remembered; ТЯГА's window only).
 function setPin(on) {
-  $('pin').classList.toggle('on', on);
   $('pin').setAttribute('aria-pressed', on);
-  $('pin').dataset.tip = on ? 'Unpin' : 'Pin on top';
+  $('pin').dataset.tip = on ? 'Let other windows cover it' : 'Keep on top of other windows';
   api('/api/window', { text: 'top', n: on ? 1 : 0 }).catch(function () {});
 }
 $('pin').onclick = function () {
-  var on = !$('pin').classList.contains('on');
+  var on = $('pin').getAttribute('aria-pressed') !== 'true';
   try { localStorage.setItem('tyaga-top', on ? '1' : ''); } catch (e) {}
   setPin(on);
 };
-(function () { var on = false; try { on = localStorage.getItem('tyaga-top') === '1'; } catch (e) {} if (on) setPin(on); else $('pin').dataset.tip = 'Pin on top'; })();
-// The fish is cast as soon as a link goes in (add() checks it's not empty).
-
-// Ctrl+A anywhere outside a text field selects the links, not the whole page.
-addEventListener('keydown', function (e) {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)) {
-    e.preventDefault();
-    $('links').focus(); $('links').select();
-  }
+$('pin').dataset.tip = 'Keep on top of other windows';
+try { if (localStorage.getItem('tyaga-top') === '1') setPin(true); } catch (e) {}
+$('wMin').dataset.tip = 'Minimize';
+$('wMin').onclick = function () { act('/api/window', { text: 'min' }); };
+// ×: to the tray, or (a Linux desktop without one) away once the downloads are over.
+function renderClose() { $('wClose').dataset.tip = state.tray === false ? 'Close. Downloads go on, then ТЯГА quits' : 'Close to tray'; }
+$('wClose').onclick = function () { act('/api/window', { text: 'close' }); };
+// Dragging the window by its header also when Windows doesn't: a press there that reaches the
+// page wasn't taken as the title bar, so ТЯГА is asked to start the drag itself. (With ten links
+// pasted, WebView2 stopped telling Windows where the title bar is. The owner.)
+document.addEventListener('mousedown', function (e) {
+  if (e.button !== 0 || e.detail > 1) return;
+  var t = e.target, bare = t === document.body || t === document.documentElement || t.tagName === 'MAIN' || t.closest('header');
+  if (!bare || t.closest('button,input,.fly')) return;
+  api('/api/window', { text: 'drag' }).catch(function () {});
 });
 
-// Drag a link (from the address bar, a YouTube page, a chat) anywhere onto the page: it lands in the box.
-var dragDepth = 0;
-addEventListener('dragenter', function (e) { if (++dragDepth === 1) document.body.classList.add('drop'); e.preventDefault(); });
-addEventListener('dragleave', function () { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('drop'); } });
-addEventListener('dragover', function (e) { e.preventDefault(); });
-addEventListener('drop', function (e) {
-  e.preventDefault();
-  dragDepth = 0;
-  document.body.classList.remove('drop');
-  var add = linksIn(e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain') || '');
-  if (add.length) putLinks(add);
-});
-// In ТЯГА's own window (WebView2) a right-click gives only what an app needs: copy and paste
-// in text, not the browser's Back / Reload / Print.
-if (window.chrome && window.chrome.webview) addEventListener('contextmenu', function (e) {
-  if (!e.target.closest('textarea,input,.name,.sub,.log') && !String(getSelection())) e.preventDefault();
-});
-
-// Links: pasting puts each one on its own line, cleaned of YouTube's share junk (?si=, &pp=…),
-// without repeats, and the caret waits on a fresh line for the next one. Download says how many.
-function cleanLink(u) {
-  try {
-    var x = new URL(u);
-    ['si', 'pp', 'feature', 'fbclid', 'gclid', 'utm_source', 'utm_medium', 'utm_campaign', 'ab_channel'].forEach(function (k) { x.searchParams.delete(k); });
-    return x.toString().replace(/\?$/, '');
-  } catch (e) { return u; }
+// The YouTube account (login.go): the button's dot says how it is, the panel says it in words and
+// has the one button there's a use for.
+var lastLoginMsg = '', wasIn = false, acctSeen = false;
+function needsIn(why) { return /^YouTube asks you to sign in/.test(why || ''); }
+function renderAcct() {
+  var L = state.login || {}, b = $('acct');
+  // It comes once a video asks for it (its card and its row have a Sign in of their own), and
+  // stays: to someone who just wants a song, an account in the header says one is needed.
+  acctSeen = acctSeen || L.in || L.open || cards.some(function (c) { return needsIn((facts[c.link] || {}).stop); }) || (state.jobs || []).some(function (j) { return needsIn(j.error); });
+  $('acctW').hidden = !L.can || !acctSeen;
+  if (!L.can) { if (flyOpen && flyOpen.btn === b) closeFly(true); return; }
+  b.classList.toggle('in', !!L.in && !L.open); b.classList.toggle('wait', !!L.open);
+  var check = L.open && L.step === 'check'; // no page is open yet: it may be signed in already
+  b.dataset.tip = check ? 'Checking the sign-in' : L.open ? 'Waiting for you to sign in' : L.in ? 'Signed in to YouTube' : 'YouTube account';
+  setText($('acctH'), T(check ? 'Checking the sign-in' : L.open ? 'Waiting for you to sign in' : L.in ? (L.via ? 'Signed in via ' + L.via : 'Signed in to YouTube') : 'Sign in to YouTube'));
+  setText($('acctP'), T(check ? 'It takes a few seconds.' : L.open ? (L.step === 'window' ? 'Finish in the window that opened.' : 'Finish on the page that opened in your browser.')
+    : 'Only some videos need it: 18+, private ones, those for members. ТЯГА never sees the password.'));
+  setText($('acctGo'), T(L.open ? 'Open the page again' : L.in ? 'Sign out' : 'Sign in'));
+  $('acctGo').classList.toggle('solid', !L.in && !L.open);
+  // Signed in: what asked for it is looked up again, and its card says so instead of asking.
+  var again = L.in && !wasIn ? cards.filter(function (c) { return needsIn((facts[c.link] || {}).stop); }) : [];
+  wasIn = !!L.in;
+  again.forEach(function (c) { look(c.link, true); });
+  if (again.length) changed(true);
+  if (L.msg !== lastLoginMsg) { lastLoginMsg = L.msg; say(L.msg || '', 'login'); }
 }
-// Links in any text: with https:// or without it (youtube.com/…, youtu.be/…, as people write
-// them in chats), without the comma or full stop after them. Links stuck together (one put at the
-// end or in the middle of another, or glued in a message) are split first: every http(s):// and
-// every YouTube address after a letter or digit starts a link of its own.
-function linksIn(text) {
-  text = text.replace(/(?<=\S)(?=https?:\/\/)/gi, ' ').replace(/(?<=[\w-])(?=(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\/)/gi, ' ');
-  return (text.match(/(?:https?:\/\/|(?<![\w.\/-])(?=(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\/))[^\s<>"'«»]+/gi) || []).map(function (l) {
-    l = l.replace(/[.,;:!?)\]]+$/, '');
-    return cleanLink(/^https?:\/\//i.test(l) ? l : 'https://' + l);
-  });
-}
-// A YouTube link's video id and playlist id, however it's written (watch?v=, youtu.be/, shorts/,
-// live/), or '' for each.
-function ytIds(l) {
-  var v = /(?:[?&]v=|youtu\.be\/|shorts\/|live\/)([\w-]{11})/.exec(l), list = /[?&]list=([\w-]+)/.exec(l);
-  return { v: v ? v[1] : '', list: list ? list[1] : '' };
-}
-// The same video (or playlist) however its link is written: youtu.be/…, watch?v=…, shorts/…,
-// music.…, with or without extra bits. whole: a video inside a playlist taken as the playlist.
-function linkKey(l, whole) {
-  var id = ytIds(l);
-  return whole && id.list ? 'l:' + id.list : id.v ? 'v:' + id.v : id.list ? 'l:' + id.list : l;
-}
-// Ctrl+Z takes a paste back, Ctrl+Y (Ctrl+Shift+Z) puts it again. putLinks sets the box's text,
-// which wipes the browser's own undo, so each paste keeps its own step: it applies while the box
-// is as the paste left it (typing after a paste is the browser's to undo first).
-var boxUndo = [], boxRedo = [];
-function boxStep(back) {
-  var box = $('links'), from = back ? boxUndo : boxRedo, s = from[from.length - 1];
-  if (!s || box.value !== (back ? s.after : s.before)) return false;
-  from.pop();
-  (back ? boxRedo : boxUndo).push(s);
-  box.value = back ? s.before : s.after;
-  box.selectionStart = box.selectionEnd = back ? s.caret : box.value.length;
-  box.dispatchEvent(new Event('input')); // the count, the preview and the box's height follow
-  return true;
-}
-$('links').addEventListener('beforeinput', function (e) { // the text box's own menu: Undo, Redo
-  if ((e.inputType === 'historyUndo' || e.inputType === 'historyRedo') && boxStep(e.inputType === 'historyUndo')) e.preventDefault();
-});
-// The box's × empties it, the previews go with the links; Ctrl+Z brings them back (a step of its
-// own, as a paste has).
-$('linksX').onclick = function () {
-  var box = $('links');
-  if (!box.value) return;
-  boxUndo.push({ before: box.value, after: '', caret: box.selectionStart });
-  if (boxUndo.length > 50) boxUndo.shift();
-  boxRedo = [];
-  box.value = '';
-  box.focus();
-  box.dispatchEvent(new Event('input')); // the count, the preview and the box's height follow
-};
-function putLinks(add) {
-  var box = $('links'), have = linksIn(box.value), keys = have.map(function (l) { return linkKey(l); });
-  var all = have.concat(add.filter(function (l) { var k = linkKey(l); if (keys.indexOf(k) >= 0) return false; keys.push(k); return true; }));
-  addMsg('');
-  var text = all.join('\n') + '\n';
-  box.focus();
-  if (box.value !== text) {
-    boxUndo.push({ before: box.value, after: text, caret: box.selectionStart });
-    if (boxUndo.length > 50) boxUndo.shift();
-    boxRedo = [];
-    box.value = text;
-  }
-  all.forEach(look); // pasted links are whole: looked up now, not after the pause kept for typing
-  box.selectionStart = box.selectionEnd = box.value.length;
-  box.scrollTop = box.scrollHeight;
-  fitBox(); syncBoxes(); countLinks();
-}
-function countLinks() {
-  var n = linksIn($('links').value).length;
-  setText($('goT'), T('Download'));
-  var b = $('goN'), k = n > 1 ? String(n) : '';
-  if (b.textContent !== k) { b.innerHTML = k ? '<span>' + k + '</span>' : ''; b.hidden = !k; } // a span: centred by the digits themselves (.gon)
-}
-$('links').addEventListener('paste', function (e) {
-  var add = linksIn((e.clipboardData || window.clipboardData).getData('text') || '');
-  if (!add.length) return; // not a link: an ordinary paste
-  e.preventDefault();
-  putLinks(add);
-});
-// Ctrl+V with the focus outside any text field (after a click on a row or an empty part of the
-// window): the links land in the box, as a dragged link does. Text fields paste as they do.
-document.addEventListener('paste', function (e) {
-  if (e.defaultPrevented || (e.target.closest && e.target.closest('textarea,input,[contenteditable]'))) return;
-  var add = linksIn((e.clipboardData || window.clipboardData).getData('text') || '');
-  if (!add.length) return;
-  e.preventDefault();
-  putLinks(add);
-});
-$('links').addEventListener('input', countLinks);
-$('links').onkeydown = function (e) {
-  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); askNotify(); add(); return; }
-  // By the key's place (e.code), not its letter: with the Russian layout Ctrl+Z is "я".
-  var mod = (e.ctrlKey || e.metaKey) && !e.altKey;
-  if (mod && (e.code === 'KeyZ' || e.code === 'KeyY') && boxStep(e.code === 'KeyZ' && !e.shiftKey)) e.preventDefault();
-};
-$('open').onclick = function () { closeFly(); act('/api/open', { text: mode(), lang: LANG }); }; // audio: Music, video: Videos (or the picked folder's Аудио / Видео)
-// Back to Windows' own Music and Videos after a folder was picked.
-$('std').onclick = function () { closeFly(); act('/api/std', {}).then(function () { notice(T('Back to Music and Videos.'), null, 'folder'); refresh(); }); };
-// Another downloads folder: Windows' folder dialog (ТЯГА's window only), remembered.
-$('pick').onclick = function () {
+function signIn() { say('', 'login'); lastLoginMsg = ''; act('/api/login', {}).then(refresh); }
+$('acctGo').onclick = function () {
+  var L = state.login || {};
   closeFly();
-  act('/api/folder', {}).then(function (r) { if (r.out) notice(T('Downloads now go to ' + r.out + '.'), null, 'folder'); refresh(); });
+  if (L.in && !L.open) act('/api/logout', {}).then(refresh); else signIn();
 };
-// Clear finished takes the rows off at once, and says so with an Undo for a few seconds.
-$('clear').onclick = function () {
-  // Will the list still be there after? (only if something is still downloading or waiting)
-  var stays = (state.jobs || []).some(function (j) { return j.status === 'running' || j.status === 'queued'; });
-  act('/api/clear', {}).then(function (r) {
-    refresh();
-    // Short: with a download still running it shares the list's header with its buttons, and the
-    // longer "Cleared 7 downloads from the list. The files stay." was cut off in a narrow window.
-    if (r && r.n) notice(LANG === 'ru' ? 'Убрано: ' + r.n + '. Файлы на месте.' : 'Cleared ' + r.n + '. The files stay.', function () {
-      act('/api/unclear', {}).then(refresh);
-    }, 'clear', stays);
-  });
+
+// The version after the name, and a downloaded update (update.go) right after it: clicked, ТЯГА
+// restarts into it. Not while something downloads (the restart would stop it): the button says so.
+var updWait = 0;
+function renderUpd() {
+  setText($('ver'), /^v\d/.test(state.version || '') ? state.version : '');
+  var u = state.update || '', b = $('updB');
+  b.hidden = !u;
+  if (!u) return;
+  var now = Date.now() < updWait, busy = (state.jobs || []).some(function (j) { return j.status === 'queued' || j.status === 'running'; });
+  setText($('updT'), now ? T('Updating…') : u);
+  b.setAttribute('aria-disabled', now || busy);
+  b.dataset.tip = now ? 'Updating…' : busy ? 'Update after the downloads finish' : 'Update to ' + u;
+}
+$('updB').onclick = function () {
+  if (this.getAttribute('aria-disabled') === 'true') { tipNow(this); return; }
+  // ТЯГА quits and its new version opens the window again; if it's still here after a while, the
+  // restart didn't happen (the log says why) and the button can be clicked again.
+  updWait = Date.now() + 15000;
+  renderUpd();
+  act('/api/update', {}).then(function (r) { if (!r.ok) { updWait = 0; renderUpd(); } });
+  setTimeout(renderUpd, 15050);
 };
-// A copy button says how it went on itself: a tick (or not) and its hint, then back as it was.
-function flashCopied(b, ok, okTip, failTip, idleTip) {
-  b.innerHTML = ok ? ICON.check : ICON.copy;
-  b.dataset.tip = ok ? okTip : failTip;
-  clearTimeout(b.flashT); // copied again meanwhile: the tick stays its full time
-  b.flashT = setTimeout(function () { b.innerHTML = ICON.copy; b.dataset.tip = idleTip; }, 1800);
-}
-// Every finished file onto the clipboard at once (Ctrl+V in a chat attaches them all).
-$('copyall').onclick = function () {
-  act('/api/copyall', {}).then(function (x) {
-    flashCopied($('copyall'), x.ok, LANG === 'ru' ? 'Скопировано: ' + x.n : 'Copied ' + x.n + ' files', "Couldn't copy", 'Copy all files');
-  });
-};
-// A short message (Clear finished, a new downloads folder), with "Undo" when there's a way
-// back, for a few seconds, said where it belongs in ТЯГА's window, in its own colours: the list's
-// header line, in place of its summary; with no list (it was all cleared), the empty state, in
-// place of "Nothing on the hook yet". It takes no room of its own: nothing moves. (Before: a line
-// opening in the card with "Undo · 7" counting down; then a snackbar stuck to the window's
-// bottom. The owner: neither looked like part of ТЯГА.)
-var noticeTimer = 0, NOTICE_MS = 6000;
-function notice(text, undo, icon, listStays) { inlineNote(text, undo, icon, listStays); }
-// The note itself: where (the list's header, or the empty state), the words and the Undo.
-var noteAt = null;
-function inlineNote(text, undo, icon, listStays) {
-  hideNotice(true);
-  var list = listStays === undefined ? !$('jobsCard').hidden && !fold.gone : listStays;
-  var host = list ? $('lhead') : $('empty');
-  var n = el('div', 'inote');
-  var ic = el('i', 'ni' + (icon ? ' ' + icon : ''));
-  ic.innerHTML = icon === 'folder' ? ICON.folder : '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 12h10l1-12"/></svg>';
-  n.append(ic, el('span', 'nt', text));
-  if (undo) {
-    var b = el('button', 'nb', T('Undo'));
-    b.type = 'button';
-    b.onclick = function (e) { e.stopPropagation(); hideNotice(); undo(); };
-    n.append(b);
-  }
-  host.classList.add('noting');
-  host.append(n);
-  noteAt = { host: host, el: n };
-  noticeTimer = setTimeout(hideNotice, NOTICE_MS);
-}
-function hideNotice(now) {
-  if (noteAt) {
-    var a = noteAt; noteAt = null;
-    clearTimeout(noticeTimer);
-    a.el.classList.add('out');
-    setTimeout(function () { a.el.remove(); if (!noteAt || noteAt.host !== a.host) a.host.classList.remove('noting'); }, now === true ? 0 : 180);
-    if (now === true) { a.el.remove(); a.host.classList.remove('noting'); }
-  }
-}
 
-// Closing or reloading the page: tell TYAGA. If no page comes back, it finishes
-// the downloads and quits by itself.
-addEventListener('pagehide', function () {
-  navigator.sendBeacon('/api/bye?t=' + encodeURIComponent(TOKEN));
-});
+// ---------------------------------------------------------------------------
+//  The list of downloads
+// ---------------------------------------------------------------------------
 
+// Closing or reloading the page: tell ТЯГА. If no page comes back, it finishes the downloads and
+// quits by itself.
+addEventListener('pagehide', function () { navigator.sendBeacon('/api/bye?t=' + encodeURIComponent(TOKEN)); });
 
-// In a playlist: "video" or "track", and how far the current one is (the progress counts the
-// whole playlist: video 3 of 12 half done is 21 %).
-function itemWord(j) { return T(j.mode === 'audio' ? 'track' : 'video'); }
-
-// What the download is: "Audio · MP3", "Video · MP4 · 1080p", plus fragment / one file.
-function kindText(j) {
-  var k = (j.channel ? j.channel + ' · ' : '') +
-    (j.mode === 'audio' ? T('Audio') + ' · ' + j.format.toUpperCase() : T('Video') + ' · MP4' + (j.quality ? ' · ' + j.quality + 'p' : ''));
-  if (j.merge && j.list) k += ' · ' + T('one file');
-  if (j.from || j.to) k += ' · ✂ ' + (j.from || '0:00') + '–' + (j.to || T('end'));
-  return k;
-}
-function statusText(j) {
-  if (j.status === 'done') return j.already ? '✓ Already there' : '✓ Done';
-  if (j.status === 'running' && j.wait > 0) return 'waiting';
-  // Downloaded, now yt-dlp converts it, joins the picture and the sound or adds the cover.
-  var now = (j.log || [])[(j.log || []).length - 1] || '';
-  if (j.status === 'running' && !j.speed && /^(Converting|Joining|Adding the cover)/.test(now)) return 'converting';
-  // The file is at 100%, but yt-dlp is still working: converting, merging or embedding the cover.
-  if (j.status === 'running' && j.progress >= 100) return 'finishing';
-  if (j.status === 'queued' && !state.ready) return 'waiting for setup';
-  return LABEL[j.status];
-}
-
-// A system notification when a download finishes or fails while you're in another tab or window.
-// Permission is asked once, on the first Download click (browsers only allow asking after a click).
-var lastStatus = {}, caught = [];
+// What has just ended: the row glows, a screen reader says it. And when all of it is over while the
+// window is out of sight, one system notification says how it went (ten links used to give ten).
+// On Linux ТЯГА shows that one itself: closed to the tray, the window has no page to do it.
+var lastStatus = {}, caught = [], ended = [];
 function ping(jobs) {
+  var busy = false;
   jobs.forEach(function (j) {
     var was = lastStatus[j.id];
     lastStatus[j.id] = j.status;
-    if (was !== 'running' || (j.status !== 'done' && j.status !== 'error')) return;
+    if (/^(queued|running)$/.test(j.status)) { busy = true; ended = ended.filter(function (x) { return x.id !== j.id; }); return; } // (tried again: it hasn't ended)
+    if (!was || was === j.status || (j.status !== 'done' && j.status !== 'error')) return;
     if (j.status === 'done') caught.push(j.id);
-    if (!document.hidden || !window.Notification || Notification.permission !== 'granted') return;
-    try {
-      var n = new Notification(T(j.status === 'done' ? 'Done ✓' : 'Failed'), {
-        body: j.title || j.url, icon: document.querySelector('link[rel=icon]').href, tag: 'tyaga' + j.id,
-      });
-      n.onclick = function () { window.focus(); n.close(); };
-    } catch (e) {}
+    ended = ended.filter(function (x) { return x.id !== j.id; }); // failed, tried again, done: one download
+    ended.push(j);
+    $('live').textContent = T(j.status === 'done' ? 'Done' : "Couldn't download") + ': ' + nameOf(j);
   });
+  if (!busy && ended.length) tellEnd(ended.splice(0));
 }
-function askNotify() {
-  try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+function tellEnd(over) {
+  if (!document.hidden || LINUX || !window.Notification || Notification.permission !== 'granted') return;
+  var bad = over.filter(function (j) { return j.status === 'error'; }).length, one = over.length === 1 ? over[0] : null, good = over.length - bad;
+  var head = one ? T(bad ? "Couldn't download" : 'Downloaded')
+    : [good && tr('Downloaded: ', 'Скачано: ') + good, bad && (good ? tr('failed: ', 'не скачалось: ') : tr("Couldn't download: ", 'Не скачалось: ')) + bad].filter(Boolean).join(', ');
+  var text = one ? nameOf(one) + (bad ? ': ' + T(one.error || '') : '') : over.slice(0, 3).map(nameOf).join(', ') + (over.length > 3 ? '…' : '');
+  try {
+    var n = new Notification(head, { body: text, icon: document.querySelector('link[rel=icon]').href, tag: 'tyaga' });
+    n.onclick = function () {
+      n.close();
+      if (one && !bad) api('/api/reveal', { id: one.id, n: one.files.length - 1 }).catch(function () {});
+      else api('/api/show', {}).catch(function () {});
+    };
+  } catch (e) {}
+}
+// Browsers allow it only after a click: asked for once, on the first Download.
+function askNotify() { try { if (!LINUX && window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {} }
+
+function shortLink(u) { return u.replace(/^https?:\/\/(www\.)?/, ''); }
+// The title a card's look found for this link: a row has it before yt-dlp says it.
+function knownTitle(u) {
+  var id = ytIds(u);
+  for (var k in facts) {
+    var f = facts[k];
+    if (id.v && f.id === id.v && f.title) return f.title;
+    if (!id.v && f.kind === 'list' && f.listTitle && (id.list ? k.indexOf(id.list) >= 0 : u.indexOf(k.replace(/\/$/, '')) === 0)) return f.listTitle; // (a channel: ТЯГА adds /videos to its link)
+  }
+  return '';
+}
+function plainTitle(j) { return (j.title || '').replace(/^\[\d+\/\d+\] /, ''); }
+// A playlist's row has the playlist's name all the way; the video it's on is in the second line.
+function nameOf(j) { return (isList(j) ? j.listTitle : !j.of && plainTitle(j)) || knownTitle(j.url) || (isList(j) ? '' : plainTitle(j)) || shortLink(j.url); }
+function isList(j) { return !!j.list || j.of > 1; }
+// The picture the card had, until ТЯГА sends one: a row starts with it, and the ones still waiting
+// can be told apart.
+function cardPic(j) {
+  if (!isYouTube(j.url)) return '';
+  var f = facts[j.url] || {}, id = isList(j) ? ((f.entries || []).filter(function (e) { return !e.gone && e.id; })[0] || {}).id : ytIds(j.url).v;
+  return id ? 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' : '';
+}
+function partText(j) { return j.to ? (j.from || '0:00') + '–' + j.to : j.from ? tr('from ' + j.from, 'с ' + j.from) : ''; }
+function kindText(j) { return j.mode === 'audio' ? (j.format || '').toUpperCase() : j.quality ? qName(j.quality) : T('Video'); }
+function fileCount(n, j) { return n + ' ' + (j.mode === 'audio' ? tr(n === 1 ? 'track' : 'tracks', plural(n, 'трек', 'трека', 'треков')) : tr(n === 1 ? 'video' : 'videos', 'видео')); }
+
+// A finished row's note, short on the row and whole in its hint.
+function noteShort(t) {
+  var m = /^(\d+) (?:track|video)s? (?:was|were) skipped/.exec(t);
+  if (m) return tr(m[1] + ' skipped', 'пропущено: ' + m[1]);
+  if (/^SponsorBlock didn't answer/.test(t)) return tr('the ads are still in', 'реклама осталась');
+  if (/^This page has several/.test(t)) return tr('only the first video', 'только первое видео');
+  return T(t);
+}
+// What yt-dlp is at, in words worth saying (its small steps aren't).
+function stepText(j, t) {
+  var log = j.log || [], s = log[log.length - 1] || '', now = performance.now();
+  if (s !== t.step) { t.step = s; t.stepAt = now; }
+  if (/^(Converting|Joining|Adding the cover|Cutting out|Gluing|Making the |Tagging)/.test(s)) return T(s);
+  if (j.progress >= 100) return T('Finishing');
+  if (j.progress > 0 && !j.speed && /^Downloading the/.test(s)) return T(s);
+  // Before the first byte: one calm "Getting ready"; a step that takes a while (YouTube's check can) is named.
+  return s && now - t.stepAt > 2500 && !/^(Downloading the |Playlist: )/.test(s) ? T(s) : T('Getting ready');
 }
 
 var rows = {}; // job id → its row and the parts of it
-// In ТЯГА's window the window follows the rows' height (see windowFit).
-// Not while a row is opening or folding away: the window gets their final height at the start
-// (openHeight) and is fitted again at their end, instead of being resized every frame.
-var rowWatch = window.ResizeObserver ? new ResizeObserver(function (en) {
-  if (en.some(function (e) { return !/\b(grow|bye|lining)\b/.test(e.target.className); })) fitLater();
-}) : null;
-
-// An icon and a word; the word goes in a span so it can sit in the middle by its letters (.btn>span).
-// A button's word in both languages, the other one invisible in the same place: the button is as
-// wide as the longer of the two, so switching the language changes no size (the owner, build 15).
-function iconText(html) {
-  return html.replace(/(<\/svg>)([^<]+)$/, function (m, svg, t) {
-    return svg + '<span class="tw"><span>' + t + '</span><span class="ghost" aria-hidden="true">' + otherLang(t) + '</span></span>';
-  });
-}
-// The same words in the language not shown now (from an English key or from the Russian shown).
-function otherLang(t) {
-  if (LANG !== 'ru') return Object.prototype.hasOwnProperty.call(RU, t) ? RU[t] : t;
-  for (var k in RU) if (RU[k] === t) return k;
-  return t;
-}
-// A button that is only an icon, its name in the hint (like the copy icon next to Show file).
-function ibtn(cls, icon, tip, onclick) {
-  var b = el('button', 'ibtn' + (cls ? ' ' + cls : ''));
-  b.innerHTML = icon;
-  b.dataset.tip = tip;
-  b.setAttribute('aria-label', T(tip));
-  b.onclick = onclick;
-  return b;
-}
-function button(cls, label, title, onclick) {
-  var b = el('button', 'btn ' + cls);
-  b.innerHTML = iconText(label);
-  if (title) b.dataset.tip = title;
-  b.onclick = onclick;
-  return b;
-}
+// In ТЯГА's window the window follows the rows' height (windowFit). Not while a row opens or folds
+// away: the window gets their final height at the start and is fitted again at their end.
+var rowWatch = window.ResizeObserver ? new ResizeObserver(function (en) { if (en.some(function (e) { return !/\b(grow|bye)\b/.test(e.target.className); })) fitLater(); }) : null;
 
 function makeRow(j) {
-  var r = { row: el('div', 'job'), body: el('div', 'body'), top: el('div', 'top'), line2: el('div', 'line2') };
+  var r = { row: el('div', 'job'), side: el('button', 'side'), body: el('div', 'body'), top: el('div', 'top'), line2: el('div', 'line2'), acts: el('div', 'acts'), sub: el('div', 'sub') };
   r.row.dataset.id = j.id;
-  r.name = el('span', 'name');
-  r.st = el('span', 'st');                   // the state: an icon and a word (Done, Failed, Downloading…)
-  r.x = el('button', 'ibtn x');              // cancel, while queued or downloading
-  r.x.innerHTML = ICON.cancel;
-  r.x.dataset.tip = 'Cancel';
-  r.x.setAttribute('aria-label', T('Cancel'));
-  r.x.onclick = function () { act('/api/cancel', { id: j.id }).then(refresh); };
-  // The pencil's two fields (editRow): the title where the name is, the author where the second
-  // line's words are. The row keeps its two lines and its height.
-  r.et = el('input', 'ed');
-  r.ea = el('input', 'ed');
+  r.row.setAttribute('role', 'group'); // named by its title (updateRow), so "Stop" says of what
+  r.side.type = 'button';
+  r.name = title('span', 'name'); r.pct = el('span', 'pct'); r.ic = el('span', 'st'); r.nums = el('span', 'nums'); r.left = el('span', 'left');
+  r.lane = el('div', 'lane'); r.wave = el('canvas', 'wave'); r.wave.dataset.id = j.id;
+  r.lane.append(r.wave);
+  // The pencil's two fields: the title where the name is, the author where the second line is. The
+  // row keeps its two lines and its height.
+  r.et = el('input', 'ed t'); r.ea = el('input', 'ed');
   [r.et, r.ea].forEach(function (f) {
     f.hidden = true; f.maxLength = 200; f.spellcheck = false; f.autocomplete = 'off';
     f.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); editSave(r); }
-      if (e.key === 'Escape') { e.stopPropagation(); if (!r.saving) editDone(r); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!r.saving) editDone(r); }
     });
   });
-  r.top.append(r.name, r.et, r.x);
-  r.kind = el('div', 'kind');                // Pilotredsky · Audio · MP3, or what went wrong
-  r.nums = el('span', 'nums');               // while downloading: 3 MB of 5 MB · 1.2 MB/s · 0:02 left
-  r.ovr = el('span', 'ovr');                 // and how far all of it is: 52 %, track 2 of 12 · 35 %
-  r.acts = el('div', 'acts');
-  r.line2.append(r.st, r.kind, r.nums, r.ovr, r.ea, r.acts); // the state first: "Done · Pilotredsky · Audio · M4A"
-  r.msg = el('div', 'sub');                  // a note (videos of a playlist that were skipped)
-  r.body.append(r.top, r.line2, r.msg);
-  r.sideBox = el('div', 'side');
-  r.lane = el('div', 'lane shut');           // the fishing line, full width under the row
-  r.wave = el('canvas', 'wave');
-  r.wave.dataset.id = j.id;
-  r.lane.append(r.wave);
-  r.row.append(r.sideBox, r.body, r.lane);
-  // A finished row: double-click opens the file in its player, like in Explorer (and doesn't
+  r.top.append(r.name, r.et, r.pct);
+  r.line2.append(r.ic, r.nums, r.left);
+  r.body.append(r.top, r.lane, r.line2, r.ea);
+  r.sub.hidden = true;
+  r.row.append(r.side, r.body, r.acts, r.sub);
+  r.side.onclick = function () { play(r.j); };
+  // Double-click anywhere on a finished row opens the file too, like in Explorer (and doesn't
   // select a word of the title on the way).
   r.row.addEventListener('mousedown', function (e) { if (e.detail > 1 && r.j && r.j.status === 'done' && !e.target.closest('input')) e.preventDefault(); });
-  r.row.addEventListener('dblclick', function (e) {
-    var j = r.j;
-    if (!j || j.status !== 'done' || !j.files.length || e.target.closest('button,input')) return;
-    act('/api/play', { id: j.id, n: j.files.length - 1 });
-  });
+  r.row.addEventListener('dblclick', function (e) { if (r.j && r.j.status === 'done' && !e.target.closest('button,input')) play(r.j); });
+  r.row.addEventListener('contextmenu', function (e) { if (e.target.closest('input') || String(getSelection())) return; e.preventDefault(); rowMenu(r, null, e.clientX, e.clientY); });
   if (rowWatch) rowWatch.observe(r.row);
   return r;
+}
+// Something done with a finished file. When it isn't there any more, the row itself says so.
+var GONE = /^The file isn't there/;
+function withFile(path, body) { return act(path, body, GONE).then(function (x) { if (GONE.test(x.error)) refresh(); return x; }); }
+function play(j) { if (j && j.status === 'done' && j.files.length && !j.gone) withFile('/api/play', { id: j.id, n: 0 }); }
+
+// The picture: what's coming (the video's own thumbnail) while it waits and downloads, the cover
+// that's really in the file once it's done, the belly-up fish when it failed.
+var RIP = '<svg class="rip" viewBox="0 0 56 56" aria-hidden="true"><text x="28" y="17" text-anchor="middle">RIP</text><g transform="translate(29 34) scale(1 -1)"><ellipse rx="11" ry="9"/><path d="M-8 0-17-8Q-14.5 0-17 8Z"/><path class="ex" d="M3.8-4.6l3.6 3.6m0-3.6-3.6 3.6"/></g></svg>';
+function setSide(r, j) {
+  var src = j.status === 'done' && j.cover ? '/api/cover?id=' + j.id + '&v=' + j.cover + '&t=' + encodeURIComponent(TOKEN) : j.thumb || cardPic(j);
+  var k = src + '|' + (j.status === 'error') + '|' + j.mode, s = r.side;
+  s.disabled = !(j.status === 'done' && j.files.length && !j.gone);
+  s.setAttribute('aria-label', T(j.mode === 'audio' ? 'Play' : 'Open'));
+  if (r.sideK !== k) {
+    // Layers: the kind's icon (seen until there's a picture), the picture. A new picture fades in
+    // over the old one, which goes once it's covered: the box is never empty.
+    var old = [].slice.call(s.querySelectorAll('.pic')), rip = s.querySelector('.rip');
+    r.sideK = k;
+    if (!s.querySelector('.kind')) s.insertAdjacentHTML('afterbegin', ic(j.mode === 'audio' ? 'audio' : 'video', 'kind'));
+    var gone = function () { setTimeout(function () { old.forEach(function (o) { o.remove(); }); }, 300); };
+    if (src) {
+      var p = el('span', 'pic'), im = new Image();
+      im.alt = ''; im.crossOrigin = /^http/.test(src) ? 'anonymous' : null;
+      im.onload = function () { square(p, im); p.classList.add('ok'); gone(); };
+      im.onerror = function () { if (im.crossOrigin) { im.crossOrigin = null; im.src = src; return; } p.remove(); };
+      im.src = src;
+      p.append(im);
+      if (old.length) old[old.length - 1].after(p); else s.querySelector('.kind').after(p);
+    } else gone();
+    if (j.status === 'error' && !rip) s.insertAdjacentHTML('beforeend', RIP); else if (j.status !== 'error' && rip) rip.remove();
+  }
+  var veil = s.querySelector('.veil');
+  if (s.disabled) { if (veil) veil.remove(); } else if (!veil) { veil = el('span', 'veil'); veil.innerHTML = ic('play'); s.append(veil); } else if (veil !== s.lastChild) s.append(veil);
+  var n = j.status === 'done' && j.files.length > 1 ? String(j.files.length) : '', b = s.querySelector('.n');
+  if (n) { if (!b) { b = el('span', 'n'); s.append(b); } setText(b, n); } else if (b) b.remove();
+}
+// A square cover in the wide box: the sides are its own left and right edges' colours (a blurred
+// copy behind it looked dirty, and cost a filter a row).
+function square(p, im) {
+  if (im.naturalWidth / im.naturalHeight >= 1.35) return;
+  p.classList.add('sq');
+  try {
+    var c = el('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+    c.width = 16; c.height = 16;
+    x.drawImage(im, 0, 0, 16, 16);
+    var edge = function (at) { var d = x.getImageData(at, 0, 2, 16).data, a = [0, 0, 0]; for (var i = 0; i < d.length; i += 4) { a[0] += d[i]; a[1] += d[i + 1]; a[2] += d[i + 2]; } return 'rgb(' + a.map(function (v) { return Math.round(v / (d.length / 4)); }).join(',') + ')'; };
+    p.style.background = 'linear-gradient(90deg,' + edge(0) + ' 50%,' + edge(14) + ' 50%)';
+  } catch (e) {}
+}
+
+function updateRow(r, j) {
+  if (r.editing && !(j.status === 'done' && j.tags)) editOff(r);
+  var was = r.j ? r.j.status : '', running = j.status === 'running', waiting = running && j.wait > 0;
+  r.j = j;
+  setSide(r, j);
+  setText(r.name, nameOf(j));
+  if (r.row.getAttribute('aria-label') !== r.name.textContent) r.row.setAttribute('aria-label', r.name.textContent);
+  // The fishing line: open while it downloads, and a moment longer when it ends (the catch, the
+  // snapped line, the fish going belly up).
+  var t = waveTarget[j.id] || (waveTarget[j.id] = {}), now = performance.now();
+  if (was === 'running' && !running && !still()) t.until = now + (j.status === 'error' ? 900 : 700); // no longer: the row's buttons (Resume, Retry) come after it
+  if (waiting && !t.wait) t.waitAt = now; // YouTube's pause began: counted down from now
+  var many = isList(j) && j.of > 1, at = j.progress || 0, last = (j.log || []).slice(-1)[0] || '';
+  // A playlist: the fish is on the video that's coming now (ТЯГА's progress is the whole list's).
+  t.list = many && j.pos > 0; t.pos = j.pos; t.of = j.of;
+  t.p = !many ? at : j.pos > 0 ? Math.max(0, Math.min(100, at / 100 * j.of * 100 - (j.pos - 1) * 100)) : 0;
+  t.status = j.status; t.wait = waiting ? j.wait : 0; t.speed = j.speed;
+  t.ind = running && !waiting && t.p < 1 && !j.speed;
+  t.conv = running && !waiting && !j.speed && (t.p >= 99.9 || /^(Converting|Joining|Adding the cover|Cutting out|Gluing|Making the |Tagging)/.test(last));
+  var open = running || now < (t.until || 0);
+  if (open && !running) { clearTimeout(r.untilT); r.untilT = setTimeout(function () { r.untilT = 0; if (r.j) updateRow(r, r.j); mend(); }, t.until - now + 30); }
+  var stuck = j.status === 'queued' && state.ready === false && !setupBusy() && !!state.problem; // it waits for what ТЯГА couldn't get
+  var cls = 'job ' + (open ? 'running' : j.stopped ? 'stopped' : j.status) + (j.status === 'error' ? ' bad' : '') + (stuck ? ' stuck' : '') + (r.editing ? ' editing' : '');
+  ['grow', 'just', 'here'].forEach(function (c) { if (r.row.classList.contains(c)) cls += ' ' + c; });
+  if (r.row.className !== cls) r.row.className = cls;
+
+  // The second line: how it's going, or what came of it.
+  var icon = '', line = [], bad = false, tip = '', left = '', short = innerWidth <= 560;
+  if (running) {
+    var step = stepText(j, t);
+    tip = T(j.note || '');
+    var gluing = many && /^(Gluing|Making the )/.test(last);
+    if (waiting) { line.push(T('Waiting for YouTube')); left = waitText(t); }
+    else if (many && j.pos && !gluing) { line.push(iso(plainTitle(j)) || step); if (j.speed && !short) line.push(Tnums(j.speed)); }
+    else if (t.ind || t.conv || !j.speed) line.push(step);
+    else { line.push(j.mode !== 'audio' && /^Downloading the sound/.test(j.now) ? T('Downloading the sound') : Tnums(j.size || '')); if (!short) line.push(Tnums(j.speed)); } // a video's second file: its few MB after the picture's looked like starting over
+    if (!waiting && !gluing && (many || !t.conv)) left = leftText(j);
+  } else if (j.status === 'queued') {
+    icon = 'clock';
+    tip = T(stuck ? state.problem : j.note || '');
+    line.push(stuck ? tip : T(state.ready === false ? 'Starts when ТЯГА is ready' : 'Queued'));
+    if (j.again > 1) line = [tr('YouTube refused, trying again soon', 'YouTube отказал, скоро попробую ещё раз')];
+    else if (!stuck) line.push(kindText(j), partText(j));
+  } else if (j.status === 'done' && j.gone) line.push(T('The file was moved or deleted'));
+  else if (j.status === 'done') {
+    icon = 'check';
+    if (j.already) line.push(T('Already downloaded'));
+    line.push(partText(j)); // which piece: what tells it from the whole video, so not where it's cut off
+    if (j.files.length > 1) line.push(fileCount(j.files.length, j)); else if (j.merge && isList(j)) line.push(j.of > 1 ? tr(fileCount(j.of, j) + ' in one file', fileCount(j.of, j) + ' одним файлом') : T('One file')); else line.push(iso((j.tags && j.tags.artist) || j.channel));
+    line.push(kindText(j), j.bytes ? sizeOf(j.bytes) : '');
+    if (j.error || j.note) { line.push(/^(A YouTube Mix|This page has several)/.test(tip = j.error || j.note) ? noteShort(tip) : ['bad', noteShort(tip)]); tip = T(tip); } // (a list cut short: nothing went wrong)
+  } else if (j.status === 'error') { bad = true; line.push(T(j.error || '')); }
+  else if (j.stopped) line.push(at >= 1 && !partText(j) ? tr('Stopped at ' + Math.floor(at) + '%', 'Остановлено на ' + Math.floor(at) + '%') : T('Stopped'), kindText(j), partText(j));
+  else line.push(T('Cancelled'), kindText(j));
+  if (r.icN !== icon) { r.icN = icon; r.ic.innerHTML = icon ? ic(icon, icon === 'check' ? 'ok' : '') : ''; r.ic.hidden = !icon; }
+  if (icon === 'check') { r.ic.setAttribute('role', 'img'); r.ic.setAttribute('aria-label', T('Done')); } else { r.ic.removeAttribute('role'); r.ic.removeAttribute('aria-label'); } // (the line says the rest)
+  line = line.filter(Boolean);
+  var lk = JSON.stringify(line) + bad;
+  if (r.lineK !== lk) {
+    r.lineK = lk;
+    r.nums.textContent = '';
+    line.forEach(function (x, i) { if (i) r.nums.append(' · '); r.nums.append(x[0] === 'bad' && x.length === 2 ? el('span', 'bad', x[1]) : x); });
+    r.nums.classList.toggle('bad', bad);
+  }
+  if (tip) r.nums.dataset.tip = tip; else delete r.nums.dataset.tip;
+  setText(r.left, left);
+  // How far: its percent, where the fish is. A playlist: which of how many.
+  t.pct = running && !t.ind && !(waiting && at < 1);
+  r.pct.classList.toggle('tn', !many && t.p < 99.5); // fixed-width digits only while they run: the gaps around a 1 show
+  setText(r.pct, !running ? '' : many ? j.pos > 0 ? tr(j.pos + ' of ' + j.of, j.pos + ' из ' + j.of) : '' : t.pct ? fishPct(t, waveState[j.id]) + '%' : '');
+
+  // The buttons, rebuilt only when they change.
+  var L = state.login || {}, needIn = j.status === 'error' && L.can && !L.in && needsIn(j.error);
+  var key = [LANG, open ? 'running' + running : j.status, !!j.stopped, !!j.gone, j.files.length, needIn, !!j.tags, !!r.editing, !!(j.status === 'done' && j.error)].join('|');
+  if (r.key !== key) {
+    var first = !r.key;
+    r.key = key;
+    r.acts.innerHTML = '';
+    // Its last moment (the line is ending): the buttons it will have keep their room already, so the
+    // name and the message are cut once, not again when they show.
+    r.acts.classList.toggle('soon', open && !running);
+    fillActs(r, j, running, needIn);
+    if (first) [].forEach.call(r.acts.children, function (b) { b.style.animation = 'none'; });
+  }
+  r.sub.hidden = !r.editErr;
+  setText(r.sub, T(r.editErr || ''));
+}
+function word(icon, text, run, cls) { var b = el('button', 'pill' + (cls ? ' ' + cls : '')); b.type = 'button'; b.innerHTML = ic(icon); b.append(el('span', '', T(text))); b.setAttribute('aria-label', T(text)); b.onclick = run; return b; }
+function dots(r) { var b = button('ibtn', 'more', 'More', function (e) { e.stopPropagation(); if (flyOpen && flyOpen.btn === b) closeFly(); else rowMenu(r, b, 0, 0, e.detail === 0); }); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); return b; }
+function fillActs(r, j, running, needIn) {
+  var a = r.acts, retry = function () { act('/api/retry', { id: j.id }).then(refresh); };
+  if (r.editing) {
+    r.et.placeholder = T('Title'); r.ea.placeholder = T('Author');
+    r.et.setAttribute('aria-label', T('Title')); r.ea.setAttribute('aria-label', T('Author'));
+    r.eok = button('ibtn fill', 'check', 'Save', function () { editSave(r); });
+    r.eno = button('ibtn', 'x', 'Cancel', function () { editDone(r); });
+    a.append(r.eok, r.eno);
+    return;
+  }
+  if (running) { a.append(button('ibtn stop', 'x', 'Stop', function () { act('/api/cancel', { id: j.id }).then(refresh); })); return; }
+  if (j.status === 'queued') { a.append(button('ibtn stop', 'x', 'Remove from the list', function () { remove(r); })); return; }
+  if (j.status === 'done' && j.gone) { a.append(word('down', 'Download again', retry), dots(r)); return; }
+  if (j.status === 'done') {
+    if (j.error) a.append(button('ibtn', 'retry', 'Retry', retry)); // some of a playlist's were skipped
+    if (!j.files.length) { a.append(dots(r)); return; }
+    if (j.tags) a.append(button('ibtn quiet pen', 'pen', 'Rename', function () { editRow(r); }));
+    a.append(button('ibtn', 'copy', j.files.length > 1 ? 'Copy all files' : 'Copy the file', function () { copyFiles(r, this); }),
+      button('ibtn fill', 'folder', 'Show in the folder', function () { withFile('/api/reveal', { id: j.id, n: j.files.length - 1 }); }), dots(r));
+    return;
+  }
+  if (needIn) a.append(word('user', 'Sign in', signIn, 'solid'));
+  else a.append(j.stopped && !partText(j) ? word('down', 'Resume', retry) : word('retry', 'Retry', retry)); // (a fragment starts over: ffmpeg fetches it in one go)
+  a.append(dots(r));
+}
+// The file (all of them, for a row with several) goes to the clipboard: Ctrl+V in a chat attaches
+// it. Said where it was clicked, with what to do next: a tick alone didn't say it was a file.
+function copyFiles(r, b) {
+  var j = r.j;
+  withFile('/api/copyfile', { id: j.id, n: j.files.length > 1 ? -1 : 0 }).then(function (x) {
+    var many = j.files.length > 1, n = x.n || j.files.length;
+    copied(b, x.ok, many ? tr('Copied ' + n + ' files. Paste them into a chat: Ctrl+V', 'Скопировано файлов: ' + n + '. Вставь их в чат: Ctrl+V') : T('File copied. Paste it into a chat: Ctrl+V'));
+  });
+}
+function copied(b, ok, text) {
+  if (b && b.isConnected && b.matches('button')) { // (from a row's menu by a right click it's said by the title, which stays as it is)
+    var was = b.dataset.was || (b.dataset.was = b.innerHTML);
+    b.innerHTML = ic(ok ? 'check' : 'x');
+    clearTimeout(b.flashT);
+    b.flashT = setTimeout(function () { b.innerHTML = was; delete b.dataset.was; }, 1800);
+  }
+  if (b) tipNow(b, ok ? text : T("Couldn't copy"));
+}
+function copyText(text, b) {
+  var done = function (ok) { copied(b, ok, T('Copied')); };
+  try { navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
+}
+// Takes one row off the list; the file stays. There's a way back for a few seconds.
+function remove(r) {
+  var j = r.j;
+  act('/api/clear', { id: j.id }).then(function (x) {
+    refresh();
+    if (x && x.n) note(j.status === 'done' ? 'Removed from the list. The file stays.' : 'Removed from the list.', undoClear);
+  });
+}
+function undoClear() { act('/api/unclear', {}).then(refresh); }
+
+// A row's menu: what isn't worth a button of its own. By its dots, or a right click on the row.
+function rowMenu(r, b, x, y, byKey) {
+  var m = $('rowMenu'), j = r.j, L = [], add = function (icon, name, run, cls) { L.push(item(icon, T(name), '', undefined, function () { closeFly(true); run(); })); L[L.length - 1].dataset.k = icon; if (cls) L[L.length - 1].classList.add(cls); };
+  var done = j.status === 'done', file = done && j.files.length && !j.gone, over = !/^(running|queued)$/.test(j.status);
+  if (file && j.tags && innerWidth <= 560) add('pen', 'Rename', function () { editRow(r); }); // no room there for its button
+  if (over && ytIds(j.url).v && !isList(j)) { // ("also" only when there's a file already)
+    var as = done ? { video: 'Also as video', audio: 'Also as audio' } : { video: 'Download as video', audio: 'Download as audio' }, to = j.mode === 'audio' ? 'video' : 'audio';
+    add(to, as[to], function () { other(r); });
+  }
+  add('link', 'Copy the link', function () { copyText(j.url, b || r.name); });
+  add('out', isYouTube(j.url) ? 'Open on YouTube' : 'Open the page', function () { act('/api/link', { id: j.id }); });
+  if (j.status === 'error') add('note', 'Copy the error', function () { copyText('ТЯГА ' + (state.version || '') + '\nLink: ' + j.url + '\n' + (j.errorRaw || j.error || ''), b || r.name); });
+  if (over || j.status === 'queued') { L.push(el('hr')); add('x', 'Remove from the list', function () { remove(r); }, 'bad'); }
+  m.innerHTML = '';
+  L.forEach(function (e) { m.append(e); });
+  openFly(b || r.name, m, byKey, function (fly) {
+    // Under its button, or beside it when there's no room below; at the pointer after a right
+    // click. Always inside the surface, so the window needs no resizing for a menu.
+    var w = fly.offsetWidth, h = fly.offsetHeight, box = $('win').getBoundingClientRect(), at = b && b.getBoundingClientRect(), low = box.bottom - 8;
+    var left = b ? at.right - w : x, top = b ? at.bottom + 6 : y;
+    if (top + h > low) { top = low - h; if (b) left = at.left - w - 6; }
+    fly.style.left = Math.round(Math.max(box.left + 8, Math.min(box.right - w - 8, left))) + 'px';
+    fly.style.top = Math.round(Math.max(box.top + 8, top)) + 'px';
+    fly.style.transformOrigin = (b ? at.left + 18 - parseFloat(fly.style.left) : 10) + 'px ' + (b ? at.top + 18 - parseFloat(fly.style.top) : 0) + 'px';
+  });
+}
+// The same video once more, as the other kind.
+function other(r) {
+  var j = r.j, audio = j.mode === 'audio';
+  act('/api/add', { text: j.url, mode: audio ? 'video' : 'audio', format: opt.format, quality: +opt.quality, edit: false, auto: !audio && !j.from && !j.to, playlist: false, split: false, merge: false, sponsors: j.sponsors !== false, items: '', picked: [], from: j.from || '', to: j.to || '', lang: LANG }).then(goOn).then(function (x) {
+    if (x.there) sayThere(r.name, x);
+    return refresh();
+  }, broke);
 }
 
 // The pencil on a finished row: the title and the author of its file, as the owner wants them
@@ -1517,712 +2107,407 @@ function editRow(r) {
   r.editing = true;
   r.et.value = j.tags.title; r.ea.value = j.tags.artist;
   r.et.hidden = r.ea.hidden = false;
-  r.row.classList.remove('edited');
-  r.row.classList.add('editing');
   updateRow(r, j);
   r.et.focus(); r.et.select();
 }
-function editOff(r) {
-  r.editing = r.saving = false; r.editErr = '';
-  r.et.hidden = r.ea.hidden = true;
-  r.et.readOnly = r.ea.readOnly = false;
-  r.row.classList.remove('editing');
-}
+function editOff(r) { r.editing = r.saving = false; r.editErr = ''; r.et.hidden = r.ea.hidden = true; r.et.readOnly = r.ea.readOnly = false; }
 function editDone(r) {
   var had = r.row.contains(document.activeElement);
   editOff(r);
-  // Its words fade back in. The class stays until the next edit: taken off, the words' and the
-  // buttons' own fade-in started over (a second blink).
-  r.row.classList.add('edited');
   if (r.j) updateRow(r, r.j);
-  // The keyboard goes back to the pencil it came from, not to nowhere.
-  var pen = had && r.acts.querySelector('[data-tip="Edit title and author"]');
-  if (pen) pen.focus({ preventScroll: true });
-}
-function editBusy(r, on) {
-  r.saving = r.et.readOnly = r.ea.readOnly = on;
-  if (!r.eok) return;
-  r.eok.disabled = r.eno.disabled = on;
-  r.eok.dataset.tip = on ? 'Saving' : 'Save';
+  var pen = had && r.acts.querySelector('.pen');
+  if (pen) pen.focus({ preventScroll: true }); // back to the pencil it came from, not to nowhere
 }
 function editSave(r) {
   if (r.saving || !r.editing) return;
-  if (!r.et.value.trim()) { r.et.focus(); return; }
-  editBusy(r, true);
+  if (!r.et.value.trim()) { r.et.focus(); r.editErr = 'Enter a title.'; updateRow(r, r.j); return; }
+  var busy = function (on) { r.saving = r.et.readOnly = r.ea.readOnly = on; if (r.eok) r.eok.disabled = r.eno.disabled = on; };
+  busy(true);
   act('/api/edit', { id: r.j.id, text: r.et.value, artist: r.ea.value }).then(function (x) {
     if (!r.editing) return; // the row left the list meanwhile
     if (x.ok) return refresh().then(function () { editDone(r); });
-    editBusy(r, false);
-    r.editErr = x.error || '';
+    busy(false);
+    say('', 'act'); // it's said on the row
+    r.editErr = x.error || FAILED;
     updateRow(r, r.j);
     r.et.focus();
   });
 }
 
-function updateRow(r, j) {
-  if (r.editing && !(j.status === 'done' && j.tags)) editOff(r);
-  // The picture: the cover that's really inside the finished file, else an icon of what it is
-  // (or of what went wrong). One 16:9 box in every state, cross-faded, so the text never moves.
-  // While it downloads: the preview of the video it's on (a playlist: of the track it's on), so
-  // each row shows what's coming; the real cover replaces it when the file is done.
-  var side = j.status === 'done' && j.cover ? 'cover' + j.cover
-    : (j.status === 'running' || j.status === 'queued' || j.stopped) && j.thumb ? 'thumb' + j.thumb
-    : j.status === 'done' || j.status === 'running' || j.stopped ? (j.mode === 'audio' ? 'audio' : 'video') : j.status;
-  if (r.side !== side) {
-    r.side = side;
-    var pic, old = r.img;
-    // The new picture fades in on top; the old one goes only once it's covered (fading both
-    // at once left the box empty for a moment).
-    var swap = function () { if (!old) return; var o = old; old = null; setTimeout(function () { o.remove(); }, 400); };
-    if (side.indexOf('cover') === 0 || side.indexOf('thumb') === 0) {
-      pic = el('div', 'cover');
-      var src = side.indexOf('thumb') === 0 ? j.thumb : '/api/cover?id=' + j.id + '&v=' + j.cover + '&t=' + encodeURIComponent(TOKEN);
-      var bg = el('img', 'bg'), fg = el('img', 'fg');
-      bg.alt = fg.alt = '';
-      pic.append(bg, fg);
-      // The old icon stays until the cover has loaded, so the box is never empty.
-      fg.onload = function () { pic.classList.add('ok'); swap(); };
-      fg.onerror = function () { var ph = el('div', 'ph'); ph.innerHTML = ICON[j.mode === 'audio' ? 'audio' : 'video']; pic.replaceWith(ph); if (r.img === pic) r.img = ph; swap(); };
-      bg.src = fg.src = src;
-    } else {
-      pic = el('div', 'ph');
-      pic.innerHTML = ICON[side] || '';
-    }
-    r.sideBox.append(pic);
-    if (!pic.classList.contains('cover')) swap();
-    r.img = pic;
-  }
+// ---------------------------------------------------------------------------
+//  The list's header
+// ---------------------------------------------------------------------------
 
-  var running = j.status === 'running', waiting = running && j.wait > 0;
-  var verb = statusText(j);
-  var t = waveTarget[j.id] || (waveTarget[j.id] = {}), now = performance.now();
-  var ind = running && !waiting && j.progress < 1 && !j.speed;
-  var conv = running && (verb === 'converting' || verb === 'finishing');
-  // The state on the right of the title: an icon and a word, in one style for all of them.
-  var key = running ? (waiting ? 'Waiting' : conv ? 'Finishing' : ind ? 'Getting ready' : 'Downloading')
-    : j.status === 'done' ? (j.already ? 'Already there' : 'Done')
-    : j.status === 'error' ? 'Failed' : j.stopped ? 'Not finished' : j.status === 'cancelled' ? 'Cancelled'
-    : verb === 'waiting for setup' ? 'Waiting for setup' : 'Queued';
-  var icon = { Waiting: 'sWaiting', Finishing: 'sFinishing', 'Getting ready': 'sDownloading', Downloading: 'sDownloading',
-    'Already there': 'sDone', Done: 'sDone', Failed: 'sFailed', Cancelled: 'sCancelled', 'Not finished': 'sWaiting' }[key] || 'sQueued';
-  var st = j.status + (waiting ? ' waiting' : '');
-  if (r.st0 !== st + key) {
-    r.row.className = 'job ' + j.status + (r.row.classList.contains('grow') ? ' grow' : '') + (r.row.classList.contains('lining') ? ' lining' : '') + (r.row.classList.contains('notemove') ? ' notemove' : '') + (r.editing ? ' editing' : '');
-    r.st.className = 'st ' + st + (r.status && r.status !== 'done' && j.status === 'done' ? ' pop' : '');
-    r.st.innerHTML = ICON[icon];
-    // The word in a span of its own: in a narrow window a downloading or waiting row shows only
-    // the icon (the numbers, "YouTube asks to wait · 5 s" and the fishing line say it), so the
-    // time left and the seconds of the pause fit.
-    r.st.append(el('span', 'stw', T(key)));
-    r.st.classList.toggle('live', key === 'Downloading' || key === 'Waiting');
-    r.st.setAttribute('aria-label', T(key));
-    r.st0 = st + key;
-  }
-  // "[2/12] Song" → "Song". No title yet (queued, or it failed before yt-dlp got one): the
-  // link, quieter and shorter.
-  var known = j.title || knownTitle(j.url); // in the queue: the title the link check found
-  setText(r.name, known ? known.replace(/^\[\d+\/\d+\] /, '') : j.url.replace(/^https?:\/\/(www\.)?/, ''));
-  r.name.classList.toggle('link', !known);
-  var canX = running || j.status === 'queued';
-  r.x.classList.toggle('off', !canX);
-  r.x.tabIndex = canX ? 0 : -1;
-
-  // The fishing line: open while it downloads, and a moment longer when it ends (the catch,
-  // the snapped line, the fish going belly up). It opens and folds smoothly; the window is
-  // fitted once, not every frame (see .lining in windowFit).
-  if (r.status === 'running' && /^(done|cancelled|error)$/.test(j.status) && !still()) {
-    // Its last moment plays out, then the lane folds: done, the fish swims off (0.6 s) while the line
-    // fades, and the lane folds as it goes, no empty band left behind (it hung on 1.7 s, a straight orange bar under a finished
-    // row while the next one ran: the owner); failed or cancelled, RIP or the snapped line is seen.
-    t.until = now + (j.status === 'done' ? 700 : 1800);
-  }
-  // (the fish may keep it open longer while it swims the last stretch: look again then)
-  if (t.until > now) { clearTimeout(r.untilT); r.untilT = setTimeout(function () { if (r.j) updateRow(r, r.j); }, t.until - now + 30); }
-  if (waiting && !t.wait) t.waitAt = now; // YouTube's pause began: count it down from now
-  // A playlist: the line is the track it's on, 0 → 100 % each time (the owner: across 92 tracks
-  // the fish crept a pixel a track and turned somersaults in place). How far the whole list is
-  // stays in words ("track 2 of 92 · 1 %"), the title and the taskbar.
-  var perTrack = !!(j.list && j.of > 1 && j.pos > 0);
-  t.p = perTrack ? Math.max(0, Math.min(100, (j.progress / 100 * j.of - (j.pos - 1)) * 100)) : j.progress;
-  t.status = j.status; t.wait = waiting ? j.wait : 0; t.speed = j.speed;
-  t.ind = ind; t.conv = conv; t.pos = j.pos; t.of = j.of; t.list = perTrack;
-  var open = running || now < (t.until || 0);
-  // Held while someone aims at the rows (aiming), 5 s at most.
-  var held = r.laneOpen !== undefined && r.laneOpen !== open && !still() && aiming();
-  if (!held) r.heldAt = 0;
-  else if (!r.heldAt) r.heldAt = now;
-  if (held && now - r.heldAt < 5000) { clearTimeout(r.untilT); r.untilT = setTimeout(function () { if (r.j) updateRow(r, r.j); }, 300); }
-  else if (r.laneOpen !== open) {
-    var animate = r.laneOpen !== undefined && !still();
-    r.laneOpen = open;
-    r.lane.classList.toggle('shut', !open);
-    if (animate) {
-      r.row.classList.add('lining');
-      clearTimeout(r.laneT);
-      r.laneT = setTimeout(function () { r.row.classList.remove('lining'); fitLater(); }, 460); // (a fold waits .1 s for the picture to fade: see .lane.shut)
-      fitLater(); // opening: the window grows ahead (it's transparent below the cards)
-    }
-  }
-
-  // The second line: while downloading, what's happening and how far all of it is; else what
-  // it is, or (failed) what went wrong, short, all of it in the hint.
-  var list = j.of > 1 && j.pos;
-  r.kind.hidden = running;
-  r.nums.hidden = r.ovr.hidden = !running;
-  // A failure: what went wrong goes on a line of its own under it, whole (cut off at the end of
-  // the second line it lost the part that says what to do).
-  setText(r.kind, kindText(j));
-  setText(r.nums, running ? numsText(j) : '');
-  t.ovr = !running || ind || (waiting && j.progress <= 0) ? null
-    : list ? itemWord(j) + ' ' + j.pos + ' ' + T('of') + ' ' + j.of + ' · ' : '';
-  setText(r.ovr, ovrText(t, waveState[j.id]));
-
-  // A note: videos of a playlist that were skipped, a Mix that was cut short.
-  var msg = j.status === 'done' || j.status === 'error' ? j.error : j.note;
-  noteLine(r, T(r.editErr || msg) || '', !!r.editErr || j.status === 'error');
-
-  // Buttons, at the right of the second line: rebuilt only when the state changes.
-  var L = state.login || {}, needIn = j.status === 'error' && L.can && !L.in && /^YouTube asks you to sign in/.test(j.error || '');
-  var acts = j.status + '|' + j.files.length + '|' + needIn + '|' + !!j.error + '|' + LANG + '|' + !!j.tags + '|' + !!r.editing;
-  if (r.actsKey !== acts) {
-    r.actsKey = acts;
-    r.acts.innerHTML = '';
-    r.eok = r.eno = null;
-    r.et.placeholder = T('Title'); r.ea.placeholder = T('Author');
-    r.et.setAttribute('aria-label', T('Title')); r.ea.setAttribute('aria-label', T('Author'));
-    // Failed or cancelled: back into the queue. What's already downloaded is skipped.
-    if (j.status === 'error' || j.status === 'cancelled') {
-      if (needIn) r.acts.append(button('acc', ICON.user + T('Sign in'), null, signIn));
-      // Retry and Copy error are icons (the owner: their words said nothing the icons don't); the
-      // words are in their hints. One line with the error, like Show file and its copy icon.
-      r.acts.append(ibtn(needIn ? '' : 'acc', ICON.retry, 'Retry',
-        function () { act('/api/retry', { id: j.id }).then(refresh); }));
-      // The full technical error, to send to someone (the page shows the plain-words version).
-      if (j.status === 'error') {
-        var copy = ibtn('', ICON.copy, 'Copy error', function () {
-          var text = 'ТЯГА ' + (state.version || '') + '\nLink: ' + j.url + '\n' + (j.errorRaw || j.error || '');
-          var done = function (ok) { flashCopied(copy, ok, 'Copied', "Couldn't copy", 'Copy error'); };
-          try { navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); }); }
-          catch (e) { done(false); }
-        });
-        r.acts.append(copy);
-      }
-    }
-    // A playlist with skipped videos: try just those again.
-    if (j.status === 'done' && j.error && !r.editing) {
-      r.acts.append(ibtn('', ICON.retry, 'Retry',
-        function () { act('/api/retry', { id: j.id }).then(refresh); }));
-    }
-    if (r.editing) {
-      r.eok = ibtn('acc', ICON.check, 'Save', function () { editSave(r); });
-      r.eno = ibtn('', ICON.cancel, 'Cancel', function () { editDone(r); });
-      r.acts.append(r.eok, r.eno);
-      if (r.saving) editBusy(r, true); // rebuilt while it saves: still not clickable
-    } else if (j.status === 'done' && j.files.length) {
-      // One file: its title and author can be put right (editRow).
-      if (j.tags) r.acts.append(ibtn('', ICON.edit, 'Edit title and author', function () { editRow(r); }));
-      // An icon like the row's other actions (a word in a button as wide as its Russian left a
-      // hole in English), the folder's own colour, as on the folder button above.
-      r.acts.append(ibtn('fold', ICON.folder, 'Show file',
-        function () { act('/api/reveal', { id: j.id, n: j.files.length - 1 }); }));
-      // The file itself onto the clipboard: Ctrl+V in a chat attaches it.
-      var cp = ibtn('', ICON.copy, 'Copy file', function () {
-        act('/api/copyfile', { id: j.id, n: j.files.length - 1 }).then(function (x) { flashCopied(cp, x.ok, 'Copied', "Couldn't copy the file", 'Copy file'); });
-      });
-      r.acts.append(cp);
-    }
-  }
-  r.acts.hidden = !r.acts.children.length;
-  r.status = j.status;
-  r.j = j;
-}
-
-// The numbers under the title while it downloads, or in words what it's doing right now:
-// "3 MB of 5 MB · 1.2 MB/s · 0:02 left", "Waiting for YouTube · a 5 s pause", "Converting to MP3".
-// The title a link check (renderPv) found for this link, by its video or playlist id.
-function knownTitle(u) {
-  var id = ytIds(u);
-  for (var k in facts) {
-    var f = facts[k];
-    if (id.v && f.id === id.v && f.title) return f.title;
-    if (!id.v && id.list && f.kind === 'list' && k.indexOf(id.list) >= 0 && f.listTitle) return f.listTitle;
-  }
-  return '';
-}
-function numsText(j) {
-  var log = j.log || [], step = log[log.length - 1] || '';
-  if (j.wait > 0) return waitText(waveTarget[j.id] || { wait: j.wait });
-  if (!j.speed && /^(Converting|Joining|Adding the cover|Cutting out)/.test(step)) return T(step);
-  if (j.progress >= 100) return ''; // the state says it: Finishing
-  // A narrow window: no speed, and the time left first (cut off at the end, the speed took the
-  // time left with it, and a playlist's "track 2 of 3 · 50 %" still left too little room for it:
-  // the time left is what the row is for, the size can go).
-  var left = j.eta && j.eta + ' left';
-  if (j.speed) return Tnums((innerWidth > 560 ? [j.size, j.speed, left] : [left, j.size]).filter(Boolean).join(' · '));
-  if (j.progress > 0) return T(step || 'Downloading'); // between the picture and the sound: which one is next
-  // Before the first byte: one calm "Getting ready", not every step yt-dlp takes; only a step
-  // that takes a while (YouTube's check can) is named.
-  var t = waveTarget[j.id] || {}, now = performance.now();
-  if (step !== t.step) { t.step = step; t.stepAt = now; }
-  return step && now - t.stepAt > 2500 && !/^(Downloading the |Playlist: )/.test(step) ? T(step) : ''; // else the state says it: Getting ready
-}
-
-// The YouTube account, in the logo (login.go): its badge says the state, the hint says it in
-// words. Signed in: the first click asks "Sign out?" (the hint shows at once), a second one
-// within 3 s signs out.
-var acctArm = 0, lastLoginMsg = '';
-var BADGE = {
-  in: '<svg viewBox="0 0 12 12"><path d="M2.6 6.3l2.2 2.2 4.6-4.9"/></svg>',
-  out: '<svg viewBox="0 0 12 12"><circle cx="6" cy="4.2" r="1.9"/><path d="M2.4 10.2c.6-1.8 2-2.7 3.6-2.7s3 .9 3.6 2.7"/></svg>',
-  wait: '<svg viewBox="0 0 12 12"><path d="M3 6h.01M6 6h.01M9 6h.01"/></svg>',
-  arm: '<svg viewBox="0 0 12 12"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"/></svg>'
-};
-function renderAcct() {
-  var L = state.login || {}, b = $('acct');
-  var armed = L.in && !L.open && Date.now() < acctArm;
-  var cls = !L.can ? '' : L.open ? 'wait' : armed ? 'arm' : L.in ? 'in' : 'out';
-  var tip = !L.can ? ''
-    : L.open && L.step === 'check' ? 'Checking sign-in…'
-    : L.open && L.step === 'window' ? 'Finish signing in in the new window'
-    : L.open ? 'Finish signing in on the page that opened'
-    : armed ? 'Click again to sign out'
-    : L.in && L.via ? 'Signed in via ' + L.via + '. Click to sign out'
-    : L.in ? 'Signed in. Click to sign out'
-    : 'Sign in to YouTube. Some videos need it';
-  var c = 'logob' + (cls ? ' can ' + cls : '');
-  if (b.className !== c) { b.className = c; $('badge').innerHTML = BADGE[cls] || ''; }
-  if (tip) { if (b.dataset.tip !== tip) b.dataset.tip = tip; } else delete b.dataset.tip;
-  // What came of signing in goes in the message line under the options; it goes away by itself
-  // with the next try (a message about something else is left alone).
-  if (L.msg !== lastLoginMsg) {
-    if (L.msg || $('msg').textContent === T(lastLoginMsg)) $('msg').textContent = T(L.msg);
-    lastLoginMsg = L.msg;
-  }
-}
-function signIn() { act('/api/login', {}).then(refresh); }
-
-// The version after the name, and a downloaded update (update.go) right after it: clicked, ТЯГА
-// restarts into it, as with "Update to vX now" in the tray. Not while something downloads (the
-// restart would stop it): the button says so under the mouse.
-var updWait = 0;
-function renderUpd() {
-  setText($('ver'), /^v\d/.test(state.version || '') ? state.version : '');
-  var u = state.update || '', b = $('updB');
-  var busy = (state.jobs || []).some(function (j) { return j.status === 'queued' || j.status === 'running'; });
-  var now = Date.now() < updWait;
-  setText($('updT'), u);
-  if (b.hidden !== !u) { b.hidden = !u; placeSky(); } // the sky makes room for the button
-  if (!u) return;
-  b.setAttribute('aria-disabled', now || busy ? 'true' : 'false');
-  var tip = now ? 'Updating…' : busy ? 'Update after the downloads finish' : 'Update to ' + u;
-  if (b.dataset.tip !== tip) b.dataset.tip = tip;
-}
-$('updB').onclick = function () {
-  if (this.getAttribute('aria-disabled') === 'true') { tipNow(this); return; }
-  // ТЯГА quits and its new version opens the window again; if it's still here after a while,
-  // the restart didn't happen (the log says why) and the button can be clicked again.
-  updWait = Date.now() + 15000;
-  renderUpd();
-  act('/api/update', {}).then(function (r) {
-    if (!r.ok) { updWait = 0; if (r.error) $('msg').textContent = T(r.error); }
-    renderUpd();
+function count(jobs, f) { return jobs.filter(f).length; }
+// Open: how many of what (each row says its own percent). Folded, it speaks for the rows it
+// hides: how far the running one is and how long it has left.
+function renderHead(jobs) {
+  var n = { run: count(jobs, function (j) { return j.status === 'running'; }), q: count(jobs, function (j) { return j.status === 'queued'; }), done: count(jobs, function (j) { return j.status === 'done'; }),
+    bad: count(jobs, function (j) { return j.status === 'error'; }), stop: count(jobs, function (j) { return j.stopped; }) };
+  var bits = [], run = jobs.filter(function (j) { return j.status === 'running'; })[0];
+  if (n.bad) bits.push(['bad', tr(n.bad + ' failed', 'Не скачалось: ' + n.bad)]);
+  if (setupStuck()) bits.push(['bad', T("Couldn't get the programs ТЯГА needs")]);
+  if (setupBusy() && jobs.length) bits.push(['b', T(setupStep().un ? 'Unpacking' : 'Getting the tackle ready')], ['s', setupPct()]);
+  else if (n.run === 1 && fold.on && run) bits.push(['b', tr('Downloading', 'скачиваю')], ['p', run.id], ['s', leftText(run)]);
+  else if (n.run) bits.push(['b', tr(n.run + ' downloading', 'скачиваю: ' + n.run)]);
+  if (n.q) bits.push(['s', tr(n.q + ' queued', 'в очереди: ' + n.q)]);
+  if (n.stop) bits.push(['s', tr(n.stop + ' stopped', 'остановлено: ' + n.stop)]);
+  if (n.done) bits.push([n.run || n.q || n.bad ? 's' : 'b', tr(n.done + ' done', 'готово: ' + n.done)]);
+  bits = bits.filter(function (b) { return b[1] !== '' && b[1] != null; });
+  if (!bits.length) bits.push(['s', T('Downloads')]);
+  var s = $('lsum'), k = LANG + JSON.stringify(bits) + $('lhead').clientWidth;
+  if (s.dataset.k === k) return;
+  s.dataset.k = k;
+  s.textContent = '';
+  delete s.dataset.tip;
+  bits.forEach(function (b, i) {
+    var x = b[1];
+    if (b[0] === 'p') { x = el('b', 'lpct tn', fishPct(waveTarget[b[1]] || { p: 0 }, waveState[b[1]]) + '%'); x.dataset.id = b[1]; s.append(' ', x); return; }
+    if (LANG === 'ru' && !i) x = x.charAt(0).toUpperCase() + x.slice(1); // a sentence starts with a capital
+    if (i) s.append(' · ');
+    s.append(b[0] === 's' ? x : el(b[0] === 'b' ? 'b' : 'span', b[0] === 'bad' ? 'bad' : '', x));
   });
-  setTimeout(renderUpd, 15050);
-};
-$('acct').onclick = function () {
-  var L = state.login || {};
-  if (!L.can) return;
-  // Under way: only shows what's going on (and brings ТЯГА's own sign-in window up again);
-  // never opens YouTube a second time.
-  if (L.open) { signIn(); tipNow($('acct')); return; }
-  if (!L.in) { $('msg').textContent = ''; signIn(); return; }
-  // The second click of a double-click isn't the "yes": it signed out at once. It only keeps the hint.
-  if (Date.now() < acctArm - 2600) { tipNow($('acct')); return; }
-  if (Date.now() < acctArm) { acctArm = 0; act('/api/logout', {}).then(refresh); return; }
-  acctArm = Date.now() + 3000;
-  renderAcct();
-  tipNow($('acct'));
-  setTimeout(renderAcct, 3050);
-};
-
-// The sky over the header sits in the middle of the gap between the name and the header buttons,
-// or not at all when the gap is too small for it (a narrow window).
-function placeSky() {
-  var card = document.querySelector('.card.form'), c = card.getBoundingClientRect();
-  var l = Math.max(document.querySelector('header .title').getBoundingClientRect().right, document.querySelector('header .nm').getBoundingClientRect().right), r = document.querySelector('header .hpair').getBoundingClientRect().left;
-  // As wide as the room between the name and the buttons allows (up to 230 px, 8 px clear of
-  // each): a fixed 230 px hid it for good once the pin and language buttons took 1.5 px of it.
-  var w = Math.min(230, Math.floor(r - l - 16)), fits = c.width > 0 && w >= 150;
-  card.style.setProperty('--sky', fits ? 'block' : 'none');
-  if (fits) { card.style.setProperty('--skyw', w + 'px'); card.style.setProperty('--skyx', Math.round((l + r) / 2 - w / 2 - c.left) + 'px'); }
-  // The faint sky over the whole header (header::before) leaves the gap to this one, and lies at its height.
-  var hd = document.querySelector('header'), h = hd.getBoundingClientRect(), gl = Math.round((l + r) / 2 - w / 2 - h.left), hb = Math.round(r - h.left - 6);
-  var tl = Math.round(l - h.left), up = !$('updB').hidden;
-  hd.classList.toggle('up', up);
-  hd.style.setProperty('--tl', (up && hb - tl < 50 ? 99999 : tl) + 'px'); hd.style.setProperty('--hb', hb + 'px');
-  hd.style.setProperty('--gl', (fits ? gl : hb) + 'px'); hd.style.setProperty('--gr', (fits ? gl + w : hb) + 'px');
-  hd.style.setProperty('--skyt', Math.round(c.top + 22 - h.top) + 'px');
+  // No room for all of it: whole parts go from its end (half a number would read as another one),
+  // and the hint has the full line.
+  var full = s.textContent;
+  while (s.clientWidth && s.scrollWidth > s.clientWidth && s.childNodes.length > 2) { s.lastChild.remove(); s.lastChild.remove(); s.dataset.tip = full; }
 }
-// Placed again whenever the header changes size: ТЯГА's window starts hidden (zero size), and
-// a placement made then hid the sky for good (build 13, the owner's PC).
-if (window.ResizeObserver) new ResizeObserver(function () { placeSky(); }).observe(document.querySelector('header'));
-addEventListener('resize', function () { placeSky(); });
-if (document.fonts) document.fonts.ready.then(function () { placeSky(); });
-function setText(e, t) { if (e.textContent !== t) e.textContent = t; }
+// One button for the whole queue, its word by what there is to do: with several on their way, stop
+// them all (their rows stay, to go on with later); with several stopped or failed, start them again;
+// without what ТЯГА works with, fetch it once more.
+function allDoes(jobs) {
+  if (setupStuck()) return 'Try again';
+  var on = count(jobs, function (j) { return j.status === 'running' || j.status === 'queued'; }), off = count(jobs, function (j) { return j.stopped || j.status === 'error'; });
+  return on > 1 ? 'Stop all' : off > 1 && !on ? jobs.some(function (j) { return j.stopped; }) ? 'Resume all' : 'Retry all' : '';
+}
+$('allB').onclick = function () { act({ 'Stop all': '/api/stopall', 'Try again': '/api/setup' }[this.dataset.does] || '/api/retryall', {}).then(refresh); };
+// Takes the finished ones off the list at once, and says so with a way back for a few seconds. What
+// failed or was stopped can still be downloaded, so it goes only when there's nothing finished (and
+// not with the second half of a double-click).
+$('clear').onclick = function (e) {
+  if (e.detail > 1) return;
+  var done = (state.jobs || []).some(function (j) { return j.status === 'done'; });
+  act('/api/clear', done ? { text: 'done' } : {}).then(function (r) {
+    refresh();
+    if (r && r.n) note(function () { return tr('Cleared ' + r.n + '.', 'Убрано: ' + r.n + '.') + (done ? tr(' The files stay.', ' Файлы на месте.') : ''); }, undoClear);
+  });
+};
+$('copyall').onclick = function () {
+  var b = this;
+  act('/api/copyall', {}).then(function (x) { copied(b, x.ok, tr('Copied ' + x.n + ' files. Paste them into a chat: Ctrl+V', 'Скопировано файлов: ' + x.n + '. Вставь их в чат: Ctrl+V')); });
+};
+// What just happened, said for a few seconds where the list's counts are (or, with no list, in the
+// empty window), with a way back when there is one. It takes no room of its own: nothing moves.
+var noteAt = null, NOTE_MS = 7000, UNDO_MS = 14000; // (Undo works for 15 s: undoFor in jobs.go)
+// text: in English, or what makes it (one with a number).
+function note(text, undo) { noteAt = { text: typeof text === 'function' ? text : function () { return T(text); }, undo: undo, until: Date.now() + NOTE_MS, last: Date.now() + UNDO_MS }; $('live').textContent = noteAt.text(); placeNote(); setTimeout(placeNote, NOTE_MS + 20); }
+function placeNote() {
+  // It stays while the pointer or the focus is on it: someone is about to press Undo. Not for longer than Undo works.
+  if (noteAt && Date.now() >= noteAt.until && Date.now() < noteAt.last && document.querySelector('.inote:hover,.inote:focus-within')) { noteAt.until = Math.min(Date.now() + 1000, noteAt.last); setTimeout(placeNote, noteAt.until - Date.now() + 20); }
+  var N = noteAt && Date.now() < noteAt.until ? noteAt : null, host = (state.jobs || []).length ? $('lhead') : $('emptyNote'), old = document.querySelectorAll('.inote:not(.out)');
+  if (!N) noteAt = null;
+  [].forEach.call(old, function (e) { if (!N || e.N !== N || e.lang !== LANG || e.parentNode !== host) { e.classList.add('out'); setTimeout(function () { e.remove(); $('lsum').hidden = !!$('lhead').querySelector('.inote:not(.out)'); mend(); }, e.parentNode === host && N ? 0 : 160); } });
+  if (!N || [].some.call(old, function (e) { return e.N === N && e.lang === LANG && e.parentNode === host; })) return;
+  var n = el('div', 'inote');
+  n.N = N; n.lang = LANG;
+  n.append(el('span', 'nt', N.text()));
+  if (N.undo) { var b = el('button', 'pill'); b.append(el('span', '', T('Undo'))); b.type = 'button'; b.onclick = function () { noteAt = null; placeNote(); N.undo(); }; n.append(b); }
+  if (host === $('lhead')) $('lsum').hidden = true;
+  host.append(n);
+}
 
+// ---------------------------------------------------------------------------
+//  The first start
+// ---------------------------------------------------------------------------
+
+function setupBusy() { return !!(state.setup && state.setup.busy); }
+function setupStuck() { return !!(state.problem && state.setup && state.setup.retry && !state.setup.busy); }
+// ТЯГА fetches yt-dlp and ffmpeg, then unpacks them: two steps, each with a percentage of its own,
+// as a playlist's videos. (Deno comes too, but nothing waits for it.)
+function setupStep() { var s = state.setup || {}, un = s.pct >= 100; return { un: un, p: un ? s.unpack || 0 : Math.max(0, s.pct || 0), known: un ? s.unpack > 0 : s.pct >= 0 }; }
+function setupPct() { var s = setupStep(); return s.known ? Math.floor(Math.min(100, s.p)) + '%' : ''; }
+// The empty water says how far it is, the fishing line is its bar. What went wrong is said there
+// too, with a button to try again.
+function renderFirst() {
+  var s = state.setup || {}, bad = !s.busy && state.problem, on = s.busy || !!bad, step = setupStep();
+  if ($('win').classList.contains('getting') !== on) $('win').classList.toggle('getting', on);
+  $('first').hidden = !on;
+  $('empty').hidden = on;
+  if (!on) return;
+  setText($('firstH'), T(bad ? (s.retry ? "Couldn't get the programs ТЯГА needs" : 'Something is missing') : step.un ? 'Unpacking' : 'Getting the tackle ready'));
+  setText($('firstPc'), bad ? '' : setupPct());
+  setText($('firstP'), T(bad ? state.problem : s.first && !step.un ? 'Fetching the programs it needs, only once. You can paste a link and press Download: it starts by itself.' : 'You can paste a link and press Download: it starts by itself.'));
+  setText($('firstN'), bad ? '' : step.un ? T('Less than a minute') : !s.size ? '' : tr(sizeNum(s.got) + ' of ' + sizeOf(s.size), sizeNum(s.got) + ' из ' + sizeOf(s.size)));
+  $('firstB').hidden = !(bad && s.retry);
+  $('firstN').hidden = !$('firstN').textContent;
+  $('first').classList.toggle('bad', !!bad);
+  var t = waveTarget.first || (waveTarget.first = {});
+  t.status = bad ? 'error' : 'running'; t.list = true; t.pos = step.un ? 2 : 1; t.of = 2;
+  t.ind = !bad && !step.known; t.conv = false; t.p = Math.min(100, step.p); t.speed = '3 MB/s';
+}
+function sizeNum(b) { return Tnums(String(Math.round((b || 0) / 1048576))); }
+$('firstB').onclick = function () { act('/api/setup', {}).then(refresh); };
+
+// ---------------------------------------------------------------------------
+//  Putting it all on the page
+// ---------------------------------------------------------------------------
+
+var booted = false;
+function renderAll() { renderOpts(); renderCards(); if (found.open) renderFound(); renderField(); render(); }
 function render() {
-  anim.kick();
-  renderAcct();
-  renderUpd();
-  $('pick').hidden = !state.canPick;
-  var nf = (state.jobs || []).reduce(function (a, j) { return a + (j.status === 'done' ? j.files.length : 0); }, 0);
-  // The list was all cleared: its header keeps its buttons while it fades (they vanished a frame
-  // ahead of it).
-  if ((state.jobs || []).length || $('jobsCard').hidden) {
-    $('copyall').hidden = nf < 2; // two finished files or more
-    // "Clear finished" only once something has finished (done, failed or cancelled): before that
-    // there is nothing for it to clear.
-    $('clear').hidden = !(state.jobs || []).some(function (j) { return j.status !== 'queued' && j.status !== 'running'; });
+  var jobs = state.jobs || [], list = $('list');
+  renderAcct(); renderUpd(); renderClose(); renderDest();
+  if (state.ready) {
+    nextLook();
+    if (found.wait && found.open) { found.wait = false; found.words = ''; if (fieldDoes() === 'find') search(); else closeFound(); }
   }
-  // Just the folder's own name on the button (the narrower window: the full path is in its hint).
-  // Just the name: next to Download, with the folder icon and a frame, the button says it's the
-  // folder (the "Folder:" in front was for the header, where its name alone looked like a link).
-  // Not picked: Windows' Music (audio) or Videos (video), named for the mode it's in.
-  var dn = state.picked && state.outName ? state.outName.split(' › ').pop() : T(mode() === 'audio' ? 'Music' : 'Videos');
-  if ($('destT').dataset.n !== dn + LANG) { $('destT').dataset.n = dn + LANG; $('destT').innerHTML = ''; $('destT').append(dn); }
-  $('dest').dataset.tip = state.picked ? (state.outName ? 'Downloads folder: ' + state.outName : '') : 'Audio goes to Music, video to Videos';
-  $('std').hidden = !state.picked || !state.canPick;
-
-  // Setup: downloading yt-dlp / ffmpeg / Deno on first start, or something wasn't found.
-  // The window fits it when it comes, goes or rewraps, also with the list empty (that branch
-  // below returns before the list's own fitLater).
-  var note = state.setup || state.problem || '', su = $('setup'), was = su.hidden + su.textContent;
-  su.hidden = !note;
-  su.textContent = T(note);
-  su.classList.toggle('err', !state.setup && !!state.problem);
-  if (su.hidden + su.textContent !== was) fitLater();
-
-  var list = $('list'), jobs = state.jobs || [];
-  // While something downloads, the fish in the logo gets reeled in.
-  var run = jobs.filter(function (j) { return j.status === 'running'; })[0];
-  document.body.classList.toggle('busy', !!run);
-  // The tab shows the progress, so it's visible from another tab too.
-  document.title = run ? Math.floor(run.progress) + '% · ТЯГА' : 'ТЯГА';
   ping(jobs);
-
-  if (!jobs.length) {
-    // The list card goes (setGone): its rows fade with its header, in place, and are taken out
-    // once it's gone. (Folding up as it faded, they pulled the card's bottom up in two frames,
-    // with its water.)
-    var old = Object.keys(rows).map(function (id) { return rows[id].row; });
-    setTimeout(function () { old.forEach(function (row) { row.remove(); }); }, still() ? 0 : 200);
-    rows = {};
-    syncFold(jobs);
-    return;
-  }
-
-  // Every download has its own row that stays on the page and is only updated, so nothing
-  // blinks or starts its animation over. A part is rebuilt only when it really changes.
-  var alive = {}, fresh = [];
-  // In the order they were added, like a queue: done on top, then what's downloading, then
-  // what waits. (Newest first put a long queue upside down and the download it was on out of
-  // sight at the bottom.) keepInView follows the download that's running.
-  jobs.forEach(function (j, i) {
-    alive[j.id] = true;
+  var run = jobs.filter(function (j) { return j.status === 'running'; })[0];
+  document.title = run ? Math.floor(run.progress || 0) + '% · ТЯГА' : 'ТЯГА'; // seen on the taskbar too
+  // What changes the two zones' heights happens in one move: the first row comes, the last one
+  // goes, the cards that went to download leave, the first start begins or ends.
+  var W = $('win'), has = jobs.length > 0, first = setupBusy() || !!state.problem;
+  var goes = leave && drawn >= leaveAt, move = goes || W.classList.contains('list') !== has || W.classList.contains('getting') !== first || $('first').classList.contains('bad') !== (first && !setupBusy());
+  var put = function () {
+    var bare = W.classList.contains('bare');
+    if (goes) { var l = leave; leave = null; l(); }
+    zones();
+    if (!has) {
+      if (!$('jobsCard').hidden && booted && !still()) fadeOut($('jobsCard'));
+      fold.on = false; W.classList.remove('folded');
+    }
+    // Rows that come into the empty window (Undo after Clear) come as they left: fading.
+    if (has && $('jobsCard').hidden) $('jobsCard').classList.toggle('fadein', bare && booted);
+    $('jobsCard').hidden = !has;
+    renderFirst();
+    fillList(jobs, list);
+    renderField();
+    placeNote();
+    mend();
+  };
+  if (has && !fold.count && booted) fold.on = false;
+  if (jobs.length > fold.count && fold.on && booted) setFold(false);
+  fold.count = jobs.length;
+  if (move && booted) glide(put, goes); else put();
+  booted = true;
+  anim.kick();
+  fitIfNew();
+  // Just finished: the row glows green for a moment and the fish on the logo's hook jumps.
+  caught.splice(0).forEach(function (id) {
+    var r = rows[id];
+    if (!r) return;
+    r.row.classList.add('just');
+    setTimeout(function () { r.row.classList.remove('just'); }, 1600);
+    document.body.classList.remove('caught');
+    void document.body.offsetWidth;
+    document.body.classList.add('caught');
+    clearTimeout(window.caughtT); window.caughtT = setTimeout(function () { document.body.classList.remove('caught'); }, 950);
+  });
+}
+// What has just left the page fades out where it was, over what comes in its place.
+function fadeOut(e) {
+  var pic = e.cloneNode(true);
+  pic.removeAttribute('id');
+  pic.inert = true;
+  pic.className += ' leaving';
+  e.after(pic);
+  setTimeout(function () { pic.remove(); }, 200);
+}
+// Every download has its own row that stays on the page and is only updated, so nothing blinks or
+// starts its animation over. In the order they were added, like a queue.
+function fillList(jobs, list) {
+  var alive = {}, fresh = [], at = 0;
+  jobs.forEach(function (j) { alive[j.id] = true; });
+  // Before the ones that stay are put in order: each folds up where it was, and the rest slide up.
+  Object.keys(rows).forEach(function (id) { if (!alive[id]) { clearTimeout(rows[id].untilT); bye(rows[id].row, !jobs.length); delete rows[id]; delete waveTarget[id]; delete waveState[id]; } });
+  jobs.forEach(function (j) {
     var r = rows[j.id];
     if (!r) { r = rows[j.id] = makeRow(j); fresh.push(r.row); }
-    updateRow(r, j);
-    if (list.children[i] !== r.row) list.insertBefore(r.row, list.children[i] || null);
+    // Nothing new to show on it: left alone. (One that runs, or is in its last moment, counts by itself.)
+    var k = j.status !== 'running' && !r.untilT && JSON.stringify([j, LANG, innerWidth <= 560, state.ready, state.problem, setupBusy(), (state.login || {}).in, (state.login || {}).can, nameOf(j), cardPic(j)]);
+    if (!k || r.seen !== k) { r.seen = k; updateRow(r, j); }
+    while (list.children[at] && list.children[at].classList.contains('bye')) at++;
+    if (list.children[at] !== r.row) list.insertBefore(r.row, list.children[at] || null);
+    at++;
   });
-  if (booted) growAll(fresh);
+  if (booted && $('win').classList.contains('list') && list.offsetParent) growAll(fresh, fresh.length === jobs.length);
+  var files = jobs.reduce(function (a, j) { return a + (j.status === 'done' && j.files.length ? 1 : 0); }, 0);
+  if (jobs.length) {
+    $('copyall').hidden = files < 2;
+    // Clear only once something is over: before that there is nothing for it to clear.
+    $('clear').hidden = !jobs.some(function (j) { return j.status !== 'queued' && j.status !== 'running'; });
+    hint($('clear'), jobs.some(function (j) { return j.status === 'done'; }) ? 'Clear finished. The files stay' : 'Clear the ones that failed or were stopped');
+    var all = allDoes(jobs);
+    $('allB').hidden = !all; $('allB').dataset.does = all;
+    setText($('allT'), T(all));
+    renderHead(jobs);
+  }
+  var run = jobs.filter(function (j) { return j.status === 'running'; })[0];
   if (run && run.id !== inView.id && rows[run.id]) { inView.id = run.id; keepInView(rows[run.id].row, fresh.length > 0); }
-  Object.keys(rows).forEach(function (id) {
-    if (!alive[id]) { bye(rows[id].row); delete rows[id]; }
-  });
-  // The window is fitted after the rows are in, so it grows once, straight to the height it
-  // needs (fitting it first made it too short and then grow again frame by frame).
-  syncFold(jobs); fitLater();
-  booted = true;
-
-  // Just finished: the row glows green for a moment and the fish on the hook jumps.
-  caught.splice(0).forEach(function (id) {
-    var row = list.querySelector('.job[data-id="' + id + '"]');
-    if (!row) return;
-    row.classList.add('just');
-    setTimeout(function () { row.classList.remove('just'); }, 1800); // the glow is over: no trace left
-    document.body.classList.remove('caught');
-    void document.body.offsetWidth; // restart the animation if it's still running
-    document.body.classList.add('caught');
-    setTimeout(function () { document.body.classList.remove('caught'); }, 950);
-  });
 }
-
-// When the next download starts and its row is out of sight in a long list, the list scrolls
-// to it, gently, unless the list was just scrolled by hand (then it stays where it was put).
-var inView = { id: 0, user: 0 };
-// (a press on the list's scroll bar is scrolling by hand too)
-['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(function (e) { $('list').addEventListener(e, function () { inView.user = Date.now(); }, { passive: true }); });
-// The pointer moving over the list: someone is aiming at a row's button. What would move the rows
-// under it (a fishing line opening or folding, the list scrolling to the next download) waits
-// until the pointer rests or leaves the list, as a browser's tabs keep their width until the
-// pointer leaves the tab strip (rule 1c). After a cancel the rows below slid up 46 px under the
-// pointer on its way to the next ✕.
-var aimAt = 0;
+// When the next download starts and its row is out of sight in a long list, the list scrolls to
+// it, gently, unless the list was just scrolled by hand (then it stays where it was put) or
+// someone is aiming at a row's button (rule 1c).
+var inView = { id: 0, user: 0 }, aimAt = 0;
+['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(function (e) { $('list').addEventListener(e, function () { inView.user = Date.now(); if (flyOpen && flyOpen.fly.id === 'rowMenu' && e === 'wheel') closeFly(); }, { passive: true }); });
 $('list').addEventListener('pointermove', function () { aimAt = Date.now(); }, { passive: true });
 $('list').addEventListener('pointerleave', function () { aimAt = 0; });
 function aiming() { return Date.now() - aimAt < 1500; }
+// The row that's meant ("Already in the list"): scrolled to, and lit up for a moment.
+function here(id) {
+  var r = rows[id];
+  if (!r) return;
+  if (fold.on) setFold(false);
+  inView.user = aimAt = 0;
+  keepInView(r.row, false);
+  r.row.classList.remove('here');
+  void r.row.offsetWidth;
+  r.row.classList.add('here');
+  clearTimeout(r.hereT); r.hereT = setTimeout(function () { r.row.classList.remove('here'); }, 1550);
+}
 function keepInView(row, wait) {
-  // Looked at once the row is in, and again once its fishing line has opened under it (the
-  // list can't scroll to a bottom that isn't there yet).
-  var d = wait ? 380 : 120;
-  setTimeout(pass, d); setTimeout(pass, d + 420);
   var by = Date.now() + 5000;
-  function pass() {
+  setTimeout(function pass() {
     var l = $('list');
     if (aiming() && Date.now() < by) return setTimeout(pass, 300);
     if (!row.isConnected || Date.now() - inView.user < 4000 || l.scrollHeight <= l.clientHeight + 1) return;
-    // Its bottom as it will be: the fishing line opening under it adds its 46 px.
-    var lane = row.querySelector('.lane'), grow = lane ? Math.max(0, 46 - lane.offsetHeight) : 0;
-    var top = row.getBoundingClientRect().top - l.getBoundingClientRect().top + l.scrollTop, bot = top + row.offsetHeight + grow;
+    var top = row.getBoundingClientRect().top - l.getBoundingClientRect().top + l.scrollTop, bot = top + row.offsetHeight;
     var to = top < l.scrollTop ? top - 4 : bot > l.scrollTop + l.clientHeight ? bot - l.clientHeight + 8 : null;
     if (to !== null) l.scrollTo({ top: to, behavior: still() ? 'auto' : 'smooth' });
-  }
+  }, wait ? 380 : 120);
 }
-
-// Dragging the window by its header (or the empty space around the cards) also when Windows
-// doesn't: a press there that reaches the page wasn't taken as the title bar, so ТЯГА is asked
-// to start the drag itself. (With ten links pasted, WebView2 stopped telling Windows where the
-// title bar is: the window couldn't be moved, buttons and scrolling still worked. The owner.)
-document.addEventListener('mousedown', function (e) {
-  if (e.button !== 0 || e.detail > 1) return;
-  var t = e.target;
-  var bare = t === document.body || t === document.documentElement || t.tagName === 'MAIN' || t.closest('header');
-  if (!bare || t.closest('button,a,input,textarea,select,[contenteditable],.logob,.hpair,.wbtns,[role="button"]')) return;
-  api('/api/window', { text: 'drag' }).catch(function () {});
-});
-
-// The list card's fold (ТЯГА's window only, see .lhead in the styles).
-var fold = { on: false, gone: false, count: -1 };
-function foldSummary(jobs) {
-  if (!jobs.length) return $('lsum').innerHTML; // the card is leaving: keep its line
-  var n = { running: 0, queued: 0, done: 0, error: 0, stopped: 0 }, run = null;
-  jobs.forEach(function (j) { if (j.stopped) n.stopped++; else if (j.status in n) n[j.status]++; if (j.status === 'running') run = j; });
-  var ru = LANG === 'ru';
-  var esc = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
-  // The number in a span of its own: the fishing line keeps it where the fish is (fishPct).
-  var pct = run && waveTarget[run.id] ? fishPct(waveTarget[run.id], waveState[run.id]) : run && Math.floor(run.progress);
-  var num = '<span class="lpct">' + pct + '</span>';
-  // Two at once: how many, no number. Each row's number is where its own fish is; one number
-  // over both would match neither.
-  var runs = jobs.filter(function (j) { return j.status === 'running'; });
-  var waits = runs.every(function (j) { return statusText(j) === 'waiting'; });
-  var html = !run ? [] : runs.length > 1 ? [esc(waits ? (ru ? 'Ждём YouTube' : 'Waiting for YouTube') : ru ? 'Скачивается: ' + runs.length : runs.length + ' downloading')]
-    : [statusText(run) === 'waiting' ? esc(ru ? 'Ждём YouTube' : 'Waiting for YouTube')
-    : run.of > 1 && run.pos ? esc(ru ? 'Скачивается ' + itemWord(run) + ' ' + run.pos + ' из ' + run.of + ', всего ' : 'Downloading ' + itemWord(run) + ' ' + run.pos + ' of ' + run.of + ', ') + num + (ru ? '%' : '% of all')
-    : run.progress >= 100 ? esc(T('Finishing'))
-    : esc(T('Downloading') + ' ') + num + '%'];
-  // Failures right after what's going on now: in a narrow window the end of the line is cut off,
-  // and "1 failed" is what the line is for, more than "3 done".
-  if (n.error) html.push('<span class="bad">' + (ru ? 'с ошибкой: ' + n.error : n.error + ' failed') + '</span>');
-  var rest = [];
-  if (n.queued) rest.push(ru ? 'в очереди: ' + n.queued : n.queued + ' queued');
-  if (n.stopped) rest.push(ru ? 'не докачано: ' + n.stopped : n.stopped + ' not finished');
-  if (n.done) rest.push(ru ? 'готово: ' + n.done : n.done + ' done');
-  html = html.concat(rest.map(esc)).join(' · ');
-  return html || (ru ? 'загрузок: ' + jobs.length : jobs.length + (jobs.length === 1 ? ' download' : ' downloads'));
-}
-// Nothing in the list: no list card at all, the window is just the first card. The first link
-// that goes in brings the card in, open; clearing the list takes it away again (not while the
-// ).
-// The line under a row (an error, a note) opens and closes by its own height, so the row and the
-// rows below follow it smoothly: shown in one frame, a failure made everything under it jump
-// 16 px (and Retry jump back). The row's own height stays free, because its fishing line may open
-// or fold at the same moment (Retry). The body's 3 px gap goes with it (a negative margin).
-// While it moves, the row is "notemove": the window may grow ahead but shrinks only after
-// (windowFit), and openHeight counts it at the height it's going to (dataset.h).
-function noteLine(r, text, err) {
-  var m = r.msg, show = !!text, was = m.dataset.to ? m.dataset.to === 'shown' : !m.hidden;
-  if (show) { setText(m, text); m.className = 'sub' + (err ? ' err' : ''); }
-  if (show === was) { if (!r.msgT) m.hidden = !show; return; }
-  m.dataset.to = show ? 'shown' : 'hidden';
-  // The first look at a row, a row being added (it opens as a whole), or "reduce motion": at once.
-  if (still() || !r.j || !r.row.isConnected || r.row.classList.contains('grow')) {
-    clearTimeout(r.msgT); r.msgT = 0;
-    m.hidden = !show; m.style.cssText = '';
-    if (!show) setText(m, '');
-    return;
-  }
-  var h0 = m.hidden ? 0 : m.offsetHeight;
-  m.hidden = false; m.style.cssText = '';
-  var h1 = show ? m.offsetHeight : 0;
-  m.dataset.h = h1;
-  m.style.cssText = 'overflow:hidden;height:' + h0 + 'px;margin-top:' + (h0 ? 0 : -3) + 'px;opacity:' + (h0 ? 1 : 0);
-  void m.offsetHeight;
-  m.style.transition = 'height .3s cubic-bezier(.2,.8,.2,1),margin-top .3s cubic-bezier(.2,.8,.2,1),opacity .2s ease';
-  m.style.height = h1 + 'px'; m.style.marginTop = (h1 ? 0 : -3) + 'px'; m.style.opacity = h1 ? 1 : 0;
-  r.row.classList.add('notemove');
-  fitLater();
-  clearTimeout(r.msgT);
-  r.msgT = setTimeout(function () {
-    r.msgT = 0;
-    r.row.classList.remove('notemove');
-    m.style.cssText = '';
-    if (m.dataset.to === 'hidden') { m.hidden = true; setText(m, ''); }
-    fitLater();
-  }, 320);
-}
-// A row leaves: it folds up and fades, then it's gone. With "reduce motion": at once.
-function bye(row) {
-  if (still() || !row.offsetHeight) return row.remove();
+// A row leaves: it folds up and fades, then it's gone. (The last ones fade with their list: put
+// in render.)
+function bye(row, all) {
+  if (still() || all || !row.offsetHeight) return row.remove();
   row.style.height = row.offsetHeight + 'px';
   void row.offsetHeight;
   row.classList.add('bye');
-  setTimeout(function () { row.remove(); fitLater(); }, 280);
+  setTimeout(function () { row.remove(); fitLater(); }, 260);
 }
-// A new row opens up from nothing; the rows below glide down with it.
-var booted = false;
-// (one query, asked once: matchMedia every frame of the fishing line cost as much as drawing the fish)
-var REDUCE = matchMedia('(prefers-reduced-motion: reduce)');
-function still() { return REDUCE.matches; }
-// Several rows at once (ten links pasted): every height is read first, then every row starts
-// from nothing, one layout for all of them. One grow() after another laid the page out once per
-// row: 270 ms with the CPU 6× slower (the stand measured it).
-function growAll(list) {
-  if (still() || !list.length) return;
+// New rows open up from nothing; the rows below glide down with them. Every height is read first,
+// then every row starts: one layout for all of them. (The first rows come with their list.)
+function growAll(list, all) {
+  if (still() || !list.length || all) return;
   var hs = list.map(function (row) { return row.offsetHeight; });
-  list.forEach(function (row, i) {
-    if (!hs[i]) return;
-    row.style.height = '0px'; row.style.paddingTop = row.style.paddingBottom = '0px'; row.style.opacity = '0';
-  });
+  list.forEach(function (row, i) { if (hs[i]) { row.style.height = '0px'; row.style.paddingTop = row.style.paddingBottom = row.style.marginTop = '0px'; row.style.opacity = '0'; } });
   void document.body.offsetHeight;
-  list.forEach(function (row, i) {
-    if (!hs[i]) return;
-    row.classList.add('grow');
-    row.style.height = hs[i] + 'px'; row.style.paddingTop = row.style.paddingBottom = row.style.opacity = '';
-  });
-  setTimeout(function () { list.forEach(function (row) { row.classList.remove('grow'); row.style.height = ''; }); fitLater(); }, 340);
+  list.forEach(function (row, i) { if (hs[i]) { row.classList.add('grow'); row.goes = hs[i]; row.style.height = hs[i] + 'px'; row.style.paddingTop = row.style.paddingBottom = row.style.marginTop = row.style.opacity = ''; } });
+  setTimeout(function () { list.forEach(function (row) { row.classList.remove('grow'); row.style.height = ''; }); fitLater(); }, 320);
 }
-function syncFold(jobs) {
-  var html = foldSummary(jobs);
-  if ($('lsum').innerHTML !== html) $('lsum').innerHTML = html;
-  if (fold.count < 0) { if (jobs.length) { $('jobsCard').hidden = false; setFold(false, false); } else setGone(true, false); }  // first look (the card starts hidden: no joined-up corners for a moment)
-  else if (jobs.length && fold.gone) setGone(false, true);                // the first link went in
-  else if (jobs.length > fold.count && fold.on) setFold(false, true);     // another one, while folded
-  else if (!jobs.length && !fold.gone) setGone(true, true); // the list was cleared
-  fold.count = jobs.length;
+
+// ---------------------------------------------------------------------------
+//  The window's height
+// ---------------------------------------------------------------------------
+
+// The window is as tall as what's in it, up to MAX_H; then the list scrolls. Everything that
+// changes the height of its two zones goes through glide(): the window grows first (it's
+// transparent under the surface, so nothing shows), then the waterline moves to its new place,
+// then the window gives back what it doesn't need. Windows resizing it every frame stuttered.
+var MAX_H = 800, fold = { on: false, count: 0 }, lastFit = 0, moving = 0, hold = 0;
+function pads() { var c = getComputedStyle(document.querySelector('main')); return parseFloat(c.paddingTop) + parseFloat(c.paddingBottom); }
+// Heights as they want to be, with no window to fit into.
+function natural() {
+  var m = document.querySelector('main'), A = $('area'), D = $('deep'), L = $('list'), was = [m.style.height, A.style.height, D.style.height, A.className, D.className];
+  // Rows that are opening or folding count at the height they're going to. By arithmetic: any style
+  // set on such a row, even to be put back at once, ends its animation with a jump.
+  var moves = L.querySelector('.job.grow,.job.bye') && !fold.on;
+  if (moves) L.style.height = [].reduce.call(L.children, function (h, e) { return h + (e.classList.contains('bye') ? 0 : 4 + (e.classList.contains('grow') ? e.goes : e.offsetHeight)); }, 0) + 'px';
+  m.style.height = MAX_H + 'px'; m.classList.add('measured');
+  A.style.height = D.style.height = '';
+  A.classList.remove('glide', 'held'); D.classList.remove('glide', 'held');
+  var r = [A.offsetHeight, D.offsetHeight, Math.ceil($('win').offsetHeight + pads()), shownBox() ? shownBox().list.offsetHeight : 0];
+  if (moves) L.style.height = '';
+  m.style.height = was[0]; m.classList.remove('measured'); A.style.height = was[1]; D.style.height = was[2]; A.className = was[3]; D.className = was[4];
+  return r;
 }
-// The list card goes away (fades, then the window shrinks to the first card) or comes in (the
-// window grows first, invisibly: it's transparent; then the card fades and rises in, open).
-function setGone(on, animate) {
-  var card = $('jobsCard');
-  fold.gone = on;
-  comeWait = false;
-  animate = animate && !still();
-  if (on) {
-    var away = function () {
-      if (!fold.gone) return;
-      var was = card.getBoundingClientRect().bottom;
-      card.hidden = true;
-      document.body.classList.add('solo'); // the area under the options comes back (empty state)
-      renderPv();
-      // The water stays where it was: the empty area starts as tall as the list was and settles
-      // to its own height, then the window shrinks.
-      var area = $('area'), d = was - document.querySelector('.card.form').getBoundingClientRect().bottom;
-      if (animate && Math.abs(d) > 1) {
-        area.style.minHeight = area.offsetHeight + d + 'px';
-        void area.offsetHeight;
-        area.classList.add('settle');
-        area.style.minHeight = '';
-        clearTimeout(area.settleT);
-        area.settleT = setTimeout(function () { area.classList.remove('settle'); windowFit(); }, 320);
-      }
-      windowFit();
-    };
-    // The list's words fade out (0.15 s), then hand over to the empty state in one frame and the
-    // window shrinks once: the reverse of how it came. The card and its water stay: when the whole
-    // card faded, the empty state's water came back a frame later and the bottom of the window
-    // blinked (the owner). (It vanished in one frame; folding it first and then growing the empty
-    // state made the window shrink and grow again.)
-    if (!animate) return away();
-    card.classList.add('going');
-    setTimeout(function () { card.classList.remove('going'); away(); }, 150);
-    return;
+function shownBox() { return !$('pv').hidden ? $('pv') : !$('found').hidden ? $('found') : null; } // the cards, or what was found
+// goes: the cards (or what was found) may leave in it (sinker).
+function glide(change, goes) {
+  var A = $('area'), D = $('deep');
+  if (moving === 2) { change(); return; } // inside another one: part of the same move
+  var a0 = A.offsetHeight, d0 = D.offsetHeight, n = ++hold, sink = goes && !still() ? sinker() : null, box;
+  moving = 2;
+  loose();
+  try { change(); } finally { moving = 0; }
+  var w = natural(), a1 = w[0], d1 = w[1];
+  if (a0 === a1 && d0 === d1) { fitLater(); return; }
+  moving = 1;
+  A.classList.add('held'); D.classList.add('held');
+  A.style.height = a0 + 'px'; D.style.height = d0 + 'px';
+  // The card's lower edge goes along with the waterline. What's in it is laid out for the end of
+  // the move at once and only uncovered: squeezed, its list scrolled away and back.
+  box = shownBox();
+  if (box) {
+    box.style.flex = '1 1 auto'; box.style.maxHeight = 'none';
+    if (a1 > a0) { box.list.style.flex = 'none'; box.list.style.height = w[3] + 'px'; }
   }
-  fold.on = false;
-  comeAt = Date.now();
-  card.classList.remove('folded', 'anim', 'going');
-  card.style.height = '';
-  var show = function () {
-    comeWait = false;
-    if (fold.gone) return;
-    // In one frame: the area under the options goes (the preview's links are taken out) and the list comes.
-    document.body.classList.remove('solo');
-    if (handOver) { var h = handOver; handOver = null; h(); } else renderPv();
-    card.hidden = false;
-    if (animate) { card.classList.remove('come'); void card.offsetWidth; card.classList.add('come'); }
+  if (sink) sink();
+  room(w[2]).then(function () {
+    if (n !== hold) return;
+    if (still()) { moving = 0; loose(); fitLater(); return; } // no motion: from one state to the other, once the window has the room
+    void A.offsetHeight;
+    A.classList.add('glide'); D.classList.add('glide');
+    A.style.height = a1 + 'px'; D.style.height = Math.min(d1, Math.max(0, innerHeight - pads() - (D.offsetTop - A.offsetHeight) - a1)) + 'px';
+    setTimeout(function () {
+      if (n !== hold) return;
+      moving = 0;
+      loose();
+      fitLater();
+    }, 300);
+  });
+  function loose() {
+    [A, D].forEach(function (z) { z.classList.remove('glide', 'held'); z.style.height = ''; });
+    [$('pv'), $('found')].forEach(function (b) { b.style.flex = b.style.maxHeight = ''; if (b.list) b.list.style.flex = b.list.style.height = ''; });
+  }
+}
+// The cards (or what was found) that leave: a picture of them stays where they were, and the
+// rising water covers it. Gone at once, they left a hole that the water filled only later.
+function sinker() {
+  var was = shownBox();
+  if (!was || !was.offsetHeight) return null;
+  var at = was.getBoundingClientRect(), win = $('win').getBoundingClientRect(), pic = was.cloneNode(true), top = [].map.call(was.querySelectorAll('.pvl,.hits'), function (x) { return x.scrollTop; });
+  return function () {
+    if (shownBox()) return; // something else took its place
+    pic.removeAttribute('id');
+    pic.style.cssText = 'left:' + (at.left - win.left) + 'px;top:' + (at.top - win.top) + 'px;width:' + at.width + 'px;height:' + at.height + 'px';
+    var box = el('div', 'sunk'); // as large as the surface: nothing of it shows past the lower edge
+    box.inert = true;
+    box.append(pic);
+    $('win').append(box);
+    [].forEach.call(pic.querySelectorAll('.pvl,.hits'), function (x, i) { x.scrollTop = top[i]; });
+    void box.offsetHeight;
+    box.classList.add('fading');
+    setTimeout(function () { box.remove(); }, 260);
   };
-  // The height it'll need once the area under the options is gone (measured with it gone).
-  var b = document.body, solo = b.classList.contains('solo'), pvh = $('pv').hidden, emh = $('empty').hidden;
-  b.classList.remove('solo');
-  if (handOver) $('pv').hidden = true;
-  $('empty').hidden = true;
-  var need = openHeight();
-  b.classList.toggle('solo', solo); $('pv').hidden = pvh; $('empty').hidden = emh;
-  // The card comes in right away.
-  if (innerHeight >= need - 2) { lastFit = need; return show(); }
-  // Until it's in, the page still has the link's preview under the options: a fit now would
-  // measure that too and ask for more than the list needs (an empty band on Linux).
-  comeWait = true; lastFit = need;
-  askHeight(need).catch(function () {}).then(function () {
-    if (!animate) return show();
-    return new Promise(function (ok) { var t = setTimeout(ok, 300); addEventListener('resize', function f() { removeEventListener('resize', f); clearTimeout(t); setTimeout(ok, 30); }); }).then(show);
+}
+// Room for the page at this height, before anything moves in it. A window that didn't get as tall as
+// it was asked to (a low screen) isn't waited for again on that screen.
+var most = { at: '', h: MAX_H };
+function screenNow() { return screen.availHeight + '/' + devicePixelRatio; }
+function room(need) {
+  need = Math.min(need, most.at === screenNow() ? most.h : MAX_H);
+  if (innerHeight >= need - 1) return Promise.resolve();
+  lastFit = need;
+  return new Promise(function (ok) {
+    // Half a second at most, whether ТЯГА has answered or not: everything on the page waits for this.
+    var asked = false, t = setTimeout(function () { removeEventListener('resize', f); if (asked) most = { at: screenNow(), h: innerHeight }; ok(); }, 500);
+    function f() { if (innerHeight < need - 1) return; removeEventListener('resize', f); clearTimeout(t); setTimeout(ok, 20); }
+    addEventListener('resize', f);
+    askHeight(need).then(function () { asked = true; }, function () { removeEventListener('resize', f); clearTimeout(t); ok(); });
   });
 }
-// The window is as tall as the cards: full when unfolded, down to the folded line when folded.
-// Growing: the window first (it's transparent, so that's invisible), then the card slides open.
-// Shrinking: the card slides shut, then the window follows.
-function foldedHeight() {
-  var card = $('jobsCard');
-  return Math.ceil($('lhead').getBoundingClientRect().bottom - card.getBoundingClientRect().top + parseFloat(getComputedStyle(card).paddingBottom) + 1);
-}
-// The window fits what's in it, no empty space under the list: it grows when a download is
-// added (up to the full height, then the list scrolls) and shrinks when rows get shorter or go.
-// Sent only when the height really changes.
-function mainPad() { return parseFloat(getComputedStyle(document.querySelector('main')).paddingBottom); }
-function openHeight() { // the open list card's natural height, measured without painting
-  var card = $('jobsCard'), list = $('list');
-  var was = [card.hidden, card.className, card.style.height];
-  card.hidden = false; card.classList.remove('folded', 'anim'); card.style.height = ''; // not 'come': taking it off and back restarts its fade (the card blinked on every update)
-  // Parts that are opening or folding right now count at the height they're going to.
-  var moving = [];
-  list.querySelectorAll('.job.grow').forEach(function (e) {
-    moving.push([e, e.style.height, e.style.paddingTop, e.style.paddingBottom, e.hidden]);
-    e.style.height = e.style.paddingTop = e.style.paddingBottom = '';
-  });
-  var n = card.offsetTop + card.offsetHeight - list.clientHeight + list.scrollHeight + mainPad();
-  // A row's note line that's opening or closing: where it's going minus where it is (setting its
-  // height back for a moment, as for the rows above, would stop its transition dead: noteLine).
-  list.querySelectorAll('.job.notemove>.body>.sub').forEach(function (e) {
-    n += (e.dataset.to === 'shown' ? +e.dataset.h : -3) - e.offsetHeight - parseFloat(e.style.marginTop || 0);
-  });
-  list.querySelectorAll('.job.lining .lane').forEach(function (l) { n += (l.classList.contains('shut') ? 0 : 46) - l.offsetHeight; });
-  moving.forEach(function (m) { m[0].style.height = m[1]; m[0].style.paddingTop = m[2]; m[0].style.paddingBottom = m[3]; m[0].hidden = m[4]; });
-  card.hidden = was[0]; card.className = was[1]; card.style.height = was[2];
-  return Math.ceil(n);
-}
-var lastFit = 0;
 // askHeight: the window's height to fit the page, n CSS pixels. ТЯГА sets it (Windows, Hyprland);
 // on another Linux desktop only the browser's app window itself can (ТЯГА can't move another
-// program's window there), up to the same 800 px. A browser's app window can have more than the
-// page in it (a title bar, a bar the browser shows on top): that comes on top (bars).
-// The window stays 80 px shorter than the screen's free height: room for the desktop's title bar,
-// which the browser doesn't count, and for a panel where the browser doesn't know about it
-// (Wayland). KWin maximises a window as tall as the free part of the screen, and a maximised
-// window ignores resizeTo (seen on KDE Plasma at 1280×800). What's asked is also the height the
-// window opens at next time (window_linux.go), so that one fits the screen too.
+// program's window there). A browser's app window can have more than the page in it (a title bar, a
+// bar the browser shows on top): that comes on top (bars). It stays 80 px shorter than the
+// screen's free height: room for the desktop's title bar, which the browser doesn't count, and for
+// a panel where the browser doesn't know about it (Wayland). KWin maximises a window as tall as
+// the free part of the screen, and a maximised window ignores resizeTo (KDE Plasma at 1280×800).
+// What's asked is also the height the window opens at next time (window_linux.go).
 var PAGE_W = 625; // the browser window's width off Hyprland: see keepW below
 function askHeight(n) {
-  var os = document.documentElement.dataset.os, h = os ? Math.min(n, 800) + bars : n;
+  var os = document.documentElement.dataset.os, h = os ? Math.min(n, MAX_H) + bars : n;
   if (os === 'linux') {
     h = Math.min(h, screen.availHeight - 80);
     if (h !== outerHeight || innerWidth !== PAGE_W) { if (barsWait) barsCheck(); try { resizeTo(PAGE_W + outerWidth - innerWidth, h); } catch (e) {} }
@@ -2232,8 +2517,7 @@ function askHeight(n) {
 // bars: the browser's own height over the page's (outerHeight - innerHeight), measured when the
 // page opens, and again only when the two disagree with it for a whole second of a still window.
 // Right after resizeTo, outerHeight already has the new height and innerHeight still the old one
-// (Chromium on KWin): that difference, taken for a bar, left the window that much too tall, an
-// empty band under the water.
+// (Chromium on KWin): that difference, taken for a bar, left the window that much too tall.
 var bars = 0, barsWait = 0;
 function barsNow() { return Math.min(200, Math.max(0, outerHeight - innerHeight)); }
 function barsCheck() {
@@ -2244,159 +2528,139 @@ function barsCheck() {
   }, 1000);
 }
 if (document.documentElement.dataset.os) { bars = barsNow(); addEventListener('resize', barsCheck); }
-// PAGE_W: the browser's window off Hyprland is as wide as the options row and stays so (Windows'
-// window can't be resized at all; this one the desktop lets the user drag): a wider window put
-// the spare width into a gap in the row, and the sky over the header slid against the card. The
-// window gets its width back a moment after it changes (browserWidth in window_linux.go).
+// PAGE_W: the browser's window off Hyprland is as wide as the page and stays so (Windows' window
+// can't be resized at all; this one the desktop lets the user drag). It gets its width back a
+// moment after it changes (browserWidth in window_linux.go).
 var keepW = 0;
 if (document.documentElement.dataset.os === 'linux') addEventListener('resize', function () {
   clearTimeout(keepW);
   keepW = setTimeout(function () { if (innerWidth !== PAGE_W) try { resizeTo(PAGE_W + outerWidth - innerWidth, outerHeight); } catch (e) {} }, 150);
 });
-// A link in the box while the list is empty: the window grows now, to about the height the
-// list will need (it's transparent below the cards, so nothing shows), so that Download
-// doesn't have to wait for Windows to resize the window: that wait, and the resizing during
-// the animation, was the stutter. An empty box gives the room back.
-var comeAt = 0, comeWait = false;
 function windowFit() {
-  var n;
-  if (comeWait) return; // the window is growing for the list card: setGone shows it then
-  if ($('jobsCard').classList.contains('going')) return; // the list's words are fading: away() fits the window once the card is out
-  if (fold.gone || fold.on) {
-    // From the layout, not getBoundingClientRect: at start the cards are still rising into place
-    // (a 14 px slide), and measuring then made the window that much too tall.
-    var card = fold.gone ? document.querySelector('.card.form') : $('jobsCard');
-    n = Math.ceil(card.offsetTop + card.offsetHeight + mainPad());
-  } else if ($('jobsCard').classList.contains('anim')) return; // sliding open: it fits at the end
-  else n = openHeight();
-  // While something in the list opens or folds, the window may grow at once (it's transparent
-  // below the cards, so that's invisible) but shrinks only once it's all settled (each part
-  // fits it again at its end): resizing the window every frame is what made it stutter.
-  // (Also not while the list card is coming in: the room made ahead is given back after.)
-  if (n < innerHeight - 1 && ($('list').querySelector('.job.grow,.job.bye,.job.lining,.job.notemove') || /settle|folding/.test($('area').className) || $('pv').querySelector('.trkp.moving') || Date.now() - comeAt < 600)) {
-    if (Date.now() - comeAt < 600) setTimeout(fitLater, 650);
-    return;
-  }
-  // Asked already and the window has it (or as much as fits): nothing to do. If Windows didn't
-  // apply it (it happens when a few come at once), ask again.
-  if (n === lastFit && (Math.abs(innerHeight - n) <= 1 || innerHeight >= 800)) return;
+  if (moving) return; // it's fitted at the end of the move
+  var n = Math.min(MAX_H, natural()[2]);
+  // While a row opens or folds, or a drop-down hangs below the surface, the window may grow but
+  // shrinks only after (each of them fits it again at its end).
+  if (n < innerHeight - 1 && ($('list').querySelector('.job.grow,.job.bye') || document.querySelector('.fly:not([hidden])'))) return;
+  // Asked already and the window has it (or as much as fits the screen): nothing to do. If Windows
+  // didn't apply it (it happens when a few come at once), ask again.
+  if (n === lastFit && (Math.abs(innerHeight - n) <= 1 || innerHeight >= MAX_H)) return;
   lastFit = n;
   askHeight(n).catch(function () {});
 }
+// After an answer from ТЯГА: only if something on the page got taller or shorter since (measuring
+// lays the page out twice, and an answer comes every 0.7 s), or the window isn't as tall as asked.
+var fitQ = '';
+function fitIfNew() {
+  var q = [$('list').childElementCount, $('list').scrollHeight, $('area').scrollHeight, $('deep').scrollHeight, $('win').className].join();
+  if (q === fitQ && Math.abs(innerHeight - lastFit) <= 1) return;
+  fitQ = q;
+  fitLater();
+}
 var fitSoon = 0;
 function fitLater() { if (!fitSoon) fitSoon = requestAnimationFrame(function () { fitSoon = 0; windowFit(); }); }
-function setFold(on, animate) {
-  var card = $('jobsCard');
-  fold.on = on;
-  $('lchev').setAttribute('aria-label', T(on ? 'Show downloads list' : 'Hide downloads list'));
-  card.classList.remove('anim');
-  if (!animate || still()) {
-    card.classList.toggle('folded', on);
-    card.style.height = on ? foldedHeight() + 'px' : '';
-    windowFit();
-    return;
-  }
-  if (on) {
-    card.style.height = card.offsetHeight + 'px';
-    void card.offsetHeight;
-    card.classList.add('anim', 'folded');
-    card.style.height = foldedHeight() + 'px';
-    setTimeout(function () { if (fold.on) windowFit(); }, 260);
-  } else {
-    var from = card.offsetHeight;
-    lastFit = openHeight();
-    askHeight(lastFit).catch(function () {}).then(function () {
-      return new Promise(function (ok) { var t = setTimeout(ok, 300); addEventListener('resize', function f() { removeEventListener('resize', f); clearTimeout(t); setTimeout(ok, 30); }); });
-    }).then(function () {
-      if (fold.on) return;
-      card.classList.remove('folded');
-      card.style.height = '';
-      var to = card.offsetHeight;
-      card.style.minHeight = '0'; // else the open card's min-height snaps it to 180 px at once, and there's little left to slide (the owner: no unfolding animation)
-      card.style.height = from + 'px';
-      void card.offsetHeight;
-      card.classList.add('anim');
-      card.style.height = to + 'px';
-      setTimeout(function () { card.style.minHeight = ''; if (!fold.on) { card.classList.remove('anim'); card.style.height = ''; windowFit(); } }, 260);
-    });
-  }
+// (Only another width closes an open drop-down: the window gets shorter or taller by itself while
+// a list changes, and the menu went from under the pointer.)
+var lastW = innerWidth;
+addEventListener('resize', function () { if (innerWidth !== lastW) { lastW = innerWidth; closeFly(true); } renderOpts(); });
+function setFold(on) {
+  glide(function () {
+    fold.on = on;
+    $('win').classList.toggle('folded', on);
+    hint($('lchev'), on ? 'Show the list' : 'Hide the list');
+    $('lchev').setAttribute('aria-expanded', !on);
+    renderHead(state.jobs || []);
+  });
 }
-$('lchev').onclick = function () { setFold(!fold.on, true); };
-// The first card can grow (fragment times, an error): the folded window follows it.
-if (window.ResizeObserver) new ResizeObserver(fitLater).observe(document.querySelector('.card.form'));
+$('lchev').dataset.tip = 'Hide the list';
+$('lchev').onclick = function () { setFold(!fold.on); };
 
-addEventListener('unhandledrejection', function (e) { e.preventDefault(); });
+// ---------------------------------------------------------------------------
+//  Asking ТЯГА how things are
+// ---------------------------------------------------------------------------
+
+// (The stand's scripts fail on what's logged here.)
+function slip(e) { console.error("ТЯГА's page:", e); }
+addEventListener('unhandledrejection', function (e) { if (!/^(AbortError|TimeoutError)$/.test((e.reason || {}).name) && !/fetch/i.test((e.reason || {}).message)) slip(e.reason); e.preventDefault(); });
+// Numbered: an answer that comes after a later one's is left out (a stopped row ran again for a moment).
+var given = false, asked = 0, drawn = 0;
 function refresh() {
-  return api('/api/state')
-    .then(function (s) {
-      state = s;
-      if ($('msg').textContent === T(OFFLINE)) $('msg').textContent = '';
-      render();
-    })
-    .catch(function () { if ($('msg')) $('msg').textContent = T(OFFLINE); });
+  var n = ++asked;
+  return api('/api/state', null, 8000).then(function (s) {
+    if (n < drawn) return;
+    drawn = n;
+    state = s;
+    if (lost && said === 'offline') say(FAILED, 'act'); else say('', 'offline');
+    lost = false;
+    try { render(); } catch (e) { slip(e); } // the next answer is asked for all the same
+    // Links given on the command line (tyaga <link>), or by a second start of ТЯГА.
+    if (s.given && !given) { given = true; api('/api/given', {}).then(function (r) { given = false; if ((r.links || []).length) addLinks(r.links.map(cleanLink)); }, function () { given = false; }); }
+  }, function () { say(OFFLINE, 'offline'); });
 }
-
-// Asking for the state: every 0.7 s while something is going on, every 2 s when nothing is
-// (a click asks at once anyway), every 3 s while the window is in the tray.
+// Every 0.7 s while something is going on, every 2 s when nothing is (a click asks at once
+// anyway), every 3 s while the window is in the tray.
 function pollDelay() {
   var L = state.login || {};
-  var busy = state.setup || L.open || (state.jobs || []).some(function (j) { return j.status === 'queued' || j.status === 'running'; });
+  var busy = setupBusy() || L.open || (state.jobs || []).some(function (j) { return j.status === 'queued' || j.status === 'running'; });
   return state.hidden ? 3000 : busy ? 700 : 2000;
 }
-(function poll() { refresh().then(function () { setTimeout(poll, pollDelay()); }); })();
-// Shown again (from the tray, un-minimised, back to the front): ask at once. Waiting for the next
-// round left the list and the fishing line standing still for up to 3 s (the round while hidden)
-// and then catching up in a jump. WebView2 tells the page when ТЯГА's window hides or comes back
-// (Wails hides its view with the window); a click on it gives the focus anyway.
-function wake() { if (!document.hidden && state.hidden !== undefined) refresh(); }
+// Shown again (from the tray, un-minimised, back to the front): asked at once. Waiting for the
+// next round left the list and the fishing line standing still for up to 3 s and then catching up
+// in a jump. WebView2 tells the page when ТЯГА's window hides or comes back.
+function wake() {
+  if (document.hidden || state.hidden === undefined) return;
+  refresh();
+  if (document.activeElement === document.body) $('links').focus({ preventScroll: true });
+}
 document.addEventListener('visibilitychange', wake);
+if (LINUX) document.addEventListener('visibilitychange', function () { api('/api/seen', { n: document.hidden ? 0 : 1 }).catch(function () {}); });
 addEventListener('focus', wake);
 
-// The progress bar is a fishing line with ТЯГА's fish on it (the one from the logo). The line
-// is a gentle wave the whole length, grey ahead and orange where the fish has been, and the
-// fish says what's going on without words:
-// - starting (no number yet): once the lane is open the line runs out from the left and the
-//   fish swims in over the left edge; it waits there, level, tail going;
+// ---------------------------------------------------------------------------
+//  The fishing line
+// ---------------------------------------------------------------------------
+
+// The progress bar is a fishing line with ТЯГА's fish on it (the one from the logo). The line is a
+// gentle wave the whole length, grey ahead and orange where the fish has been, and the fish says
+// what's going on without words:
+// - starting (no number yet): the line runs out from the left and the fish swims in over the left
+//   edge; it waits there, level, tail going;
 // - downloading: it swims along, its tail beating faster the faster the bytes come;
 // - YouTube's pause: it goes grey and floats, level (the seconds count down);
-// (No bubbles or drops trailing behind it: the owner found them noise, 22.11.)
-// - nothing comes for 10 s: it stops, looks around, a "?" over it;
-// - a playlist: the line is the track; at each new one the fish swims on, out over the right
-//   edge, and the next cast brings it in from the left (seamless: the owner, 23.11);
-// - converting (100 %): it is drawn in, a tug now and then, and a glint runs along the line;
-// - done: the line pulls straight and the fish swims on, out over the right edge (then the
-//   lane folds and the row shows the file);
+// - nothing comes for 10 s: it stops, looks around, a "?" beside it;
+// - converting: it is drawn in, a tug now and then, and a glint runs along the line;
+// - done: the line pulls straight and fades while the fish swims on, out over the right edge;
+// - failed: grey, belly up; stopped: the line snaps and it swims off.
 // A change of state never snaps: colour, tilt and wave height grow out of the last look.
-// - failed: grey, belly up, RIP; cancelled: the line snaps and it swims off.
-// The bar follows the progress with a soft spring (progress comes in steps every 0.7 s; a
-// spring keeps its speed when the target moves again, so it glides instead of lurching), very
-// soft, critically damped, stiffer only when far behind.
-// One canvas per row, drawn only while something moves (a settled one is drawn once); asleep
-// while the window is hidden. "Reduce motion": the fish just sits where the progress is.
-var anim = { loops: [], kick: function () { anim.loops.forEach(function (f) { f(); }); } };
+// A playlist: the line is the video it's on (across 92 tracks a line for all of them crept a pixel
+// a track). One done, the fish swims off over the right edge and comes in again from the left. How
+// far the whole list is, is said in words: "3 of 12" where another row has its percent, which
+// next to this fish would speak of something else.
+// The fish follows the progress with a soft spring (progress comes in steps every 0.7 s; a spring
+// keeps its speed when the target moves again, so it glides instead of lurching), critically
+// damped, stiffer only when far behind. It never goes back.
+// One canvas per row, drawn only while something moves (a settled one is drawn once); asleep while
+// the window is hidden. "Reduce motion": the fish just sits where the progress is.
+var anim = { kick: function () {} };
 var waveTarget = {}, waveState = {};
 (function () {
-  var root = document.documentElement, acc, dim, card;
+  var root = document.documentElement, acc, dim, track;
   function colours() {
     var c = getComputedStyle(root);
-    acc = c.getPropertyValue('--acc').trim(); dim = c.getPropertyValue('--dim').trim();
-    card = c.getPropertyValue('--card').trim();
+    acc = c.getPropertyValue('--prog').trim(); dim = c.getPropertyValue('--mut').trim(); track = c.getPropertyValue('--trk').trim();
   }
   colours();
   themeHooks.push(function () { colours(); anim.kick(); });
-  var TRACK = 'rgba(127,127,127,.32)', EYE = '#161616', GLINT = 'rgba(255,255,255,.6)';
+  var EYE = '#161616', GLINT = 'rgba(255,255,255,.6)';
   // A swell the fish glides over, tilting up to about 10°: 3 px every 30 px, it hopped from bump
   // to bump (19°); 2 px every 60 px read as almost flat (the owner).
-  var AMP = 2.5, LEN = 50, S = 7, MID = 26; /* (26: the leap, the '?', the splashes fit in the canvas over the line and stay clear of the row above: the owner) */ // px: wave height (half), wavelength, fish size, the line in the canvas
+  var AMP = 2.5, LEN = 50, S = 7, MID = 22; // px: wave height (half), wavelength, fish size, the line's place in the canvas
   // Colours mixed by a number (0 = orange, 1 = grey), so a change of colour can fade.
   function rgb(c) {
     var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c);
     return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [255, 107, 44];
   }
-  function mix(a, b, k) {
-    var x = rgb(a), y = rgb(b);
-    return 'rgb(' + [0, 1, 2].map(function (i) { return Math.round(x[i] + (y[i] - x[i]) * k); }).join(',') + ')';
-  }
+  function mix(a, b, k) { var x = rgb(a), y = rgb(b); return 'rgb(' + [0, 1, 2].map(function (i) { return Math.round(x[i] + (y[i] - x[i]) * k); }).join(',') + ')'; }
   // The angle nearest to `from` that looks the same as `to` (no extra turn when blending).
   function near(from, to) { return to + Math.round((from - to) / (2 * Math.PI)) * 2 * Math.PI; }
   var ACCEL = 2400; // %/s²: about 4 px more a frame, at most, in the wide window
@@ -2411,12 +2675,11 @@ var waveTarget = {}, waveState = {};
     return Math.max(0, Math.min(1, Math.log(b / 51200) / Math.log(200)));
   }
 
-  // The fish from the logo: a fat body, a tail, the play button on its side, an eye. A thin
-  // ring in the card's colour goes round it first, so the line seems to go into the fish.
+  // The fish from the logo: a fat body, a tail, the play button on its side, an eye. A thin ring
+  // is cut out of the line round it first, so the line seems to go into the fish.
   function fish(cx, x, y, col, tail, rot, dir, op) {
     if (op <= 0) return;
     cx.save();
-    cx.globalAlpha = op;
     cx.translate(x, y); cx.rotate(rot); cx.scale(S * dir, S);
     function tailPath() {
       cx.save(); cx.translate(-.74, 0); cx.rotate(tail);
@@ -2424,8 +2687,11 @@ var waveTarget = {}, waveState = {};
       cx.restore();
     }
     function bodyPath() { cx.beginPath(); cx.ellipse(0, 0, 1, .87, 0, 0, 2 * Math.PI); }
-    cx.lineWidth = .35; cx.lineJoin = 'round'; cx.strokeStyle = card;
-    tailPath(); cx.stroke(); bodyPath(); cx.stroke();
+    cx.globalCompositeOperation = 'destination-out';
+    cx.lineWidth = .4; cx.lineJoin = 'round';
+    tailPath(); cx.stroke(); bodyPath(); cx.stroke(); cx.fill();
+    cx.globalCompositeOperation = 'source-over';
+    cx.globalAlpha = op;
     cx.fillStyle = col;
     tailPath(); cx.fill(); bodyPath(); cx.fill();
     cx.fillStyle = '#fff';
@@ -2434,90 +2700,77 @@ var waveTarget = {}, waveState = {};
     cx.beginPath(); cx.arc(.58, -.26, .12, 0, 2 * Math.PI); cx.fill();
     cx.restore();
   }
-  // Where the fish is on the line at a given progress (the same sum as in draw).
-  function splash(st, x, y, n, pw) {
-    for (var i = 0; i < n; i++) st.parts.push({ k: 'd', x: x, y: y, vx: (Math.random() - .5) * pw * 1.6, vy: -pw * (.6 + Math.random() * .6), life: 0, max: .6, r: 1.1 });
-  }
 
-  // One row's bar. Returns whether it's still moving (false: drawn for good, no need to redraw).
+  // One line. Returns whether it's still moving (false: drawn for good, no need to redraw).
   function draw(cv, now, dt, w, h) {
-    var id = cv.dataset.id, t = waveTarget[id] || { p: 0, status: 'running' };
-    var st = waveState[id];
+    var id = cv.dataset.id || 'first', t = waveTarget[id] || { p: 0, status: 'running' }, st = waveState[id];
     if (!st) {
-      st = waveState[id] = { shown: t.p || 0, vel: 0, phase: 0, amp: 1, parts: [], mode: '', at: now, born: now + 350, // the lane opens first (and the list card fades in): then the intro
-        lastP: t.p, lastPAt: now, ev: {} };
+      st = waveState[id] = { shown: t.p || 0, vel: 0, phase: 0, drops: [], mode: '', at: now, born: now + 250, lastP: t.p, lastPAt: now };
       if (t.status !== 'running') st.born = st.at = now - 1e5; // already over when the page saw it: its last look at once
     }
     var still = REDUCE.matches;
     var mode = t.status === 'done' ? 'done' : t.status === 'error' ? 'err' : t.status === 'cancelled' ? 'cancel'
       : t.wait ? 'wait' : t.conv ? 'conv' : t.ind ? 'start' : 'move';
     if (t.p !== st.lastP) { st.lastP = t.p; st.lastPAt = now; }
-    // A new state (it waited in the queue, it started): "nothing came for a while" counts from now,
-    // or a row that waited long in the queue started with the "?" up (one frame, the stand saw it).
+    // A new state (it waited in the queue, it started): "nothing came for a while" counts from now.
     if (t.status !== st.stat) { st.stat = t.status; st.lastPAt = now; }
     if (mode === 'move' && now - st.lastPAt > 10000) mode = 'stall';
-    // 100 % came in a step: it swims the rest of the way first, then the somersaults or the catch.
+    // 100 % came in a step: it swims the rest of the way first.
     var finishing = mode === 'done' || (mode === 'conv' && t.p >= 99);
     if (finishing && st.shown < 99.3 && !still) {
       mode = 'move';
-      // The lane stays open until it's there and the catch has played (it folded with the fish short of the end).
-      if (t.status === 'done') t.until = Math.max(t.until || 0, now + 700);
+      if (t.status === 'done') t.until = Math.max(t.until || 0, now + 650); // the lane stays open until it's there and gone
     }
     if (mode !== st.mode) {
       var over = /^(done|err|cancel)$/.test(mode);
-      if (mode === 'start' && /^(err|cancel)$/.test(st.mode)) { st.born = now + 350; } // Retry: the lane opens again, it drops in again
+      if (/^(start|move|wait)$/.test(mode) && /^(err|cancel|done)$/.test(st.mode)) { st.born = now + 250; st.shown = t.p || 0; st.vel = 0; } // Retry: it swims in again
       st.from = st.mode && st.last ? st.last : null; // the look it had: the new one grows out of it
-      st.mode = mode; st.ev = {};
-      if (!over) st.gone = 0; // (Retry: the fish is back)
+      st.mode = mode; st.snap = false;
+      if (!over) st.gone = 0;
       st.at = over && st.born < now - 9e4 ? now - 1e5 : now; // over before the page saw it: its last look at once
     }
     var tm = (now - st.at) / 1000;
 
-    // A playlist, a new track: the one before is caught (the fish leaps where it got to, the
-    // line pulls straight), then the line is cast again from the start and the fish drops onto
-    // it. Nothing goes back: it's a new line, said by the leap and the cast.
-    var catchK = -1;
+    // A playlist's next video: the fish swims off with the last one, then the line is cast again.
+    var off = -1;
+    if (t.list && t.pos < st.trk) { st.trk = 0; st.offAt = 0; } // started again
     if (t.list && t.pos > (st.trk || 0)) {
-      if (st.trk && t.status === 'running' && !still) { st.catchAt = now; st.caughtAt = st.shown; }
+      if (st.trk && t.status === 'running' && !still) { st.offAt = now; st.offFrom = st.shown; }
       st.trk = t.pos;
     }
-    if (st.catchAt) {
-      catchK = (now - st.catchAt) / 800;
-      if (catchK >= 1 && mode === 'done') { st.catchAt = 0; catchK = -1; st.gone = 1; } // over: no new cast, the fish stays where it is
-      else if (catchK >= 1) { // caught: a new cast
-        st.catchAt = 0; catchK = -1; st.shown = 0; st.vel = 0; st.born = now; st.from = null;
+    if (st.offAt) {
+      off = (now - st.offAt) / 800;
+      if (off >= 1) {
+        st.offAt = 0; off = -1;
+        if (mode === 'done') st.gone = 1; // over meanwhile: no new cast
+        else { st.shown = 0; st.vel = 0; st.born = now; st.from = null; }
       }
     }
 
     // The spring, in small steps (a long frame must not make it overshoot).
-    var target = finishing ? 100 : t.p; // converting mid-playlist: where it is
-    if (mode === 'err' || mode === 'cancel') { target = st.shown; st.vel = 0; } // over: it stays where it got to
-    if (catchK >= 0) target = st.shown; // mid-catch: it stays where it got to
-    else if (t.p < st.shown - 5 && mode !== 'done' && !t.list) { st.shown = t.p; st.vel = 0; }
-    if (still) st.shown = t.list && st.catchAt ? st.shown : target;
-    else if (finishing && catchK < 0) {
-      // 100 % came in a step (a short clip goes 0 → 100 at once): the rest of the way is swum, not
-      // sprung. A stiff spring crossed the whole line in 0.4 s, 60–90 px a frame (the stand saw
-      // it). Now up to 1.3 s (less when little is left), picking up the speed it already had
-      // and slowing into the end: no lurch where it starts, none where it stops.
+    var target = finishing ? 100 : t.p || 0;
+    if (mode === 'err' || mode === 'cancel' || off >= 0) { target = st.shown; st.vel = 0; } // over: it stays where it got to
+    else if (target < st.shown - 5 && mode !== 'done') { st.shown = target; st.vel = 0; }
+    if (still) st.shown = target;
+    else if (off >= 0) st.finAt = null;
+    else if (finishing) {
+      // The rest of the way is swum, not sprung (a short clip goes 0 → 100 at once, and a stiff
+      // spring crossed the whole line in 0.4 s): up to 1.3 s, picking up the speed it already had
+      // and slowing into the end.
       if (st.finAt == null) {
         st.finAt = now; st.finFrom = st.shown; st.finDur = 400 + 900 * (100 - st.shown) / 100;
-        st.finV = Math.max(0, Math.min(2.5, st.vel * st.finDur / 1000 / Math.max(1, 100 - st.shown))); // its speed, as a share of the rest per the whole swim
+        st.finV = Math.max(0, Math.min(2.5, st.vel * st.finDur / 1000 / Math.max(1, 100 - st.shown)));
       }
-      var fk = Math.min(1, (now - st.finAt) / st.finDur), fh = st.finV * (fk * fk * fk - 2 * fk * fk + fk) + (3 * fk * fk - 2 * fk * fk * fk);
-      var was = st.shown;
+      var fk = Math.min(1, (now - st.finAt) / st.finDur), fh = st.finV * (fk * fk * fk - 2 * fk * fk + fk) + (3 * fk * fk - 2 * fk * fk * fk), was = st.shown;
       st.shown = Math.max(st.shown, Math.min(100, st.finFrom + (100 - st.finFrom) * fh));
       st.vel = dt > 0 ? (st.shown - was) / dt : 0;
     } else for (var left = dt; left > 1e-4; left -= 1 / 60) {
-      var d = Math.min(1 / 60, left), sp = spring(target - st.shown);
-      var push = sp[0] * (target - st.shown) - sp[1] * st.vel; // (not "acc": that's the accent colour)
-      // Speeding up, no harder than ACCEL: a track that came in one step after YouTube's wait
-      // (0 → 98 %) set off the stiffest spring, and the fish went from still to 10 px a frame in
-      // one frame (the stand's line scenario). Braking stays free: held back, it would overshoot
-      // the target, and the fish never goes back.
+      var d = Math.min(1 / 60, left), sp = spring(target - st.shown), push = sp[0] * (target - st.shown) - sp[1] * st.vel;
+      // Speeding up, no harder than ACCEL (from still to 10 px a frame in one frame looked like a
+      // jump). Braking stays free: held back, it would overshoot, and the fish never goes back.
       if (push > 0 && st.vel >= 0) push = Math.min(push, ACCEL);
       st.vel += push * d;
-      st.shown = Math.max(st.shown, Math.min(100, st.shown + st.vel * d)); // never back
+      st.shown = Math.max(st.shown, Math.min(100, st.shown + st.vel * d));
     }
     if (!finishing) st.finAt = null;
 
@@ -2527,11 +2780,11 @@ var waveTarget = {}, waveState = {};
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
     cx.clearRect(0, 0, w, h);
 
-    var padL = 2, x0 = padL + S * 1.5, end = w - S - 3, x = x0 + Math.max(0, end - x0) * st.shown / 100;
+    var x0 = 6 + S * 1.45, end = w - S - 6, x = x0 + Math.max(0, end - x0) * st.shown / 100;
     // g: how grey the fish is, gl: how grey the line behind it (0 orange … 1 grey). level: the
     // fish lies flat (waiting, looking round) instead of following the slope of the wave.
     var ampK = 1, g = 0, gl = 0, F = 1.3, A = .18, fx = x, dy = 0, rot = null, dir = 1, op = 1, level = false;
-    var lineOp = 1, trackOp = 1, qm = 0, rip = 0, glint = -1, cut = null, wiggle = false, moving = !still;
+    var lineOp = 1, trackOp = 1, qm = 0, glint = -1, cut = null, wiggle = false, live = !still;
     function wy(xx) { return MID + Math.sin(xx / LEN * 2 * Math.PI) * AMP * ampK; }
     function slope(xx) { return Math.cos(xx / LEN * 2 * Math.PI) * AMP * ampK * 2 * Math.PI / LEN; }
     var born = (now - st.born) / 1000;
@@ -2547,80 +2800,64 @@ var waveTarget = {}, waveState = {};
       F = .5; A = .06; qm = ease((tm - .3) / .35); level = true;
       if (tm > .6) dir = Math.floor((tm - .6) / 1.3) % 2 ? -1 : 1;
     } else if (mode === 'conv') {
-      // Converting, joining, adding the cover: the fish is being drawn in. Now and then a tug pulls
-      // it back a little, head up, and it settles again; a glint runs along the line. (It turned
-      // somersaults in place: it read as a spinner, or a glitch. The owner.)
+      // Now and then a tug pulls it back a little, head up, and it settles again.
       ampK = 1 - .65 * ease(tm / .5); F = 1.4; A = .14; level = true;
       glint = (tm % 1.6) / 1.6;
       var cyc = tm % 1.4, tug = cyc < .3 ? Math.sin(cyc / .3 * Math.PI) : 0;
       fx = x - 4 * tug; dy = -.6 * tug; rot = -.18 * tug;
     } else if (mode === 'done') {
-      // The line pulls straight and the fish swims on, faster and faster, out over the right
-      // edge, and is gone; the lane then folds with the line (the owner: seamless, 23.11).
       ampK = 1 - ease(tm / .4); F = 3; A = .3; level = true;
-      lineOp = trackOp = 1 - ease((tm - .1) / .45); // the line fades as the fish leaves: nothing stays behind
+      lineOp = trackOp = 1 - ease((tm - .1) / .45);
       var ok = Math.min(1, tm / .6);
       fx = x + (w + 2 * S - x) * ok * ok;
       if (st.gone || ok >= 1) { op = 0; st.gone = 1; }
-      moving = moving && tm < 1;
+      live = live && tm < 1;
     } else if (mode === 'err') {
       g = gl = 1; A = 0;
-      var e = ease(tm / .7);
+      var e = ease(tm / .5);
       rot = Math.PI * e; dy = -2 * e + (tm < 1.6 ? Math.sin(tm * 1.1) * .4 * e : 0);
-      rip = ease((tm - .6) / .4);
-      moving = moving && tm < 1.6;
+      live = live && tm < 1.6;
     } else if (mode === 'cancel') {
-      var sx = x;
-      if (tm < .3) { fx = sx + Math.sin(tm * 60) * 1.2; F = 4; A = .3; }
+      if (tm < .12) { fx = x + Math.sin(tm * 60) * 1.2; F = 4; A = .3; }
       else {
-        if (!st.ev.snap) { st.ev.snap = 1; if (tm < 1) splash(st, sx, wy(sx), 4, 18); }
-        var c2 = tm - .3;
+        if (!st.snap) { st.snap = true; if (tm < 1) for (var i = 0; i < 4; i++) st.drops.push({ x: x, y: wy(x), vx: (Math.random() - .5) * 29, vy: -18 * (.6 + Math.random() * .6), life: 0 }); }
+        var c2 = (tm - .12) * 1.7;
         gl = 1; trackOp = Math.max(.35, 1 - c2 * 1.5);
-        cut = { back: ease(c2 / .35) * 30, sag: ease(c2 / .6) * 7 };
-        fx = sx + c2 * 26 + c2 * c2 * 14; dy = c2 * 8 + c2 * c2 * 22; rot = .5; op = Math.max(0, 1 - c2 / 1.3); F = 3.5; A = .25;
+        cut = { back: ease(c2 / .35) * 30, sag: ease(c2 / .6) * 5 };
+        fx = x + c2 * 26 + c2 * c2 * 14; dy = c2 * 6 + c2 * c2 * 14; rot = .5; op = Math.max(0, 1 - c2 / .9); F = 3.5; A = .25;
       }
-      moving = moving && tm < 1.8;
+      live = live && tm < 1.6;
     }
-    if (still) { dy = mode === 'err' ? -2 : 0; rot = mode === 'err' ? Math.PI : 0; dir = 1; A = 0; op = mode === 'cancel' ? 0 : 1; lineOp = trackOp = 1; st.parts = []; if (mode === 'done' || mode === 'conv') ampK = mode === 'done' ? 0 : .35; }
-
-    // A playlist, a track done: the fish swims on, faster and faster, the line filling behind it,
-    // out over the right edge (the new cast brings it in from the left). Other lists (a channel
-    // looked at whole) keep a dot where each video starts, up to 20.
-    var of = !t.list && t.of > 1 ? t.of : 0;
-    if (catchK >= 0) {
-      var pOut = 100 * (w + 2 * S - x0) / Math.max(1, end - x0), pv = st.caughtAt + (pOut - st.caughtAt) * catchK * catchK;
-      st.shown = Math.max(st.shown, Math.min(100, pv));
+    if (still) { dy = 0; rot = mode === 'err' ? Math.PI : 0; dir = 1; A = 0; op = mode === 'cancel' ? 0 : 1; lineOp = trackOp = 1; st.drops = []; if (mode === 'conv') ampK = .35; }
+    if (off >= 0) { // out over the right edge, faster and faster, the line filling behind it
+      var out = 100 * (w + 2 * S - x0) / Math.max(1, end - x0), at = st.offFrom + (out - st.offFrom) * off * off;
+      st.shown = Math.max(st.shown, Math.min(100, at));
       x = x0 + Math.max(0, end - x0) * st.shown / 100;
-      fx = x0 + Math.max(0, end - x0) * pv / 100;
-      level = true; F = 3; A = .3; dy = 0; rot = 0; g = 0;
-      moving = true;
+      fx = x0 + Math.max(0, end - x0) * at / 100;
+      level = live = true; F = 3; A = .3; dy = rot = g = gl = 0; lineOp = trackOp = 1; glint = -1; ampK = 1; cut = null;
     }
-
     if (rot === null) rot = level ? 0 : Math.atan(slope(fx)) * .6 * dir * Math.min(1, Math.abs(st.vel) / 2.5);
-    // A new state grows out of the last look over a third of a second: no colour, tilt or
-    // wave height snaps from one to the other.
+    // A new state grows out of the last look over a third of a second.
     if (st.from && tm < .35 && !still) {
-      var bl = easeIO(tm / .35), f0 = st.from;
-      var lerp = function (a, b) { return a + (b - a) * bl; };
+      var bl = easeIO(tm / .35), f0 = st.from, lerp = function (a, b) { return a + (b - a) * bl; };
       ampK = lerp(f0.ampK, ampK); rot = lerp(f0.rot, near(f0.rot, rot)); dy = lerp(f0.dy, dy);
       g = lerp(f0.g, g); gl = lerp(f0.gl, gl); A = lerp(f0.A, A);
     }
     st.last = { ampK: ampK, rot: rot, dy: dy, g: g, gl: gl, A: A };
     var col = g ? mix(acc, dim, g) : acc, lineCol = gl ? mix(acc, dim, gl) : acc;
-    // Coming in (the start, each new track, Retry): the line runs out from the left and the fish
-    // swims in over the left edge, the way it left over the right one.
+    // Coming in: the line runs out from the left and the fish swims in over the left edge, the way
+    // it leaves over the right one.
     var reveal = still ? 1 : ease(born / .5), swim = still ? 1 : ease(born / .6);
     if (swim < 1) fx = -2 * S + (fx + 2 * S) * swim;
-    if (reveal < 1 || swim < 1) moving = true;
+    if (reveal < 1 || swim < 1) live = true;
     var fy = wy(fx) + dy;
     st.phase += F * 2 * Math.PI * dt;
     var tail = still ? 0 : Math.sin(st.phase) * A;
     if (wiggle && !still) rot -= tail * .25;
 
-    // The line: grey ahead, orange (or grey, when it's over) behind; snapped when cancelled.
-    var endDone = cut ? x - cut.back : x, done = [], ahead = [], xx;
-    var x1 = x0 - S * 1.1; // the line starts under the fish's tail: nothing orange behind it at 0 %
-    for (xx = x1; xx <= x1 + (w - 2 - x1) * reveal; xx += 1.5) {
+    // The line: grey ahead, orange (or grey, when it's over) behind; snapped when stopped.
+    var endDone = cut ? x - cut.back : x, done = [], ahead = [], x1 = 7;
+    for (var xx = x1; xx <= x1 + (w - 7 - x1) * reveal; xx += 1.5) {
       if (xx <= endDone) {
         var yy = wy(xx);
         if (cut) { var u = Math.max(0, 1 - (endDone - xx) / 22); yy += u * u * cut.sag; }
@@ -2636,100 +2873,82 @@ var waveTarget = {}, waveState = {};
       cx.stroke(); cx.globalAlpha = 1;
     }
     if (ahead.length) ahead.unshift(x, wy(x));
-    stroke(ahead, TRACK, 1.6, trackOp);
-    stroke(done, lineCol, 2.2, lineOp);
+    stroke(ahead, track, 1.8, trackOp);
+    // A video at a time: the first bit of line under its tail is where it came from, not progress.
+    if (st.shown > .4 || mode !== 'start') stroke(done, lineCol, 2.2, lineOp);
+    else stroke(done, track, 1.8, trackOp);
     if (glint >= 0) {
       var gx = x1 + glint * (x - x1), gp = []; // only along what's done
       for (xx = Math.max(x1, gx - 14); xx <= gx; xx += 1.5) gp.push(xx, wy(xx));
       stroke(gp, GLINT, 2.4, 1);
     }
-    if (of && of <= 20) for (var q = 1; q < of; q++) {
-      var tx = x0 + (end - x0) * q / of;
-      cx.globalAlpha = lineOp; cx.fillStyle = tx <= x ? lineCol : dim; cx.strokeStyle = card; cx.lineWidth = 1.2;
-      cx.beginPath(); cx.arc(tx, wy(tx), 2.7, 0, 2 * Math.PI); cx.stroke(); cx.fill(); cx.globalAlpha = 1;
-    }
-
-    // Bubbles, drops, rings on the water.
-    st.parts = st.parts.filter(function (p) {
-      if (p.spawn === 'tail') { p.x = fx - dir * S * 1.5; p.y = fy; }
-      if (p.spawn === 'mouth') { p.x = fx + dir * S * .95; p.y = fy - S * .2; }
-      if (p.spawn === 'back') { p.x = fx - S * .6; p.y = fy - S * .4; }
-      p.spawn = 0;
+    // Drops where the line snapped.
+    st.drops = st.drops.filter(function (p) {
       p.life += dt;
-      if (p.life > p.max) return false;
-      if (p.life < 0) return true;
-      var o = 1 - p.life / p.max;
-      cx.globalAlpha = o;
-      if (p.k === 'r') {
-        var rr = 2 + p.life * 16;
-        cx.strokeStyle = acc; cx.lineWidth = 1; cx.globalAlpha = o * .8;
-        cx.beginPath(); cx.ellipse(p.x, p.y, rr, rr * .3, 0, 0, 2 * Math.PI); cx.stroke();
-      } else {
-        p.x += p.vx * dt; p.y += p.vy * dt;
-        if (p.k === 'd') { p.vy += 70 * dt; cx.fillStyle = acc; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 2 * Math.PI); cx.fill(); }
-        else { cx.strokeStyle = mode === 'wait' ? dim : acc; cx.lineWidth = .9; cx.beginPath(); cx.arc(p.x, p.y, p.r + p.life * .6, 0, 2 * Math.PI); cx.stroke(); }
-      }
-      cx.globalAlpha = 1;
+      if (p.life > .6) return false;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 70 * dt;
+      cx.globalAlpha = 1 - p.life / .6; cx.fillStyle = acc;
+      cx.beginPath(); cx.arc(p.x, p.y, 1.1, 0, 2 * Math.PI); cx.fill(); cx.globalAlpha = 1;
       return true;
     });
-    if (st.parts.length) moving = moving || !still;
-
     fish(cx, fx, fy, col, tail, rot, dir, op);
-    cx.textAlign = 'center';
     if (qm > 0) {
-      // Beside the fish, up to its right, over the line: straight over it, it touched the row's picture (the owner).
-      var qy = fy - 5 + (still ? 0 : Math.sin(now / 1000 * 2.2) * .8);
-      cx.save(); cx.globalAlpha = qm; cx.translate(fx + S + 7, qy); cx.scale(.6 + .4 * qm, .6 + .4 * qm);
-      cx.fillStyle = acc; cx.font = '700 12px Onest,system-ui,sans-serif'; cx.fillText('?', 0, 0); cx.restore();
+      cx.save(); cx.globalAlpha = qm; cx.translate(fx + S + 7, fy - 2 + (still ? 0 : Math.sin(now / 1000 * 2.2) * .8)); cx.scale(.6 + .4 * qm, .6 + .4 * qm);
+      cx.textAlign = 'center'; cx.fillStyle = acc; cx.font = '700 12px Onest,system-ui,sans-serif'; cx.fillText('?', 0, 0); cx.restore();
     }
-    if (rip > 0) {
-      cx.globalAlpha = rip; cx.fillStyle = dim; cx.font = '700 9px Onest,system-ui,sans-serif';
-      cx.fillText('RIP', fx, fy - S - 3); cx.globalAlpha = 1;
-    }
-    // YouTube's pause: the seconds left, counted here so they tick every second.
-    var rowEl = cv.closest('.job');
-    if (mode === 'wait' && rowEl) setText(rowEl.querySelector('.nums'), waitText(t));
-    if (t.status === 'running' && rowEl) {
-      setText(rowEl.querySelector('.ovr'), ovrText(t, st));
+    // The numbers beside it go with the fish, not with ТЯГА's last answer: the answer came at once
+    // and the fish swam there a second later (48 % with the fish still at the start).
+    var row = rows[id];
+    if (row && t.status === 'running') {
+      if (t.wait) setText(row.left, waitText(t));
+      if (t.pct && !t.list) setText(row.pct, fishPct(t, st) + '%');
       var lp = document.querySelector('#lsum .lpct');
-      if (lp) setText(lp, '' + fishPct(t, st));
+      if (lp && lp.dataset.id === id) setText(lp, fishPct(t, st) + '%');
     }
-    return moving;
+    return live;
   }
 
   var raf = 0, last = performance.now();
   function frame(now) {
     raf = 0;
-    var dt = Math.min(.5, (now - last) / 1000), moving = false;
+    var dt = Math.min(.5, (now - last) / 1000), live = false;
     last = now;
     // Every line's size first, then the drawing: a drawing writes the row's numbers, and reading
     // the next canvas's size after that made the browser lay the page out again, once a row.
-    var cvs = [].map.call(document.querySelectorAll('canvas.wave'), function (cv) { return [cv, cv.clientWidth, cv.clientHeight]; });
-    cvs.forEach(function (c) {
-      // A folded line (a finished, waiting or failed row) isn't drawn: nothing of it shows, and
-      // drawing every row's canvas every frame cost the most while downloading.
-      if (c[1] && c[2] && draw(c[0], now, dt, c[1], c[2])) moving = true;
-    });
+    Object.keys(rows).filter(function (id) { return rows[id].row.classList.contains('running'); }).map(function (id) { return rows[id].wave; }).concat($('first').hidden ? [] : $('firstLn'))
+      .map(function (cv) { return [cv, cv.clientWidth, cv.clientHeight]; })
+      .forEach(function (c) { if (c[1] && c[2] && draw(c[0], now, dt, c[1], c[2])) live = true; });
     // Nothing moves any more, or the window is hidden: sleep (render() wakes it).
-    if (moving && !state.hidden) raf = requestAnimationFrame(frame);
+    if (live && !state.hidden) raf = requestAnimationFrame(frame);
   }
-  anim.loops.push(function () { if (!raf && !state.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } });
+  anim.kick = function () { if (!raf && !state.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+  // The first start's line gets longer when the first card comes: drawn again at once, not stretched.
+  if (window.ResizeObserver) new ResizeObserver(function () { anim.kick(); }).observe($('firstLn'));
 })();
-// How far it is, as a number beside the fishing line: as far as the fish has got, not as far as
-// the last round said. The round's number came at once and the fish swam there a second later
-// (48 % with the fish still at the start). A playlist's number is the whole list's: the tracks
-// before this one, and this one as far as the fish is (while a caught track swims off, none of
-// the new one yet, so the number never goes back when the next cast starts at 0).
-// The list's header says the same number (it said 96 % over a row at 86 %).
+// How far it is, as a number: as far as the fish has got. A playlist's (said only where there is no
+// fish beside it: the folded list's header) counts the videos before this one too; while one swims
+// off, none of the next one yet, so the number never goes back.
 function fishPct(t, st) {
-  var p = st ? st.shown : t.p;
-  if (t.list) p = st ? ((st.trk || t.pos) - 1 + (st.catchAt ? 0 : p / 100)) / t.of * 100 : (t.pos - 1 + p / 100) / t.of * 100;
-  return Math.floor(Math.max(0, Math.min(100, p || 0)));
+  var p = (st ? st.shown : t.p) || 0;
+  if (t.list) p = (Math.max(1, (st && st.trk) || t.pos) - 1 + (st && st.offAt ? 0 : p / 100)) / t.of * 100;
+  return Math.floor(Math.max(0, Math.min(100, p)));
 }
-function ovrText(t, st) { return t.ovr == null ? '' : t.ovr + fishPct(t, st) + '%'; }
-// "Waiting for YouTube · 4 s": YouTube's pause, counted down from when it began.
-function waitText(t) {
-  var left = Math.max(1, Math.ceil(t.wait - (performance.now() - (t.waitAt || performance.now())) / 1000));
-  return T('Waiting for YouTube · ' + left + ' s');
+// YouTube's pause, in seconds, counted down from when it began.
+function secs(n) { return tr(n + ' s', n + ' с'); }
+function waitText(t) { return secs(Math.max(1, Math.ceil(t.wait - (performance.now() - (t.waitAt || performance.now())) / 1000))); }
+// How long is left, in words that need no legend: "9 s left", "2 min left", "1 h 5 min left". A
+// playlist: for all of it.
+function leftText(j) {
+  var s = isList(j) ? j.left || 0 : 0;
+  if (!s && j.eta && !(isList(j) && j.of > 1)) s = j.eta.split(':').reduce(function (a, x) { return a * 60 + (+x || 0); }, 0);
+  if (!s) return '';
+  var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  var t = s < 60 ? secs(s) : h ? tr(h + ' h ', h + ' ч ') + m + tr(' min', ' мин') : s < 600 ? m + ':' + pad(s % 60) : m + tr(' min', ' мин');
+  return tr(t + ' left', 'ещё ' + t);
 }
 
+applyLang();
+api('/api/lang', { text: LANG }).catch(function () {}); // picked in a version that didn't tell it
+renderAll();
+(function poll() { var next = function () { setTimeout(poll, pollDelay()); }; refresh().then(next, next); })();
+if (!/^(INPUT|BUTTON)$/.test(document.activeElement.tagName)) $('links').focus({ preventScroll: true });
