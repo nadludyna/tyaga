@@ -1,8 +1,8 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -15,10 +15,10 @@ func TestQueueSurvivesRestart(t *testing.T) {
 	dataDir = t.TempDir()
 	jobs = []*Job{
 		{ID: 1, URL: "https://youtu.be/aaaaaaaaaaa", Status: "done", Title: "Done one"},
-		{ID: 2, URL: "https://youtu.be/bbbbbbbbbbb", Status: "running", Title: "[2/5] Song", List: true, listName: "My list", Options: Options{Mode: "audio"}},
+		{ID: 2, URL: "https://youtu.be/bbbbbbbbbbb", Status: "running", Title: "[2/5] Song", List: true, ListTitle: "My list", Options: Options{Mode: "audio"}},
 		{ID: 3, URL: "https://youtu.be/ccccccccccc", Status: "queued", Title: "Waiting one", Thumb: "https://i.ytimg.com/vi/ccccccccccc/mqdefault.jpg"},
 		{ID: 4, URL: "https://youtu.be/ddddddddddd", Status: "cancelled", Title: "Not wanted"},
-		// A playlist still waiting: only the link check's title (addJobs), no listName yet.
+		// A playlist still waiting: only the link check's title (addJobs), no ListTitle yet.
 		{ID: 5, URL: "https://www.youtube.com/playlist?list=PLeeeeeeee", Status: "queued", Title: "Waiting list", List: true},
 	}
 	last := ""
@@ -47,49 +47,25 @@ func TestQueueSurvivesRestart(t *testing.T) {
 	}
 }
 
-// A cancel removes the half-done pieces, the picture and the source file, but never a finished
-// file and nothing outside the download's folder.
-func TestLeftovers(t *testing.T) {
-	dir := t.TempDir()
-	mk := func(name string) string {
-		p := filepath.Join(dir, name)
-		os.MkdirAll(filepath.Dir(p), 0o755)
-		os.WriteFile(p, []byte("x"), 0o644)
-		return p
+// The video id as a link shows it: what the preview's picture and SponsorBlock start from at once.
+// Whose unfinished files the start after a crash deletes: every row's that doesn't come back, one
+// just taken off the list and one whose files were being deleted included.
+func TestDoomed(t *testing.T) {
+	mu.Lock()
+	defer mu.Unlock()
+	oldJobs, oldCleared, oldDropped := jobs, cleared, dropped
+	defer func() { jobs, cleared, dropped = oldJobs, oldCleared, oldDropped }()
+	jobs = []*Job{
+		{Status: "error", work: "failed"}, {Status: "cancelled", Stopped: true, byHand: true, work: "stopped by hand"},
+		{Status: "running", work: "running"}, {Status: "queued", work: "waiting"}, {Status: "cancelled", Stopped: true, work: "left last time"}, {Status: "done"},
 	}
-	done := mk("List [x]/01 - Done.m4a")
-	mk("List [x]/02 - Half.webm.part")
-	mk("List [x]/02 - Half.webm.part-Frag3")
-	mk("List [x]/02 - Half.webp")
-	video := mk("Clip.f299.mp4")
-	outside := filepath.Join(t.TempDir(), "other.mp4")
-	os.WriteFile(outside, []byte("x"), 0o644)
-
-	j := &Job{dir: dir, paths: []string{done}}
-	for _, l := range []string{
-		"[download] Destination: " + done,
-		"[download] Destination: " + filepath.Join(dir, "List [x]", "02 - Half.webm"),
-		"[info] Writing video thumbnail 44 to: " + filepath.Join(dir, "List [x]", "02 - Half.webp"),
-		"[download] Destination: " + video,
-		"[download] Destination: " + outside,
-	} {
-		noteTemp(j, l)
-	}
-	got := map[string]bool{}
-	for _, p := range leftovers(j) {
-		got[filepath.Base(p)] = true
-	}
-	for _, want := range []string{"02 - Half.webm.part", "02 - Half.webm.part-Frag3", "02 - Half.webp", "Clip.f299.mp4"} {
-		if !got[want] {
-			t.Errorf("%s should go; got %v", want, got)
-		}
-	}
-	if got["01 - Done.m4a"] || got["other.mp4"] {
-		t.Errorf("a finished file or one outside the folder would go: %v", got)
+	cleared = []*Job{{Status: "queued", work: "cleared"}, {Status: "done"}}
+	dropped = map[string]bool{"being deleted": true}
+	if got := doomed(); !slices.Equal(got, []string{"being deleted", "cleared", "failed", "stopped by hand"}) {
+		t.Errorf("%q", got)
 	}
 }
 
-// The video id as a link shows it: what the preview's picture and SponsorBlock start from at once.
 func TestVideoID(t *testing.T) {
 	for link, want := range map[string]string{
 		"https://youtu.be/dQw4w9WgXcQ":                              "dQw4w9WgXcQ",

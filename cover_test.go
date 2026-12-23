@@ -98,7 +98,7 @@ func TestSquareCover(t *testing.T) {
 		if out, err := exec.Command(ffmpeg, append(args, song)...).CombinedOutput(); err != nil {
 			t.Fatalf("making %s: %v %s", song, err, out)
 		}
-		squareCover(song)
+		squareCover("", song)
 
 		pic := filepath.Join(dir, "out"+ext+".jpg")
 		if out, err := exec.Command(ffmpeg, "-v", "error", "-y", "-i", song, "-map", "0:v:0", "-c", "copy", "-f", "image2", pic).CombinedOutput(); err != nil {
@@ -282,7 +282,7 @@ func TestFirstAlbum(t *testing.T) {
 }
 
 // TestCoverOfPercentName: a "%d" in a file name ("50%discount") is part of the name, not a
-// picture number for ffmpeg: it wrote "~show-501iscount…" and the row showed no cover.
+// picture number for ffmpeg: it wrote "…501iscount…" and the row showed no cover.
 func TestCoverOfPercentName(t *testing.T) {
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {

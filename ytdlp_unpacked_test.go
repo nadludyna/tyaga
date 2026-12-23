@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
@@ -29,6 +30,12 @@ func fakeRelease(t *testing.T, files map[string]string) (zipBytes []byte, sum st
 	return buf.Bytes(), hex.EncodeToString(h[:])
 }
 
+// setupUnpackedYtdlp brings the newest release into bin and returns the program in it.
+func setupUnpackedYtdlp(b ytdlpBuild) (string, error) {
+	err := b.update(context.Background())
+	return filepath.Join(ytdlpDir(), b.exe), err
+}
+
 func TestUnpackedYtdlp(t *testing.T) {
 	for _, b := range []ytdlpBuild{{"yt-dlp_win.zip", "yt-dlp.exe"}, {"yt-dlp_linux.zip", "yt-dlp_linux"}} {
 		t.Run(b.zip, func(t *testing.T) { testUnpackedYtdlp(t, b) })
@@ -36,9 +43,9 @@ func TestUnpackedYtdlp(t *testing.T) {
 }
 
 func testUnpackedYtdlp(t *testing.T, b ytdlpBuild) {
-	oldBin, oldRel := binDir, ytdlpRelease
-	defer func() { binDir, ytdlpRelease = oldBin, oldRel }()
-	binDir = t.TempDir()
+	oldBin, oldRel, oldExe := binDir, ytdlpRelease, tools.ytdlp
+	defer func() { binDir, ytdlpRelease, tools.ytdlp = oldBin, oldRel, oldExe }()
+	binDir, tools.ytdlp = t.TempDir(), ""
 
 	var archive []byte
 	var sums string
@@ -91,9 +98,9 @@ func testUnpackedYtdlp(t *testing.T, b ytdlpBuild) {
 	if dirExists(ytdlpDir()+".old") || dirExists(ytdlpDir()+".new") {
 		t.Error("the swap left a folder behind")
 	}
-	// Offline: what's there is used.
+	// Offline: what's there stays.
 	down = true
-	if exe, err := setupUnpackedYtdlp(b); err != nil || read(exe) != "exe 2" {
+	if exe, err := setupUnpackedYtdlp(b); !isLost(err) || read(exe) != "exe 2" || ytdlpNow() != exe {
 		t.Errorf("offline: %v, %q", err, read(exe))
 	}
 	down = false

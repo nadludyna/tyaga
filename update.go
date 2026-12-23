@@ -11,8 +11,7 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"compress/gzip"
-	"crypto/sha256"
-	"encoding/hex"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,6 +22,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -62,7 +62,8 @@ func updateOld() string { return filepath.Join(updateDir(), "old-"+exeName("tyag
 
 var upd struct {
 	sync.Mutex
-	tag string // a newer version is unpacked and waiting
+	tag    string // a newer version is unpacked and waiting
+	placed string // it has been put in place of this one (applyUpdate)
 }
 
 // updateReady is the version waiting for a restart, "" if none.
@@ -181,42 +182,18 @@ func checkUpdate() error {
 
 // stageUpdate downloads the archive, checks it and unpacks its program into tyaga-data/update.
 func stageUpdate(url, sum, tag string) error {
-	if err := os.MkdirAll(updateDir(), 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(updateDir(), "download-*.part")
+	archive, err := download(context.Background(), updateDir(), "ТЯГА "+tag, url, sum)
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
-	resp, err := fetch.Get(url)
-	if err != nil {
-		tmp.Close()
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		tmp.Close()
-		return fmt.Errorf("server replied %s", resp.Status)
-	}
-	hash := sha256.New()
-	body := newStallReader(resp.Body, time.Minute)
-	defer body.t.Stop()
-	_, err = io.Copy(io.MultiWriter(tmp, hash), body)
-	tmp.Close()
-	if err != nil {
-		return err
-	}
-	if !strings.EqualFold(hex.EncodeToString(hash.Sum(nil)), sum) {
-		return errors.New("the download is damaged or not the published file (checksum mismatch)")
-	}
+	defer os.Remove(archive)
 	part := updateExe() + ".part"
 	defer os.Remove(part)
-	if err := unpackProgram(tmp.Name(), exeName("tyaga"), part); err != nil {
+	if err := unpackProgram(archive, exeName("tyaga"), part); err != nil {
 		return err
 	}
 	os.Remove(updateTag()) // no version file for a moment: never a version next to another's program
-	if err := os.Rename(part, updateExe()); err != nil {
+	if err := renameTool(part, updateExe()); err != nil {
 		return err
 	}
 	return os.WriteFile(updateTag(), []byte(tag), 0o644)
@@ -288,35 +265,77 @@ func applyUpdate() bool {
 	if exe == "" {
 		return false
 	}
-	if err := os.Rename(exe, updateOld()); err != nil {
+	if err := renameTool(exe, updateOld()); err != nil {
 		logf("Update: couldn't move ТЯГА %s aside: %v", version, err)
 		return false
 	}
-	if err := os.Rename(updateExe(), exe); err != nil {
+	if err := renameTool(updateExe(), exe); err != nil {
 		os.Rename(updateOld(), exe)
 		logf("Update: couldn't put ТЯГА %s in place: %v", tag, err)
 		return false
 	}
 	os.Remove(updateTag())
 	upd.Lock()
-	upd.tag = ""
+	upd.tag, upd.placed = "", tag
 	upd.Unlock()
 	return true
 }
 
+// undoUpdate puts this version back in the place of the new one, which couldn't be started: else
+// ТЯГА wouldn't start any more at all. The new one waits for the next start again.
+func undoUpdate() {
+	upd.Lock()
+	defer upd.Unlock()
+	if upd.placed == "" {
+		return
+	}
+	kept := renameTool(selfExe, updateExe()) == nil
+	if err := renameTool(updateOld(), selfExe); err != nil {
+		logf("Update: couldn't put ТЯГА %s back: %v", version, err)
+		return
+	}
+	if kept {
+		os.WriteFile(updateTag(), []byte(upd.placed), 0o644)
+		upd.tag = upd.placed
+	}
+	upd.placed = ""
+}
+
 // startAgain starts this program anew (the new version, after applyUpdate) with the same
-// arguments; with after, it waits for this one to quit first (restartToUpdate).
+// arguments; with after, it waits for this one to quit first (updateNow). A new version that
+// can't run (an antivirus stops it, say) often starts and ends at once: that's an error too, and
+// this version is put back. (Without after, it can end with all well: it has handed over to a ТЯГА
+// that runs already.)
 func startAgain(after bool) error {
 	if selfExe == "" {
 		return errors.New("where ТЯГА is isn't known")
 	}
-	args := os.Args[1:]
+	args := slices.Clone(os.Args[1:])
+	if i := slices.Index(args, "-after"); i >= 0 { // from the update that started this one
+		args = slices.Delete(args, i, min(i+2, len(args)))
+	}
 	if after {
 		args = append([]string{"-after", strconv.Itoa(os.Getpid())}, args...)
 	}
 	cmd := exec.Command(selfExe, args...) // (not hideWindow: on Windows that would hide its window)
 	cmd.Env = userEnviron()
-	return cmd.Start()
+	err := cmd.Start()
+	if err == nil {
+		ended := make(chan error, 1)
+		go func() { ended <- cmd.Wait() }()
+		select {
+		case err = <-ended:
+			if err == nil && after {
+				err = errors.New("it ended at once")
+			}
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+	if err != nil {
+		logf("Update: couldn't start the new version: %v", err)
+		undoUpdate()
+	}
+	return err
 }
 
 // waitGone waits until process pid has quit (10 s at most): the restarted ТЯГА needs the old
@@ -345,32 +364,53 @@ func waitGone(pid int) {
 // updateNotice says in a desktop notification that a new version is ready: the window and the
 // tray menu show it only to someone who looks there, and ТЯГА lives in the tray for weeks.
 func updateNotice(tag string) {
-	mu.Lock()
-	ru := lastLang == "ru"
-	mu.Unlock()
-	if ru {
-		desktopNotice("Вышла ТЯГА "+tag, "Обнови кнопкой в окне, или она обновится при следующем запуске.")
-	} else {
-		desktopNotice("ТЯГА "+tag+" is out", "Update with the button in the window, or it goes in at the next start.")
-	}
+	desktopNotice(fmt.Sprintf(trayText("ТЯГА %s is out"), tag), trayText("Update with the button in the window, or it goes in at the next start."))
 }
 
-// restartToUpdate: "Update to vX" in the window or the tray. The new version goes in place, everything
-// stops as on Quit, and the new version starts. (Nothing waiting any more: a second launch of
-// ТЯГА put it in place already, so this restart just starts it.)
-func restartToUpdate() {
-	if updateReady() == "" || downloading() > 0 {
-		return
-	}
-	if !applyUpdate() && waitingUpdate() != "" {
-		return // it couldn't be put in place (the log says why): ТЯГА goes on as it is
-	}
-	// Started first (it waits for this one to quit): if it can't start, ТЯГА doesn't quit either.
-	if err := startAgain(true); err != nil {
-		logf("Update: couldn't start the new version: %v", err)
-		return
+// updating: one "Update to vX" at a time, the window's and the tray's.
+var updating sync.Mutex
+
+// Why "Update to vX" can't be done.
+const (
+	saidNoUpdate   = "There's no new version to update to."
+	saidLoadsFirst = "Wait for the downloads to finish, then update."
+	saidToolsFirst = "ТЯГА is still getting what it needs to work. Update once that's done."
+	saidNotPlaced  = "The new version couldn't be put in place. It goes in at the next start."
+	saidNotStarted = "The new version couldn't be started. It goes in at the next start."
+)
+
+// updateNow is "Update to vX" in the window and in the tray menu: the new version goes in place and
+// is started. It waits for this one to quit, which is left to the caller. If it can't be done, it says
+// why, and ТЯГА goes on as it is. (Nothing waiting any more: a second launch of ТЯГА put it in place
+// already, so it's just started.)
+func updateNow() (problem string) {
+	updating.Lock()
+	defer updating.Unlock()
+	tools.mu.Lock()
+	getting := tools.busy
+	tools.mu.Unlock()
+	switch {
+	case updateReady() == "":
+		return saidNoUpdate
+	case downloading() > 0:
+		return saidLoadsFirst
+	case getting:
+		return saidToolsFirst
+	case !applyUpdate() && waitingUpdate() != "": // (the log says why)
+		return saidNotPlaced
+	case startAgain(true) != nil:
+		return saidNotStarted
 	}
 	logf("Update: restarting")
-	stopAll()
-	exitApp()
+	return ""
+}
+
+// restartToUpdate is the tray menu's: with no window open, a problem is said in a notification.
+func restartToUpdate() {
+	problem := updateNow()
+	if problem == "" {
+		quit()
+		return
+	}
+	desktopNotice(trayText("ТЯГА wasn't updated"), trayText(problem))
 }

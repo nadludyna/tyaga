@@ -15,6 +15,7 @@ func windowControl(action string, n int) {}
 const canLogin = false
 
 func runLogin()              {}
+func hasLoginWindow() bool   { return false }
 func defaultBrowser() string { return "" }
 func loginDir() string       { return "" }
 func loginProfile() string   { return "" }
@@ -25,3 +26,5 @@ func hideDataDir(string) {}
 func desktopEntry() string { return "" }
 
 var desktopNotice = func(title, text string) {}
+
+func desktopError(msg string) {}

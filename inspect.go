@@ -1,19 +1,21 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
-// What a link is, looked up before downloading it: the page shows it under the links box
+// What a link is, looked up before downloading it: the page shows it on the link's card
 // (a picture, the title, what's in it) and offers only the options that make sense for it,
 // already set the sensible way: "split into tracks" for an album uploaded as one video,
 // "cut the ads" when SponsorBlock knows of ads in it, the qualities the video really has.
@@ -25,17 +27,21 @@ type Facts struct {
 	Duration  float64          `json:"duration"`
 	Thumb     string           `json:"thumb"`
 	Chapters  int              `json:"chapters"`
-	Parts     []Part           `json:"parts,omitempty"` // the chapters themselves: picked in the fragment drop-down
+	Parts     []Part           `json:"parts,omitempty"` // the chapters themselves: picked in the card's Fragment
 	Music     bool             `json:"music"`           // YouTube Music, an artist's "- Topic" channel, or the Music category
-	Heights   []int            `json:"heights"`         // the video heights there are, biggest first
+	Heights   []int            `json:"heights"`         // the qualities there are ("1080" for 1080p), biggest first
 	ListTitle string           `json:"listTitle"`
 	ListCount int              `json:"listCount"`
-	Entries   []Entry          `json:"entries,omitempty"` // a playlist's videos, for picking some (up to maxPick)
-	Ads       int              `json:"ads"`               // SponsorBlock: sponsor, self-promotion and "subscribe!" bits
-	AdsSec    float64          `json:"adsSec"`            // how long they are together
+	ListMore  bool             `json:"listMore,omitempty"` // there are more than ListCount, nobody knows how many (a big channel)
+	Mix       bool             `json:"mix,omitempty"`      // the list is a YouTube Mix, which never ends: ListCount is how many of it are taken
+	Entries   []Entry          `json:"entries,omitempty"`  // a playlist's videos, for picking some (up to maxPick)
+	Ads       int              `json:"ads"`                // SponsorBlock: sponsor, self-promotion and "subscribe!" bits
+	AdsSec    float64          `json:"adsSec"`             // how long they are together
 	Offtopic  float64          `json:"offtopic"`
 	Sizes     map[string]int64 `json:"sizes,omitempty"` // how big each download of it would be (size.go)
-	Error     string           `json:"error,omitempty"`
+	Live      bool             `json:"live"`            // it's on air right now
+	Stop      string           `json:"stop"`            // why it can't be downloaded at all, a sentence for the card; "" = it can
+	Error     string           `json:"error,omitempty"` // "not ready", "couldn't look it up": nothing is known, it may still download
 }
 
 // Entry is one video of a playlist, in the playlist's order (its number is its place, from 1):
@@ -60,26 +66,52 @@ type Part struct {
 
 var (
 	factsMu    sync.Mutex
-	factsCache = map[string]Facts{} // by link: pasting the same one again answers at once
+	factsCache = map[string]Facts{}        // by link (readLink's form): pasting the same one again answers at once
+	looks      = map[string]func() Facts{} // the looks under way, by link too: who asks meanwhile waits for the same answer
 )
 
-// inspect looks the link up with yt-dlp (no download) and asks SponsorBlock about ads.
-// A playlist is looked up flat (only its list, which is quick). A video inside a playlist
-// is looked up twice at once: the video, and how many there are in its playlist.
+// inspect says what the link is: what's known about it already, or what a look at it finds. One
+// look at a time for a link: a download can need it while the page's own is still going (findAlbum).
 func inspect(link string) Facts {
+	l := readLink(link)
+	if l.stop != "" {
+		return Facts{Stop: l.stop}
+	}
 	factsMu.Lock()
-	f, ok := factsCache[link]
+	f, ok := factsCache[l.url]
+	look := looks[l.url]
+	if !ok && look == nil {
+		look = sync.OnceValue(func() Facts {
+			defer func() { factsMu.Lock(); delete(looks, l.url); factsMu.Unlock() }()
+			return lookAt(link)
+		})
+		looks[l.url] = look
+	}
 	factsMu.Unlock()
 	if ok {
 		return f
 	}
-	fixed, list, mix := classify(link, false)
-	inList := !list && strings.Contains(link, "list=")
+	return look()
+}
+
+// lookAt looks the link up with yt-dlp (no download) and asks SponsorBlock about ads.
+// A playlist is looked up flat (only its list, which is quick). A video inside a playlist
+// is looked up twice at once: the video, and how many there are in its playlist.
+func lookAt(link string) (f Facts) {
+	l := readLink(link)
+	fixed, list, mix := classify(l.url, false)
+	if l.ask != "" {
+		fixed = l.ask
+	}
+	inList := !list && strings.Contains(l.url, "list=")
 	if list {
-		f = lookup(fixed, true)
+		f = lookupList(fixed, mix)
 		f.Kind = "list"
-		if mix { // endless: only its first mixLimit are taken, nothing to pick from
-			f.Entries = nil
+		if l.name != "" && strings.HasPrefix(f.ID, "UC") { // YouTube has said whose name it is
+			factsMu.Lock()
+			oldNames[strings.ToLower(l.name)] = f.ID
+			factsMu.Unlock()
+			l = readLink(link)
 		}
 	} else {
 		var lf Facts
@@ -88,72 +120,47 @@ func inspect(link string) Facts {
 		// after the other added its answer time to every preview.
 		var adsSec, offtopic float64
 		var nAds int
-		id := videoID(link)
-		if id != "" {
+		if l.id != "" {
 			wg.Add(1)
-			go func() { defer wg.Done(); nAds, adsSec, offtopic = sponsorSegments(id) }()
+			go func() { defer wg.Done(); nAds, adsSec, offtopic = sponsorSegments(l.id) }()
 		}
 		if inList {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				full, _, mix := classify(link, true)
-				lf = lookup(full, true)
-				if mix {
-					lf.Entries = nil
-				}
+				full, _, mix := classify(l.url, true)
+				lf = lookupList(full, mix)
 			}()
 		}
-		f = lookup(fixed, false)
+		f = lookup(fixed, "--no-playlist")
 		wg.Wait()
 		f.Kind = "video"
 		if inList && lf.Error == "" && lf.ListCount > 1 {
-			f.Kind, f.ListTitle, f.ListCount, f.Entries = "inlist", lf.ListTitle, lf.ListCount, lf.Entries
+			f.Kind, f.ListTitle, f.ListCount, f.ListMore, f.Mix, f.Entries = "inlist", lf.ListTitle, lf.ListCount, lf.ListMore, lf.Mix, lf.Entries
 		}
-		if f.Error == "" && f.ID != "" {
-			if f.ID == id {
+		if f.Error == "" && f.Stop == "" && f.ID != "" {
+			if f.ID == l.id {
 				f.Ads, f.AdsSec, f.Offtopic = nAds, adsSec, offtopic
 			} else { // the link didn't show its id plainly
 				f.Ads, f.AdsSec, f.Offtopic = sponsorSegments(f.ID)
 			}
 		}
 	}
-	if u, err := url.Parse(link); err == nil && u.Host == "music.youtube.com" {
+	if u, err := url.Parse(l.url); err == nil && u.Host == "music.youtube.com" {
 		f.Music = true
 	}
-	if f.Error == "" { // a failed look is tried again next time
+	// A failed look is tried again next time, and so is a stopped one: a premiere starts, a stream
+	// ends, the person signs in.
+	if f.Error == "" && f.Stop == "" {
 		factsMu.Lock()
-		factsCache[link] = f
+		factsCache[l.url] = f
 		factsMu.Unlock()
 	}
 	return f
 }
 
 // videoID: a YouTube video's id as the link shows it (watch?v=, youtu.be/, shorts/, live/), or "".
-func videoID(link string) string {
-	u, err := url.Parse(link)
-	if err != nil {
-		return ""
-	}
-	host := strings.TrimPrefix(strings.TrimPrefix(strings.ToLower(u.Hostname()), "www."), "m.")
-	id := ""
-	switch {
-	case host == "youtu.be":
-		id = strings.Trim(u.Path, "/")
-	case host == "youtube.com" || host == "music.youtube.com":
-		if id = u.Query().Get("v"); id == "" {
-			for _, p := range []string{"/shorts/", "/live/", "/embed/"} {
-				if strings.HasPrefix(u.Path, p) {
-					id = strings.Trim(strings.TrimPrefix(u.Path, p), "/")
-				}
-			}
-		}
-	}
-	if !ytID.MatchString(id) {
-		return ""
-	}
-	return id
-}
+func videoID(link string) string { return readLink(link).id }
 
 // peek: a video's title and channel from YouTube's oEmbed (a small public answer, well under
 // a second), so its preview has them while yt-dlp, which takes seconds just to start, finds
@@ -179,39 +186,98 @@ func peek(link string) Facts {
 	return Facts{ID: id, Title: o.Title, Channel: strings.TrimSuffix(o.AuthorName, " - Topic")}
 }
 
-// lookup runs yt-dlp -J (everything about the link as JSON, nothing downloaded).
-func lookup(link string, flat bool) Facts {
+// askYtdlp runs yt-dlp -J on a link: everything about it as JSON, nothing downloaded. signedIn:
+// with the YouTube sign-in, if there is one. said is yt-dlp's own error, if it ended with one.
+func askYtdlp(link string, signedIn bool, extra ...string) (out []byte, said string, err error) {
+	args := append(cacheArgs(), "--ignore-config", "--no-plugin-dirs", "--no-warnings", "--skip-download",
+		"-J", "--socket-timeout", "15", "--encoding", "utf-8")
+	args = append(append(args, extra...), denoArgs()...)
+	if b := browserSource(); signedIn && b != "" {
+		args = append(args, "--cookies-from-browser", b)
+	} else if signedIn {
+		if c, done := cookieRun(); c != "" {
+			args = append(args, "--cookies", c)
+			defer done()
+		}
+	}
+	cmd, over := askingYtdlp(append(args, "--", link)...) // "--" so the link can't be taken for an option
+	defer over()
+	out, err = cmd.Output()
+	var failed *exec.ExitError
+	if errors.As(err, &failed) {
+		said = lastError(string(failed.Stderr))
+		if forgetBrowser(args, said) {
+			return askYtdlp(link, signedIn, extra...)
+		}
+		err = fmt.Errorf("%w: %s", err, said) // for the log
+	}
+	return out, said, err
+}
+
+// lastError: the last error in what yt-dlp wrote, as one line. It can go on after the line with
+// ERROR: a country block says next where the video is shown, and advises a VPN.
+func lastError(stderr string) string {
+	lines := strings.Split(strings.TrimSpace(stderr), "\n")
+	from := len(lines) - 1
+	for i := from; i >= 0; i-- {
+		if strings.HasPrefix(lines[i], "ERROR") {
+			from = i
+			break
+		}
+	}
+	return strings.Join(strings.Fields(strings.Join(lines[from:], " ")), " ")
+}
+
+// stops: what a failed download says (explain) when there's nothing to download, as things are now.
+// The rest (no connection, YouTube's limits, an error not seen before) may be gone in a moment, so
+// the card says only that it couldn't look, and Download still tries.
+var stops = []string{saidPrivate, saidGone, saidNoList, saidNoChan, saidNoTab, saidMembers, saidPremium, saidPaid, saidLocked, saidCountry, saidUpcoming,
+	saidSignIn, saidRobot, saidAdults, saidBrowser, saidNoPage, saidNothing, cutLink}
+
+// stopFor: why nothing can be downloaded at the link, from yt-dlp's error; "" when that isn't certain.
+func stopFor(link, said string) string {
+	if why := (&Job{URL: link}).why(said); slices.Contains(stops, why) {
+		return why
+	}
+	return ""
+}
+
+// lookupList looks a playlist or a channel up: its name, how many videos it has and which. YouTube
+// gives a long list in pieces, one after another, so only as many videos are asked for as the card
+// needs: the ones a mix is taken with, or one more than can be picked by hand, to see that there
+// are more. The whole of a real mix took 32 s, and a news channel's list more than 58 s.
+func lookupList(link string, mix bool) Facts {
+	first := maxPick + 1
+	if mix {
+		first = mixLimit
+	}
+	f := lookup(link, "--flat-playlist", "--yes-playlist", "--playlist-end", strconv.Itoa(first))
+	switch {
+	case mix: // another one at every look, so there's nothing to pick from
+		f.Mix, f.ListCount, f.Entries = true, min(f.ListCount, mixLimit), nil
+	case f.ListCount == first: // a channel's list doesn't say how long it is
+		f.ListMore, f.ListCount = true, maxPick
+	}
+	return f
+}
+
+// lookup finds out everything yt-dlp can say about the link; as: as a single video or a list.
+func lookup(link string, as ...string) Facts {
 	if !tools.ready() {
 		return Facts{Error: "not ready"}
 	}
-	ctx, stop := context.WithTimeout(context.Background(), 40*time.Second)
-	defer stop()
-	args := []string{"--ignore-config", "--no-plugin-dirs", "--no-warnings", "--skip-download",
-		"-J", "--socket-timeout", "15", "--encoding", "utf-8"}
-	if flat {
-		args = append(args, "--flat-playlist", "--yes-playlist")
-	} else {
-		args = append(args, "--no-playlist")
-	}
-	if tools.deno != "" {
-		args = append(args, "--js-runtimes", "deno:"+tools.deno)
-	}
-	if b := browserSource(); b != "" {
-		args = append(args, "--cookies-from-browser", b)
-	} else if c, done := cookieRun(); c != "" {
-		args = append(args, "--cookies", c)
-		defer done()
-	}
-	cmd := exec.CommandContext(ctx, tools.ytdlp, append(append(cacheArgs(), args...), "--", link)...)
-	cmd.Env = toolEnv()
-	hideWindow(cmd)
-	out, err := cmd.Output()
+	out, said, err := askYtdlp(link, true, as...)
 	if err != nil {
+		logf("Look-up: %v", err)
+		if why := stopFor(link, said); why != "" {
+			return Facts{Stop: why}
+		}
 		return Facts{Error: "couldn't look it up"}
 	}
 	var v struct {
 		ID         string
 		Title      string
+		FullTitle  string `json:"fulltitle"`
 		Channel    string
 		Uploader   string
 		Duration   float64
@@ -224,10 +290,13 @@ func lookup(link string, flat bool) Facts {
 		}
 		Formats       []format
 		Entries       []json.RawMessage
-		PlaylistCount int `json:"playlist_count"`
+		PlaylistCount int    `json:"playlist_count"`
+		LiveStatus    string `json:"live_status"`
 	}
-	if json.Unmarshal(out, &v) != nil {
-		return Facts{Error: "couldn't read what yt-dlp said"}
+	var odd *json.UnmarshalTypeError // a site's number that isn't one ("quality": "npoplus"): only that one stays unread
+	if err := json.Unmarshal(out, &v); err != nil && !errors.As(err, &odd) {
+		logf("Look-up: yt-dlp's answer: %v", err)
+		return Facts{Error: "couldn't look it up"}
 	}
 	f := Facts{ID: v.ID, Title: v.Title, Channel: v.Channel, Duration: v.Duration, Thumb: v.Thumbnail, Chapters: len(v.Chapters)}
 	for i, c := range v.Chapters {
@@ -244,20 +313,34 @@ func lookup(link string, flat bool) Facts {
 		f.Channel = v.Uploader
 	}
 	f.Music = slices.Contains(v.Categories, "Music") || strings.HasSuffix(f.Channel, " - Topic")
-	for _, x := range v.Formats {
-		if x.video() && !slices.Contains(f.Heights, x.Height) {
-			f.Heights = append(f.Heights, x.Height)
-		}
-	}
-	slices.Sort(f.Heights)
-	slices.Reverse(f.Heights)
-	if flat {
-		f.ListTitle, f.ListCount = v.Title, max(v.PlaylistCount, len(v.Entries))
+	if slices.Contains(as, "--flat-playlist") {
+		f.ListTitle, f.ListCount = listName(v.Title, link), max(v.PlaylistCount, len(v.Entries))
 		f.Entries = listEntries(v.Entries)
+		if f.Thumb == "" { // its first video's, which a list too long to be picked from (no Entries) shows too
+			f.Thumb = firstPicture(listEntries(v.Entries[:min(len(v.Entries), maxPick)]), nil)
+		}
 	} else {
-		f.Sizes = sizes(v.Formats, v.Duration)
+		f.Heights, f.Sizes = heights(v.Formats), sizes(v.Formats, v.Duration)
+	}
+	switch v.LiveStatus {
+	case "is_live": // there's no end to download it to yet, and buildArgs leaves such out of a list
+		f.Live, f.Stop = true, saidLive
+		if v.FullTitle != "" { // yt-dlp adds the time it is now to a stream's title, not to this one
+			f.Title = v.FullTitle
+		}
+	case "is_upcoming":
+		f.Stop = saidUpcoming
 	}
 	return f
+}
+
+// listName: yt-dlp calls a channel's list "BBC News - Videos", in English whatever the window's
+// language; here it's called what the channel is.
+func listName(title, link string) string {
+	if u, err := url.Parse(link); err == nil && strings.HasSuffix(strings.TrimSuffix(u.Path, "/"), "/videos") {
+		return strings.TrimSuffix(title, " - Videos")
+	}
+	return title
 }
 
 // listEntries: a flat playlist's videos as the page shows them for picking; none past maxPick.

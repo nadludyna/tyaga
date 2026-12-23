@@ -58,7 +58,7 @@ func TestMerge(t *testing.T) {
 				tracks = append(tracks, track{Filepath: path, Title: fmt.Sprintf("Piece %d", i+1), PlaylistTitle: "It's a list"})
 			}
 
-			j := &Job{Options: Options{Mode: c.mode}, Status: "running"}
+			j := &Job{Options: Options{Mode: c.mode}, Status: "running", dir: filepath.Dir(dir)}
 			out, err := mergePlaylist(j, tracks)
 			if err != nil {
 				t.Fatal(err)
@@ -161,7 +161,7 @@ func TestMergeTags(t *testing.T) {
 		{Filepath: p2, Title: "Two", Artist: "Band feat. X", Uploader: "Band - Topic", PlaylistTitle: "Album", Index: 2},
 		{Filepath: p1, Title: "One", Uploader: "Band - Topic", PlaylistTitle: "Album", Index: 1},
 	}
-	out, err := mergePlaylist(&Job{Options: Options{Mode: "audio"}, Status: "running"}, tracks)
+	out, err := mergePlaylist(&Job{Options: Options{Mode: "audio"}, Status: "running", dir: filepath.Dir(dir)}, tracks)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func TestMergeSameName(t *testing.T) {
 			}
 			tracks = append(tracks, track{Filepath: p, Title: "Piece", Uploader: c.uploader, PlaylistTitle: c.list, Index: i})
 		}
-		out, err := mergePlaylist(&Job{Options: Options{Mode: "audio"}, Status: "running"}, tracks)
+		out, err := mergePlaylist(&Job{Options: Options{Mode: "audio"}, Status: "running", dir: filepath.Dir(dir)}, tracks)
 		if err != nil {
 			t.Fatal(err)
 		}

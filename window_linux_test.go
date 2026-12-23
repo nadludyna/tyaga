@@ -9,10 +9,12 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -79,12 +81,15 @@ func TestFirstHeight(t *testing.T) {
 func TestPrepareProfile(t *testing.T) {
 	dir := t.TempDir()
 	os.MkdirAll(filepath.Join(dir, "Default"), 0o700)
-	old := `{"browser":{"app_window_placement":{"tyaga":{"localhost_/":{"top":0,"bottom":756,"left":10,"right":663,"maximized":false}}},"has_seen_welcome_page":true}}`
+	old := `{"browser":{"app_window_placement":{"tyaga":{"localhost_/":{"top":0,"bottom":756,"left":10,"right":663,"maximized":false}}},"has_seen_welcome_page":true},"spellcheck":{"dictionaries":["en-US"]}}`
 	os.WriteFile(filepath.Join(dir, "Default", "Preferences"), []byte(old), 0o600)
-	prepareProfile(dir, "http://tyaga.localhost:4000/?os=linux", false)
+	prepareProfile(dir, false)
 	b, _ := os.ReadFile(filepath.Join(dir, "Default", "Preferences"))
 	var prefs struct {
-		Browser map[string]any `json:"browser"`
+		Browser    map[string]any `json:"browser"`
+		Spellcheck struct {
+			Dictionaries []string `json:"dictionaries"`
+		} `json:"spellcheck"`
 	}
 	if err := json.Unmarshal(b, &prefs); err != nil {
 		t.Fatal(err)
@@ -94,6 +99,9 @@ func TestPrepareProfile(t *testing.T) {
 	}
 	if prefs.Browser["has_seen_welcome_page"] != true {
 		t.Errorf("the browser's other settings are lost: %s", b)
+	}
+	if len(prefs.Spellcheck.Dictionaries) != 0 { // it fetches one from Google for each
+		t.Errorf("the browser has dictionaries to fetch: %s", b)
 	}
 }
 
@@ -142,86 +150,114 @@ func TestBrowserPipe(t *testing.T) {
 // fakePortal answers the folder dialog the way the desktop portal does: a request object named
 // from handle_token, and its Response signal with the folder picked (or cancelled).
 type fakePortal struct {
-	conn   *dbus.Conn
-	answer string // "" = cancelled
-	asked  map[string]dbus.Variant
+	conn    *dbus.Conn
+	answers chan string // the next answer; "" = cancelled
+	asked   chan dialog
+}
+
+// dialog is what the portal was asked to show.
+type dialog struct {
+	title string
+	opts  map[string]dbus.Variant
 }
 
 func (p *fakePortal) OpenFile(sender dbus.Sender, parent, title string, opts map[string]dbus.Variant) (dbus.ObjectPath, *dbus.Error) {
-	p.asked = opts
+	p.asked <- dialog{title, opts}
 	token, _ := opts["handle_token"].Value().(string)
 	path := dbus.ObjectPath("/org/freedesktop/portal/desktop/request/" + strings.ReplaceAll(strings.TrimPrefix(string(sender), ":"), ".", "_") + "/" + token)
 	go func() {
 		time.Sleep(100 * time.Millisecond)
 		code, res := uint32(1), map[string]dbus.Variant{}
-		if p.answer != "" {
-			code, res["uris"] = 0, dbus.MakeVariant([]string{"file://" + p.answer})
+		if dir := <-p.answers; dir != "" {
+			code, res["uris"] = 0, dbus.MakeVariant([]string{"file://" + dir})
 		}
 		p.conn.Emit(path, "org.freedesktop.portal.Request.Response", code, res)
 	}()
 	return path, nil
 }
 
-// The folder dialog through the desktop portal (a real session bus, a stand-in portal).
+// The folder dialog through the desktop portal (a session bus with a stand-in portal), titled in
+// the page's language.
 func TestPortalFolder(t *testing.T) {
-	if os.Getenv("DBUS_SESSION_BUS_ADDRESS") == "" {
-		t.Skip("needs a D-Bus session bus (dbus-launch)")
-	}
-	conn, err := dbus.ConnectSessionBus()
-	if err != nil {
-		t.Skip(err)
-	}
-	defer conn.Close()
-	p := &fakePortal{conn: conn, answer: "/home/me/Музыка/New folder"}
-	conn.Export(p, "/org/freedesktop/portal/desktop", "org.freedesktop.portal.FileChooser")
-	if r, err := conn.RequestName("org.freedesktop.portal.Desktop", dbus.NameFlagDoNotQueue); err != nil || r != dbus.RequestNameReplyPrimaryOwner {
-		t.Skip("a portal is running already")
-	}
-	if got := portalFolder(); got != p.answer {
-		t.Errorf("picked %q, got %q", p.answer, got)
-	}
-	if dir, _ := p.asked["directory"].Value().(bool); !dir {
-		t.Error("it must ask for a folder, not a file")
-	}
-	p.answer = ""
-	if got := portalFolder(); got != "" {
-		t.Errorf("cancelled, got %q", got)
-	}
-}
-
-type fakeNotifications struct{ got chan [2]string }
-
-func (n *fakeNotifications) Notify(app string, id uint32, icon, title, body string, actions []string, hints map[string]dbus.Variant, timeout int32) (uint32, *dbus.Error) {
-	n.got <- [2]string{title, body}
-	return 1, nil
-}
-
-// A desktop notification (mako in Omarchy), in the page's language.
-func TestNotify(t *testing.T) {
-	if os.Getenv("DBUS_SESSION_BUS_ADDRESS") == "" {
-		t.Skip("needs a D-Bus session bus (dbus-launch)")
-	}
-	conn, err := dbus.ConnectSessionBus()
-	if err != nil {
-		t.Skip(err)
-	}
-	defer conn.Close()
-	n := &fakeNotifications{got: make(chan [2]string, 1)}
-	conn.Export(n, "/org/freedesktop/Notifications", "org.freedesktop.Notifications")
-	if r, err := conn.RequestName("org.freedesktop.Notifications", dbus.NameFlagDoNotQueue); err != nil || r != dbus.RequestNameReplyPrimaryOwner {
-		t.Skip("a notification daemon is running already")
-	}
-	saved := lastLang
-	defer func() { lastLang = saved }()
-	lastLang = "ru"
-	notify(trayText("ТЯГА is in the tray"), trayText("Downloads go on. Click the icon to open ТЯГА; Quit is in its menu."))
-	select {
-	case got := <-n.got:
-		if got[0] != "ТЯГА в трее" || !strings.HasPrefix(got[1], "Загрузки идут") {
-			t.Errorf("got %q", got)
+	speak(t, "ru")
+	p := &fakePortal{conn: ownBus(t), answers: make(chan string, 1), asked: make(chan dialog, 1)}
+	p.conn.Export(p, "/org/freedesktop/portal/desktop", "org.freedesktop.portal.FileChooser")
+	ownName(t, p.conn, "org.freedesktop.portal.Desktop")
+	for _, dir := range []string{"/home/me/Музыка/New folder", ""} {
+		p.answers <- dir
+		if got := portalFolder(); got != dir {
+			t.Errorf("picked %q, got %q", dir, got)
 		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("no notification")
+		d := comes(t, "the dialog", p.asked)
+		if only, _ := d.opts["directory"].Value().(bool); !only {
+			t.Error("it must ask for a folder, not a file")
+		}
+		if d.title != "Куда ТЯГЕ сохранять загрузки?" {
+			t.Errorf("the dialog's title: %q", d.title)
+		}
+	}
+}
+
+// The dialog is asked for again while it's open: the new one takes the old one's place, and nobody waits
+// for that any more. The portal ends before there's an answer: that's as if nothing was picked.
+func TestPortalFolderAgain(t *testing.T) {
+	p := &fakePortal{conn: ownBus(t), answers: make(chan string), asked: make(chan dialog, 1)}
+	p.conn.Export(p, "/org/freedesktop/portal/desktop", "org.freedesktop.portal.FileChooser")
+	ownName(t, p.conn, "org.freedesktop.portal.Desktop")
+	ask := func() <-chan string {
+		got := make(chan string, 1)
+		go func() { got <- portalFolder() }()
+		comes(t, "the dialog", p.asked)
+		return got
+	}
+	first := ask()
+	second := ask()
+	if got := comes(t, "the end of the first dialog", first); got != "" {
+		t.Errorf("the first one: %q", got)
+	}
+	p.answers <- "/home/me/A" // (to the first one: nobody's there)
+	p.answers <- "/home/me/A"
+	if got := comes(t, "the answer to the second", second); got != "/home/me/A" {
+		t.Errorf("the second one: %q", got)
+	}
+
+	third := ask()
+	p.conn.ReleaseName("org.freedesktop.portal.Desktop")
+	if got := comes(t, "the end without the portal", third); got != "" {
+		t.Errorf("the portal has ended: %q", got)
+	}
+	p.answers <- ""
+}
+
+// fakeFiles stands in for a file manager.
+type fakeFiles struct{ shown chan []string }
+
+func (f *fakeFiles) ShowItems(uris []string, id string) *dbus.Error {
+	f.shown <- uris
+	return nil
+}
+
+// Show file with the desktop's file manager: it gets the one file, whatever its name. dbus-send takes
+// a comma for the end of one address and the start of the next.
+func TestRevealFile(t *testing.T) {
+	if _, err := exec.LookPath("dbus-send"); err != nil {
+		t.Skip("no dbus-send")
+	}
+	conn, f := ownBus(t), &fakeFiles{shown: make(chan []string, 1)}
+	conn.Export(f, "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1")
+	ownName(t, conn, "org.freedesktop.FileManager1")
+	for _, file := range []string{"/home/me/Музыка/Queen, David Bowie - Under Pressure.mp3", "/home/me/100% #1?,.mp3"} {
+		if !revealFile(file) {
+			t.Errorf("%s: it says it couldn't", file)
+		}
+		got := comes(t, "the file", f.shown)
+		if len(got) != 1 {
+			t.Errorf("%s is shown as %q", file, got)
+			continue
+		}
+		if u, err := url.Parse(got[0]); err != nil || u.Scheme != "file" || u.Path != file {
+			t.Errorf("%s is shown as %q", file, got[0])
+		}
 	}
 }
 
@@ -415,5 +451,60 @@ func TestDesktopIcon(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dataDir, "icon.png")); !os.IsNotExist(err) {
 		t.Errorf("the old icon in the data folder is still there (%v)", err)
+	}
+}
+
+// With no browser to sign in with, Sign in says what's missing: it did nothing at all.
+func TestSignInWithoutBrowser(t *testing.T) {
+	standInYtdlp(t, "exit 1")
+	t.Setenv("PATH", t.TempDir())
+	if got := signIn(); !strings.Contains(got, "install Firefox") {
+		t.Errorf("it said %q", got)
+	}
+}
+
+// signInWindow presses Sign in where only ТЯГА's own sign-in window is left. In the place of that is a
+// shell script, which runs in dir; said is what comes of signing in.
+func signInWindow(t *testing.T, script string) (dir string, said <-chan string) {
+	t.Helper()
+	standInYtdlp(t, "exit 1")
+	bin := t.TempDir()
+	for name, does := range map[string]string{"xdg-settings": "exit 1", "chromium": "exit 0"} {
+		os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+does+"\n"), 0o755)
+	}
+	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	savedExe, savedApp := selfExe, appDir
+	t.Cleanup(func() { selfExe, appDir = savedExe, savedApp })
+	dir = t.TempDir()
+	selfExe, appDir = filepath.Join(dir, "tyaga"), dir
+	os.WriteFile(selfExe, []byte("#!/bin/sh\n"+script+"\n"), 0o755)
+	got := make(chan string, 1)
+	go func() { got <- signIn() }()
+	return dir, got
+}
+
+// The sign-in window is started from where ТЯГА is, not from where the file it was started from went: a
+// second launch puts a waiting update in its place and moves that one aside, and the next deletes it.
+func TestSignInWindowAfterUpdate(t *testing.T) {
+	dir, said := signInWindow(t, `echo "$@" > args`)
+	comes(t, "the end of signing in", said)
+	if args, _ := os.ReadFile(filepath.Join(dir, "args")); string(args) != "-login\n" {
+		t.Errorf("started with %q", args)
+	}
+}
+
+// Quit closes the sign-in window with its browser: nobody would take the sign-in from it any more.
+func TestQuitClosesSignInWindow(t *testing.T) {
+	dir, said := signInWindow(t, "touch started; (sleep 0.5; touch browser) & sleep 0.5; touch window; wait")
+	soon(t, "the window is open", func() bool { return fileExists(filepath.Join(dir, "started")) })
+	mu.Lock()
+	saved := quitting
+	mu.Unlock()
+	t.Cleanup(func() { mu.Lock(); quitting = saved; mu.Unlock() })
+	stopAll()
+	comes(t, "the end of signing in", said)
+	time.Sleep(700 * time.Millisecond)
+	if got := files(dir); !slices.Equal(got, []string{"started", "tyaga"}) {
+		t.Errorf("after Quit it was still open: %q", got)
 	}
 }

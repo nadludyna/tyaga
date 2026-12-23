@@ -1,7 +1,7 @@
 // ТЯГА (TYAGA) downloads video and audio from YouTube with yt-dlp.
 //
 // How it works: one page (ui/) and a small API behind it. The page sends links,
-// the program runs yt-dlp for them one at a time and reads its output, and the page asks
+// the program runs yt-dlp for them, two at a time, and reads its output, and the page asks
 // for progress every 0.7 s.
 // On Windows the page lives in ТЯГА's own window with a tray icon (window_windows.go),
 // served straight to the window with no network port. On Linux the program starts a tiny web
@@ -84,6 +84,10 @@ func inlinePage(files embed.FS) []byte {
 // (visibilitychange, focus: wake in ui/page.js) and asks again.
 var windowHidden = func() bool { return false }
 
+// closesToTray: with its window closed ТЯГА stays in the tray. Without one (a desktop with no tray,
+// the test stand) it quits once everything is downloaded. The hint on the page's × says which.
+var closesToTray = func() bool { return false }
+
 // trayAction is what the tray menu's buttons do. Without ТЯГА's window (the test stand) only
 // what isn't about the window (trayCommon), so the menu's page can be tried in a browser.
 var trayAction = func(what string) any { r, _ := trayCommon(what); return r }
@@ -96,7 +100,7 @@ var pickFolder func() string
 var version = "dev"
 
 // named is ТЯГА with its version, as the tray, its tooltip and -version show it: the way to
-// tell which copy is running after an update. The window keeps it in the logo's hint.
+// tell which copy is running after an update. The window has it after its name.
 func named() string { return "ТЯГА " + version }
 
 var (
@@ -107,8 +111,8 @@ var (
 	cookiesFile string // youtube-cookies.txt: from the sign-in window, or put next to the program by hand
 	outDir      string // the downloads folder picked (or -out); see dirFor
 	outPicked   bool   // a folder was picked (or -out given): else Windows' Music and Videos
-	lastAudio   = true // what was downloaded last (the tray's "open the folder"), and in which language
-	lastLang    = "en"
+	lastAudio   = true // what was downloaded last (the tray's "open the folder")
+	lastLang    = "en" // the language the Audio and Video folders are named in (typeDir)
 )
 
 func main() {
@@ -122,8 +126,18 @@ func main() {
 	loginWin := flag.Bool("login", false, "only the window for signing in to YouTube (the page opens it)")
 	desktop := flag.Bool("desktop", false, "Linux: print a launcher (.desktop file) for this copy of ТЯГА, to save where the desktop looks for them")
 	showVersion := flag.Bool("version", false, "print the version and quit")
-	after := flag.Int("after", 0, "wait for this process to quit first (ТЯГА restarting itself for an update)")
-	flag.Parse()
+	after := 0 // the first one counts: the releases until 2026-12 leave the one from the update before behind their own
+	flag.Func("after", "wait for the process with this `number` to quit first (ТЯГА restarting itself for an update)", func(pid string) (err error) {
+		if after == 0 {
+			after, err = strconv.Atoi(pid)
+		}
+		return err
+	})
+	flag.Usage = func() {
+		fmt.Fprintln(flag.CommandLine.Output(), "Usage: tyaga [flags] [links]\nThe links become cards in the window. The flags:")
+		flag.PrintDefaults()
+	}
+	parseFlags(flag.CommandLine, os.Args[1:])
 	if *showVersion {
 		fmt.Println(named())
 		return
@@ -141,10 +155,15 @@ func main() {
 	// A folder picked on the page (settings.json) counts, unless -out was given (the stand).
 	outGiven := false
 	flag.Visit(func(f *flag.Flag) { outGiven = outGiven || f.Name == "out" })
-	if s := loadSettings(); !outGiven && s.Out != "" && filepath.IsAbs(s.Out) {
+	s := loadSettings()
+	if !outGiven && s.Out != "" && filepath.IsAbs(s.Out) {
 		outDir, outPicked = s.Out, true
 	}
-	outPicked = outPicked || outGiven
+	if outGiven {
+		os.MkdirAll(outDir, 0o755) // (makeDir takes a picked one to be there)
+		outPicked = true
+	}
+	useLang(s.Lang)
 
 	// A launcher for the desktop's app menu: printed, not installed (ТЯГА writes only to its own
 	// folder; README has the command that saves it).
@@ -160,8 +179,8 @@ func main() {
 	}
 
 	// A new version downloaded last time (update.go) goes in place now and starts instead.
-	if *after != 0 {
-		waitGone(*after)
+	if after != 0 {
+		waitGone(after)
 	}
 	setSelfExe()
 	if applyUpdate() && startAgain(false) == nil {
@@ -174,16 +193,23 @@ func main() {
 		return
 	}
 
-	// Launched again while already running: just bring up the page of the running one.
-	if alreadyRunning() {
-		return
+	// Launched again while already running: just bring up the page of the running one. One that has only
+	// just been launched too, or is quitting, is given time to have its page or to be gone.
+	for from := time.Now(); ; time.Sleep(50 * time.Millisecond) {
+		if alreadyRunning() {
+			return
+		}
+		if !folderTaken() || time.Since(from) > 5*time.Second {
+			break
+		}
 	}
+	giveOwnLinks()
 	openLog()
 
 	// Local server: 127.0.0.1 only.
 	ln, err := listenLocal()
 	if err != nil {
-		fail("Could not start the server: " + err.Error())
+		failToOpen(err)
 	}
 	localToken := randomToken()
 	address := fmt.Sprintf("http://%s/?t=%s", ln.Addr(), localToken)
@@ -269,6 +295,11 @@ func fail(msg string) {
 	os.Exit(1)
 }
 
+// failToOpen: ТЯГА can't show its window. The error itself comes last, for whoever is asked to help.
+func failToOpen(err error) {
+	fail(trayText("ТЯГА couldn't open its window. Restart the computer and try again.") + "\n\n" + err.Error())
+}
+
 func randomToken() string {
 	b := make([]byte, 16)
 	rand.Read(b)
@@ -285,6 +316,14 @@ func handler(token string) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(v)
 	}
+	// opened answers for what was to be opened in another program.
+	opened := func(w http.ResponseWriter, ok bool) {
+		if !ok {
+			writeJSON(w, map[string]any{"ok": false, "error": "Couldn't open it."})
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The page itself is served to anyone: there is nothing secret in it, the token comes in the URL.
@@ -294,6 +333,7 @@ func handler(token string) http.Handler {
 			if r.URL.Path == "/menu" {
 				w.Write(menuPage)
 			} else {
+				pageAway.Store(false)
 				w.Write(page)
 			}
 			return
@@ -330,15 +370,19 @@ func handler(token string) http.Handler {
 			switch r.URL.Path {
 			case "/api/state":
 				pageSeen()
-				status, problem, ready := tools.state()
+				setup, problem, ready := tools.state()
 				hidden := windowHidden() // before mu: it asks the window's thread
 				mu.Lock()
 				defer mu.Unlock()
+				music, videos := "", "" // the names of the standard ones; a picked folder isn't asked about: it may be on a drive that doesn't answer
+				if !outPicked {
+					music, videos = folderName(dirFor(true, lastLang)), folderName(dirFor(false, lastLang))
+				}
 				writeJSON(w, map[string]any{
-					"version": version, "update": updateReady(), "ready": ready, "setup": status, "problem": problem,
+					"version": version, "update": updateReady(), "ready": ready, "setup": setup, "problem": problem,
 					"out": outDir, "outName": folderName(outDir), "picked": outPicked, "canPick": pickFolder != nil,
-					"musicName": folderName(dirFor(true, lastLang)), "videoName": folderName(dirFor(false, lastLang)),
-					"jobs": jobs, "login": loginState(), "hidden": hidden,
+					"musicName": music, "videoName": videos,
+					"jobs": jobs, "login": loginState(), "hidden": hidden, "given": givenLinks(), "tray": closesToTray(),
 				})
 			case "/api/cover":
 				id, _ := strconv.Atoi(r.URL.Query().Get("id"))
@@ -376,42 +420,78 @@ func handler(token string) http.Handler {
 				writeJSON(w, map[string]string{"error": "Add at least one link."})
 				return
 			}
-			for _, l := range links {
+			for i, l := range links {
 				if !isWebLink(l) {
 					writeJSON(w, map[string]string{"error": "This doesn't look like a link: " + l})
 					return
 				}
+				read := readLink(l)
+				if read.stop != "" { // YouTube's home page, a search (links.go)
+					writeJSON(w, map[string]string{"error": read.stop})
+					return
+				}
+				links[i] = read.url
 			}
-			o := cleanOptions(body.Options) // only known values get through
-			if _, _, ok := cutRange(o.From, o.To); !ok {
+			// As they came: cleanOptions makes a download of the whole video of times that make no sense.
+			if _, _, ok := cutRange(body.From, body.To); !ok {
 				writeJSON(w, map[string]string{"error": "The fragment times look wrong. Examples: 1:20, 0:45, 1:02:03; \"to\" after \"from\"."})
 				return
 			}
-			addJobs(links, o)
+			o := cleanOptions(body.Options) // only known values get through
+			left, there, status := notYet(links, o)
+			if len(left) == 0 {
+				writeJSON(w, map[string]any{"there": there, "status": status})
+				return
+			}
+			addJobs(left, o)
 		case "/api/inspect": // what a link is, before it's downloaded (inspect.go)
 			link := strings.TrimSpace(body.Text)
 			if !isWebLink(link) {
 				writeJSON(w, Facts{Error: "not a link"})
 				return
 			}
-			u, _ := url.Parse(link)
-			writeJSON(w, inspect(u.String()))
+			writeJSON(w, inspect(link))
 			return
 		case "/api/peek": // a link's title and channel in a moment, before the full look (inspect.go)
 			writeJSON(w, peek(strings.TrimSpace(body.Text)))
 			return
+		case "/api/search": // videos by words (search.go)
+			hits, problem := search(body.Text)
+			writeJSON(w, map[string]any{"hits": hits, "error": problem})
+			return
+		case "/api/clip": // the Paste button: the text on the clipboard, read only on that click
+			text, ok := clipText()
+			writeJSON(w, map[string]any{"text": text, "ok": ok})
+			return
+		case "/api/setup": // Retry after the tools couldn't be downloaded (tools.go)
+			retrySetup()
 		case "/api/cancel":
 			cancelJob(body.ID)
 		case "/api/retry":
 			retryJob(body.ID)
+		case "/api/stopall": // everything that's downloading or waiting
+			writeJSON(w, map[string]int{"n": stopQueue()})
+			return
+		case "/api/retryall": // everything that was stopped or failed
+			writeJSON(w, map[string]int{"n": resumeQueue(true)})
+			return
 		case "/api/login":
 			startLogin()
 		case "/api/logout":
 			logout()
-		case "/api/clear":
-			writeJSON(w, map[string]int{"n": clearFinished()})
+		case "/api/clear": // one row (its id), the finished ones ("done"), or everything that's over
+			n := 0
+			switch {
+			case body.ID != 0:
+				n = clearOne(body.ID)
+			case body.Text == "done":
+				n = clearDone()
+			default:
+				n = clearFinished()
+			}
+			writeJSON(w, map[string]int{"n": n})
 			return
-		case "/api/unclear": // Undo after Clear finished
+		case "/api/unclear": // Undo after either
 			unclear()
 		case "/api/std": // back to Windows' own Music and Videos
 			mu.Lock()
@@ -424,44 +504,58 @@ func handler(token string) http.Handler {
 			return
 		case "/api/bye":
 			pageClosed()
+		case "/api/seen": // the page is on the screen now (1), or isn't (0)
+			pageAway.Store(body.N == 0)
+		case "/api/lang": // the page's language (words.go)
+			setLang(body.Text)
 		case "/api/window": // the buttons of ТЯГА's own window, which has no system title bar
 			windowControl(body.Text, body.N)
 		case "/api/tray": // the tray menu's buttons
 			writeJSON(w, trayAction(body.Text))
 			return
-		case "/api/show": // a second launch: bring up the page of this one
-			showPage()
+		case "/api/show": // a second launch: bring up the page of this one, with that one's links
+			giveLinks([]string{body.Text})
+			go showPage() // (the second launch waits for the answer no longer than 2 s)
+		case "/api/given": // the links from the command line, for the cards (given.go)
+			writeJSON(w, map[string][]string{"links": takeGiven()})
+			return
+		case "/api/link": // a row's link, in the browser
+			link := jobLink(body.ID)
+			opened(w, isWebLink(link) && openURL(link)) // (queue.json can be edited by hand)
+			return
 		case "/api/update": // the window's "Update to vX": the same restart as the tray's (update.go)
-			switch {
-			case updateReady() == "":
-				writeJSON(w, map[string]string{"error": "There's no new version to update to."})
-			case downloading() > 0:
-				writeJSON(w, map[string]string{"error": "Wait for the downloads to finish, then update."})
-			default:
-				writeJSON(w, map[string]bool{"ok": true})
-				go func() { time.Sleep(200 * time.Millisecond); restartToUpdate() }() // let the answer reach the page first
+			if problem := updateNow(); problem != "" {
+				writeJSON(w, map[string]string{"error": problem})
+				return
 			}
+			writeJSON(w, map[string]bool{"ok": true})
+			go func() { time.Sleep(200 * time.Millisecond); quit() }() // let the answer reach the page first
 			return
 		case "/api/quit":
 			writeJSON(w, map[string]bool{"ok": true})
 			go func() { time.Sleep(200 * time.Millisecond); quit() }() // let the answer reach the page first
 			return
 		case "/api/open": // the folder of the kind the page is set to (audio: Music, video: Videos)
-			mu.Lock()
-			dir := dirFor(body.Text == "audio", body.Lang)
-			mu.Unlock()
-			os.MkdirAll(dir, 0o755)
-			openFolder(dir)
-		case "/api/reveal":
-			if path, ok := jobFile(body.ID, body.N); ok && fileExists(path) {
-				revealFile(path)
+			dir := dirNow(body.Text == "audio", body.Lang)
+			if err := makeDir(dir); err != nil {
+				writeJSON(w, map[string]string{"error": noFolder(dir, err)})
+				return
 			}
-		case "/api/play": // double-click on a finished row: the file opens in its player
+			opened(w, openFolder(dir))
+			return
+		case "/api/reveal", "/api/play": // Show file; a double-click on a finished row: in its player
+			paths, ok := rowFiles(body.ID, body.N)
+			switch {
+			case !ok:
+				writeJSON(w, map[string]any{"ok": false, "error": saidFileGone})
 			// Only sound and video: yt-dlp also takes plain links to any file, and a "song" that's
 			// really an .exe or a .bat would run (security check, build 47). Others: Show file.
-			if path, ok := jobFile(body.ID, body.N); ok && fileExists(path) && isMedia(path) {
-				openFile(path)
+			case r.URL.Path == "/api/play" && isMedia(paths[0]):
+				opened(w, openFile(paths[0]))
+			default:
+				opened(w, revealFile(paths[0]))
 			}
+			return
 		case "/api/edit": // the pencil on a finished row: its title and author, into the file (edit.go)
 			if msg := editJob(body.ID, body.Text, body.Artist); msg != "" {
 				writeJSON(w, map[string]string{"error": msg})
@@ -471,9 +565,13 @@ func handler(token string) http.Handler {
 			paths := finishedFiles()
 			writeJSON(w, map[string]any{"ok": len(paths) > 0 && copyFiles(paths), "n": len(paths)})
 			return
-		case "/api/copyfile": // the finished file onto the clipboard, to paste into a chat
-			path, ok := jobFile(body.ID, body.N)
-			writeJSON(w, map[string]bool{"ok": ok && fileExists(path) && copyFile(path)})
+		case "/api/copyfile": // a finished file onto the clipboard, to paste into a chat; n = -1: all of the row's
+			paths, ok := rowFiles(body.ID, body.N)
+			if !ok {
+				writeJSON(w, map[string]any{"ok": false, "error": saidFileGone})
+				return
+			}
+			writeJSON(w, map[string]any{"ok": copyFiles(paths), "n": len(paths)})
 			return
 		default:
 			http.NotFound(w, r)
@@ -483,10 +581,26 @@ func handler(token string) http.Handler {
 	})
 }
 
+// maxClip: how many bytes of the clipboard's text the Paste button takes. A long chat with its
+// links fits; a copied book isn't worth sending to the page.
+const maxClip = 1 << 19
+
 // isWebLink: an http or https address with a host, the only kind of link ТЯГА takes.
 func isWebLink(s string) bool {
 	u, err := url.Parse(s)
 	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
+// jobLink: a row's link; "" when there's no such row.
+func jobLink(id int) string {
+	mu.Lock()
+	defer mu.Unlock()
+	for _, j := range jobs {
+		if j.ID == id {
+			return j.URL
+		}
+	}
+	return ""
 }
 
 // filesGoTo says where downloads go, for the log.
@@ -508,9 +622,10 @@ func cleanOptions(o Options) Options {
 	if o.Format != "mp3" {
 		o.Format = "m4a"
 	}
-	if !slices.Contains([]int{4320, 2160, 1440, 1080, 720, 480, 360, 240, 144}, o.Quality) {
+	if o.Quality < 0 || o.Quality > 4320 { // (an old vertical video is 608p: not only the usual ones)
 		o.Quality = 0
 	}
+	o.Edit = false
 	if o.Lang != "en" {
 		o.Lang = "ru"
 	}

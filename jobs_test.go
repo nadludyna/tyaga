@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"os/exec"
@@ -51,7 +52,7 @@ func value(args []string, flag string) string {
 func TestBuildArgs(t *testing.T) {
 	video := &Job{URL: "https://youtu.be/abc", Options: Options{Mode: "video", Quality: 720}}
 	args := buildArgs(video)
-	if got := value(args, "-S"); got != "res:720" {
+	if got := value(args, "-S"); got != "res:720,vcodec:h264,acodec:aac" {
 		t.Errorf("quality: -S %q", got)
 	}
 	if !slices.Contains(args, "--no-playlist") || slices.Contains(args, "--sponsorblock-remove") {
@@ -64,23 +65,21 @@ func TestBuildArgs(t *testing.T) {
 		t.Errorf("the link must come last, after --: %v", args[len(args)-2:])
 	}
 
-	// "For editing": H.264 up to 1080p, where YouTube has it; above that the quality picked
-	// wins, in VP9 (YouTube has no H.264 there). "Best" stays H.264.
-	for _, c := range []struct {
-		q    int
-		sort string
-	}{{0, "vcodec:h264,res,acodec:aac"}, {1080, "vcodec:h264,res:1080,acodec:aac"}, {2160, "res:2160,vcodec:vp9,acodec:aac"}} {
-		edit := &Job{URL: "https://youtu.be/abc", Options: Options{Mode: "video", Quality: c.q, Edit: true}}
-		if got := value(buildArgs(edit), "-S"); got != c.sort {
-			t.Errorf("for editing at %d: -S %q, want %q", c.q, got, c.sort)
-		}
+	// "For editing" is no switch any more: every video is in H.264 where YouTube has it. A page or a
+	// queue.json from before may still have it, and gets the same.
+	edit := &Job{URL: "https://youtu.be/abc", Options: Options{Mode: "video", Edit: true}}
+	if got := value(buildArgs(edit), "-S"); got != "res,vcodec:h264,acodec:aac" {
+		t.Errorf("the best quality, asked for as for editing: -S %q", got)
+	}
+	if o := cleanOptions(edit.Options); o.Edit {
+		t.Error("the old switch is still kept")
 	}
 
 	merged := &Job{URL: "https://www.youtube.com/watch?v=a&list=RDa", List: true, mix: true,
 		Options: Options{Mode: "video", Merge: true, Sponsors: true}}
 	args = buildArgs(merged)
-	if got := value(args, "-S"); got != "vcodec:h264,res,acodec:aac" {
-		t.Errorf("merge prefers H.264: -S %q", got)
+	if got := value(args, "-S"); got != "res,vcodec:h264,acodec:aac" {
+		t.Errorf("a playlist as one file, the same rule: -S %q", got)
 	}
 	if got := value(args, "--playlist-items"); got != "1:25" {
 		t.Errorf("mix limit: %q", got)
@@ -122,6 +121,10 @@ func TestOnLine(t *testing.T) {
 	if j.Title != "[3/12] A | title with bars" {
 		t.Errorf("title: %q", j.Title)
 	}
+	onLine(j, "POS||") // a single video: no place in any list
+	if j.Pos != 0 || j.Of != 0 {
+		t.Errorf("a single video is %d of %d", j.Pos, j.Of)
+	}
 	onLine(j, "PROG|68157440|136314880|NA|1048576|65|NA|NA") // 65 MB of 130 at 1 MB/s
 	if j.Progress != 50 || j.Speed != "1.0 MB/s" || j.ETA != "1:05" {
 		t.Errorf("progress: %v %q %q", j.Progress, j.Speed, j.ETA)
@@ -138,6 +141,27 @@ func TestOnLine(t *testing.T) {
 	onLine(j, "ERROR: [youtube] abc: Sign in to confirm you're not a bot")
 	if !strings.Contains(j.Error, "sign in") {
 		t.Errorf("error: %q", j.Error)
+	}
+}
+
+// Going on with a download, yt-dlp says of what is there already that it's there. That's the row's
+// own: of a video the picture, which is 90 % of it; of a playlist what it finished before.
+func TestOnLineGoingOn(t *testing.T) {
+	j := &Job{Options: Options{Mode: "video"}, work: filepath.FromSlash("/music/.tyaga-1a2b")}
+	onLine(j, "[download] "+filepath.FromSlash("/music/.tyaga-1a2b/Song.f137.mp4")+" has already been downloaded")
+	if j.part != 1 || j.Progress != 90 || len(j.paths) != 0 {
+		t.Errorf("the picture is there: part %d, %.0f%%, files %q", j.part, j.Progress, j.paths)
+	}
+	onLine(j, "PROG|50|100|NA|1|1|NA|NA")
+	if j.Progress != 95 {
+		t.Errorf("half of the sound: %.0f%%", j.Progress)
+	}
+	mine, other := filepath.FromSlash("/music/List/1.mp4"), filepath.FromSlash("/music/List/2.mp4")
+	j = &Job{List: true, mine: map[string]string{mine: "youtube aaaaaaaaaaa"}, archived: map[string][]string{"aaaaaaaaaaa": {mine}, "bbbbbbbbbbb": {other}}}
+	onLine(j, "[download] aaaaaaaaaaa: One has already been recorded in the archive")
+	onLine(j, "[download] bbbbbbbbbbb: Two has already been recorded in the archive")
+	if len(j.paths) != 2 || !j.kept[mine] || !j.kept[other] {
+		t.Errorf("files %q, of them not to be touched %v", j.paths, j.kept)
 	}
 }
 
@@ -190,12 +214,15 @@ func TestCut(t *testing.T) {
 		}
 	}
 
-	args := buildArgs(&Job{URL: "https://youtu.be/a", Options: Options{Mode: "audio", Format: "m4a", Split: true, From: "1:20", To: "3:45"}})
+	args := buildArgs(&Job{URL: "https://youtu.be/a", Options: Options{Mode: "audio", Format: "m4a", Split: true, Sponsors: true, From: "1:20", To: "3:45"}})
 	if value(args, "--download-sections") != "*80-225" || !slices.Contains(args, "--force-keyframes-at-cuts") {
 		t.Errorf("fragment args: %v", args)
 	}
 	if slices.Contains(args, "--split-chapters") {
 		t.Error("a fragment isn't split by chapters")
+	}
+	if slices.Contains(args, "--sponsorblock-remove") {
+		t.Error("the ads' times are counted from the video's start, not the fragment's: the wrong part would be cut out")
 	}
 	if !strings.Contains(value(args, "-o"), "[1m20s-3m45s]") {
 		t.Errorf("fragment name: %q", value(args, "-o"))
@@ -285,7 +312,7 @@ func TestLog(t *testing.T) {
 	// Real yt-dlp lines that used to reach the row as raw English: the step under a title is only
 	// ever one of ТЯГА's plain phrases (translated on the page), or nothing.
 	for line, want := range map[string]string{
-		"[youtube] dQw4w9WgXcQ: Downloading MPD manifest":                                             "Asking YouTube for the formats",
+		"[youtube] dQw4w9WgXcQ: Downloading MPD manifest":                                             "Asking YouTube about the video",
 		`[ExtractAudio] Not converting audio /home/me/Song.m4a; file is already in target format m4a`: "",
 		"[download] Got error: HTTP Error 403: Forbidden. Retrying fragment 12 (1/10)...":             "",
 		"[youtube] dQw4w9WgXcQ: Some line yt-dlp adds next year":                                      "",
@@ -347,28 +374,221 @@ func TestNextItem(t *testing.T) {
 	}
 }
 
+// yt-dlp's errors as it words them (collected from its source and from real runs), and what the
+// page says instead. An order that isn't obvious: a private video also says "sign in", too many
+// requests also "isn't available", a members' video "Join this channel".
 func TestExplain(t *testing.T) {
-	if got := explain("ERROR: [youtube] FAILabcdefg: unable to download video data: HTTP Error 403: Forbidden"); !strings.HasPrefix(got, "YouTube refused") {
-		t.Errorf("403: %q", got)
+	for line, want := range map[string]string{
+		"ERROR: [youtube] dQw4w9WgXcQ: Private video. Sign in if you've been granted access to this video. Use --cookies-from-browser or --cookies for the authentication": saidPrivate,
+		"ERROR: [youtube] dQw4w9WgXcQ: This video is private":                                                                                                                                                     saidPrivate,
+		"ERROR: [youtube] dQw4w9WgXcQ: Join this channel to get access to members-only content like this video, and other exclusive perks.":                                                                       saidMembers,
+		"ERROR: [youtube] dQw4w9WgXcQ: This video is available to this channel's members on level: Fan (or any higher level). Join this channel to get access to members-only content and other exclusive perks.": saidMembers,
+		"ERROR: [youtube] dQw4w9WgXcQ: Video unavailable":                                                                                                                                                         saidGone,
+		"ERROR: [youtube] dQw4w9WgXcQ: Video unavailable. This video is no longer available because the YouTube account associated with this video has been terminated.":                                          saidGone,
+		"ERROR: [youtube] dQw4w9WgXcQ: Video unavailable. This video has been removed by the uploader":                                                                                                            saidGone,
+		"ERROR: [youtube] dQw4w9WgXcQ: This video is not available":                                                                                                                                               saidGone,
+		"ERROR: [youtube:tab] PLx: YouTube said: The playlist does not exist.":                                                                                                                                    saidNoList,
+		"ERROR: [youtube:tab] PLx: YouTube said: This playlist is private.":                                                                                                                                       saidNoList,
+		"ERROR: [youtube:tab] PLx: This playlist type is unviewable.":                                                                                                                                             saidNoList,
+		"ERROR: [youtube:tab] @nobody: YouTube said: This channel does not exist.":                                                                                                                                saidNoList,
+		"ERROR: [youtube:tab] @nobody: Unable to download webpage: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)":                                                                              saidNoList,
+		"ERROR: [youtube:tab] UCx: YouTube said: This account has been terminated for violating YouTube's Community Guidelines.":                                                                                  saidNoList,
+		"ERROR: [youtube:tab] @name: This channel does not have a shorts tab":                                                                                                                                     saidNoTab,
+		"ERROR: [youtube] dQw4w9WgXcQ: The uploader has not made this video available in your country\nYou might want to use a VPN":                                                                               saidCountry,
+		"ERROR: [youtube] dQw4w9WgXcQ: Video unavailable. This video contains content from SME, who has blocked it in your country on copyright grounds":                                                          saidCountry,
+		"ERROR: [vimeo] 1: This video is not available from your location due to geo restriction":                                                                                                                 saidCountry,
+		"ERROR: [youtube] dQw4w9WgXcQ: Please sign in":                                                                                                                                                            explain("Sign in"),
+		"ERROR: [youtube] dQw4w9WgXcQ: Premieres in 3 hours":                                                                                                                                                      saidUpcoming,
+		"ERROR: [youtube] dQw4w9WgXcQ: This live event will begin in 2 days.":                                                                                                                                     saidUpcoming,
+		"ERROR: [youtube] dQw4w9WgXcQ: Unable to download API page: HTTP Error 429: Too Many Requests (caused by <HTTPError 429: Too Many Requests>)":                                                             saidTooMany,
+		"ERROR: [youtube] dQw4w9WgXcQ: Video unavailable. This content isn't available, try again later. The current session has been rate-limited by YouTube for up to an hour.":                                 saidTooMany,
+		"ERROR: unable to download video data: HTTP Error 403: Forbidden":                                                                                                                                         saidRefused,
+		"ERROR: \r[download] Got error: HTTP Error 403: Forbidden. Giving up after 10 retries":                                                                                                                    saidRefused,
+		"ERROR: [youtube] a: Unable to download API page: HTTPSConnection(host='www.youtube.com', port=443): Failed to resolve 'www.youtube.com' ([Errno -3] Temporary failure in name resolution)":               saidOffline,
+		"ERROR: [youtube] a: Unable to download API page: HTTPSConnection(host='www.youtube.com', port=443): Failed to resolve 'www.youtube.com' ([Errno 11001] getaddrinfo failed)":                              saidOffline,
+		"ERROR: [generic] x: Unable to download webpage: HTTPConnection(host='127.0.0.1', port=1): Failed to establish a new connection: [Errno 111] Connection refused":                                          saidOffline,
+		"ERROR: [generic] x: Unable to download webpage: HTTPConnectionPool(host='127.0.0.1', port=1): Read timed out. (read timeout=2.0)":                                                                        saidOffline,
+		"ERROR: unable to download video data: ('Connection aborted.', ConnectionResetError(10054, 'Удаленный хост принудительно разорвал существующее подключение', None, 10054, None))":                         saidOffline,
+		"ERROR: [generic] x: Unable to download webpage: [WinError 10060] Попытка установить соединение была безуспешной":                                                                                         saidOffline,
+		"ERROR: [youtube] a: Unable to download webpage: ('Unable to connect to proxy', OSError('Tunnel connection failed: 403 Forbidden'))":                                                                      saidOffline,
+		"ERROR: unable to download video data: 1048576 bytes read, 9437184 more expected":                                                                                                                         saidOffline,
+		"ERROR: unable to write data: [Errno 28] No space left on device":                                                                                                                                         saidFull,
+		"OSError: [Errno 28] No space left on device":                                                                                                                                                             saidFull,
+		"ERROR: unable to write data: [WinError 112] Недостаточно места на диске":                                                                                                                                 saidFull,
+		"ERROR: Unable to create directory: [Errno 13] Permission denied: '/music/x'":                                                                                                                             saidNoWrite,
+		"PermissionError: [Errno 13] Permission denied: 'C:\\\\Music\\\\Song.webp'":                                                                                                                               saidNoWrite,
+		"ERROR: unable to open for writing: [Errno 30] Read-only file system: '/x/Song.webm.part'":                                                                                                                saidNoWrite,
+		"ERROR: Unsupported URL: https://example.com/":                                                                                                                                                            saidNoPage,
+		"ERROR: [youtube] dQw4w9WgXcQ: Requested format is not available. Use --list-formats for a list of available formats":                                                                                     saidChanged,
+		"ERROR: Postprocessing: Conversion failed!":                                                                                                                                                               saidUnknown,
+		"ERROR: Could not copy Chrome cookie database. See  https://github.com/yt-dlp/yt-dlp/issues/7271  for more info":                                                                                          saidUnknown,
+	} {
+		if got := explain(line); got != want {
+			t.Errorf("%s\n got %q, want %q", line, got, want)
+		}
 	}
-	if got := explain("ERROR: [youtube] dQw4w9WgXcQ: Video unavailable"); got != "Removed or not available." {
-		t.Errorf("unavailable: %q", got)
+}
+
+// Another site's refusal isn't YouTube's; a YouTube player on another site's page is.
+func TestWhy(t *testing.T) {
+	refused := "ERROR: unable to download video data: HTTP Error 403: Forbidden"
+	for link, want := range map[string]string{
+		"https://www.youtube.com/watch?v=dQw4w9WgXcQ":   saidRefused,
+		"https://music.youtube.com/watch?v=dQw4w9WgXcQ": saidRefused,
+		"https://youtu.be/dQw4w9WgXcQ":                  saidRefused,
+		"https://vimeo.com/76979871":                    saidUnknown,
+		"https://notyoutube.com/watch?v=dQw4w9WgXcQ":    saidUnknown,
+	} {
+		if got := (&Job{URL: link}).why(refused); got != want {
+			t.Errorf("%s: %q, want %q", link, got, want)
+		}
 	}
-	// "Private video. Sign in if you've been granted access": private, not "sign in".
-	if got := explain("ERROR: [youtube] dQw4w9WgXcQ: Private video. Sign in if you've been granted access to this video"); got != "Private video." {
-		t.Errorf("private: %q", got)
+	page := &Job{URL: "https://example.com/post"}
+	if got := page.why("ERROR: [youtube] dQw4w9WgXcQ: Please sign in"); !asksSignIn(got) {
+		t.Errorf("a YouTube video on another page: %q", got)
 	}
-	if got := explain("ERROR: [generic] dQw4w9WgXcQ: Unsupported URL here"); got != "Unsupported URL here" {
-		t.Errorf("other error: %q", got)
+	if got := page.why("ERROR: [vimeo] 1: This video is private"); got != saidPrivate {
+		t.Errorf("a text that doesn't name YouTube fits any site: %q", got)
+	}
+	if got := page.why("ERROR: [generic] Unable to download webpage: Failed to resolve 'example.com' ([Errno -2] Name or service not known)"); got != saidNoSite {
+		t.Errorf("another site doesn't answer: %q", got)
+	}
+}
+
+// How long a whole playlist has left: measured on the videos downloaded in this run, once there
+// are three, and worked out anew only when one is finished.
+func TestPlaylistLeft(t *testing.T) {
+	j := &Job{List: true}
+	one := func(n, of int, took time.Duration, downloaded bool) int {
+		onLine(j, fmt.Sprintf("[download] Downloading item %d of %d", n, of))
+		if downloaded {
+			onLine(j, "PROG|400|1000|NA|1|1|NA|NA")
+		} else {
+			onLine(j, "[download] /music/Song.mp3 has already been downloaded")
+		}
+		j.itemAt = j.itemAt.Add(-took)
+		onLine(j, "FILE|/music/Song.mp3")
+		return j.Left
+	}
+	for i, c := range []struct {
+		took       time.Duration
+		downloaded bool
+		left       int
+	}{
+		{20 * time.Second, true, 0},
+		{time.Hour, false, 0}, // it was in the folder: says nothing about the others
+		{30 * time.Second, true, 0},
+		{40 * time.Second, true, 6 * 30}, // three of them, 30 s on average; six are left
+		{70 * time.Second, true, 5 * 40},
+		{40 * time.Second, true, 4 * 40},
+		{40 * time.Second, true, 3 * 40},
+		{40 * time.Second, true, 2 * 40},
+		{40 * time.Second, true, 0}, // one left: it has its own numbers
+		{40 * time.Second, true, 0},
+	} {
+		if got := one(i+1, 10, c.took, c.downloaded); got != c.left {
+			t.Errorf("after video %d: %d s left, want %d", i+1, got, c.left)
+		}
+	}
+
+	// Of ten videos, five are in the archive: they're skipped, and take no time.
+	j = &Job{List: true, archived: map[string][]string{"a": {"/m/a"}, "b": {"/m/b"}, "c": {"/m/c"}, "d": {"/m/d"}, "e": {"/m/e"}}}
+	onLine(j, "[download] a: Song has already been recorded in the archive")
+	for i := range 3 {
+		one(i+2, 10, 10*time.Second, true)
+	}
+	if want := (10 - 4 - 4) * 10; j.Left != want {
+		t.Errorf("with four more to skip: %d s left, want %d", j.Left, want)
+	}
+}
+
+// Retry of a playlist glued into one file replaces that file, also when YouTube refused first and
+// ТЯГА asked again by itself.
+func TestRedoKept(t *testing.T) {
+	mu.Lock()
+	defer mu.Unlock()
+	saved := goNow
+	defer func() { goNow = saved }()
+	j := &Job{List: true, URL: "https://www.youtube.com/playlist?list=PLx", Options: Options{Merge: true}, Status: "done", Error: "1 track was skipped.",
+		paths: []string{"/music/All.mp3"}, glued: &gluedFile{Path: "/music/All.mp3"}}
+	requeue(j)
+	j.Status = "running"
+	if !j.tryAgain() || j.glued == nil || j.glued.Path != "/music/All.mp3" {
+		t.Errorf("after a refusal: %v", j.glued)
+	}
+	j.notUntil = time.Now().Add(time.Hour)
+	j.Status, j.paths = "cancelled", []string{"/music/All/001 - Song.mp3"} // stopped with one piece there
+	requeue(j)
+	if j.glued == nil || j.glued.Path != "/music/All.mp3" {
+		t.Errorf("after it was stopped halfway: %v", j.glued)
+	}
+}
+
+// The picture of a playlist that waits: its first video that will be downloaded.
+func TestFirstPicture(t *testing.T) {
+	es := []Entry{{ID: "aaaaaaaaaaa", Gone: true}, {ID: "bbbbbbbbbbb"}, {ID: "ccccccccccc"}}
+	pic := func(id string) string { return "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg" }
+	if got := firstPicture(es, nil); got != pic("bbbbbbbbbbb") {
+		t.Errorf("all: %q", got)
+	}
+	if got := firstPicture(es, []string{"ccccccccccc"}); got != pic("ccccccccccc") {
+		t.Errorf("only the third picked: %q", got)
+	}
+	if got := firstPicture([]Entry{{ID: "76979871"}}, nil); got != "" {
+		t.Errorf("another site's: %q", got)
+	}
+
+	link := "https://www.youtube.com/playlist?list=PLwithpicture"
+	factsMu.Lock()
+	factsCache[link] = Facts{Kind: "list", ListTitle: "All of it", Entries: es}
+	factsMu.Unlock()
+	defer func() { factsMu.Lock(); delete(factsCache, link); factsMu.Unlock() }()
+	theseJobs(t)
+	addJobs([]string{link}, Options{Mode: "audio", Format: "mp3"})
+	mu.Lock()
+	defer mu.Unlock()
+	if len(jobs) != 1 || jobs[0].Thumb != pic("bbbbbbbbbbb") || jobs[0].Title != "All of it" {
+		t.Errorf("in the list: %+v", jobs[0])
+	}
+}
+
+// Of several errors the row says the one a person can do something about, and counts a skipped
+// video once: a refused fragment is two lines, the second of which says nothing.
+func TestErrorLines(t *testing.T) {
+	j := &Job{URL: "https://www.youtube.com/playlist?list=PLx", List: true}
+	for _, l := range []string{
+		"[download] Downloading item 1 of 3",
+		"ERROR: \r[download] Got error: HTTP Error 403: Forbidden. Giving up after 10 retries",
+		"ERROR: fragment 3 not found, unable to continue",
+		"[download] Downloading item 2 of 3",
+		"ERROR: Postprocessing: Conversion failed!",
+	} {
+		onLine(j, l)
+	}
+	if j.Error != saidRefused || !strings.Contains(j.ErrorRaw, "403") || !slices.Equal(j.whys, []string{saidRefused, saidUnknown}) {
+		t.Errorf("%q (%q), skipped: %q; want the refusal, then not known why", j.Error, j.ErrorRaw, j.whys)
 	}
 }
 
 func TestSkippedText(t *testing.T) {
-	if got := skippedText("audio", 1); got != "1 track was skipped." {
-		t.Errorf("%q", got)
-	}
-	if got := skippedText("video", 3); got != "3 videos were skipped." {
-		t.Errorf("%q", got)
+	for _, c := range []struct {
+		mode string
+		whys []string
+		want string
+	}{
+		{"audio", []string{saidPrivate}, "1 track was skipped: private."},
+		{"video", []string{saidPrivate, saidPrivate, saidPrivate}, "3 videos were skipped: private."},
+		{"audio", []string{saidGone, saidGone}, "2 tracks were skipped: removed or not available."},
+		{"video", []string{saidMembers}, "1 video was skipped: only for the channel's members."},
+		{"video", []string{saidCountry}, "1 video was skipped: not available in your country."},
+		{"video", []string{saidUpcoming}, "1 video was skipped: not out yet."},
+		{"video", []string{saidRefused}, "1 video was skipped. " + saidRefused},
+		{"audio", []string{saidUnknown, saidUnknown}, "2 tracks were skipped. Copy the error to see the details."},
+		{"audio", []string{saidPrivate, saidGone, saidPrivate}, "3 tracks were skipped."},
+	} {
+		if got := skippedText(c.mode, c.whys); got != c.want {
+			t.Errorf("%q, want %q", got, c.want)
+		}
 	}
 }
 
@@ -401,7 +621,7 @@ func TestNoRepeatedStep(t *testing.T) {
 	j.addLog("[youtube] [jsc:deno] Solving JS challenges using deno")
 	j.addLog("[youtube] dQw4w9WgXcQ: Downloading tv player API JSON")
 	j.addLog(`[VideoRemuxer] Not remuxing media file "C:\\x\\Song.mp4"; already is in target format mp4`)
-	want := []string{"Asking YouTube for the formats", "Passing YouTube's check"}
+	want := []string{"Asking YouTube about the video", "Passing YouTube's check"}
 	if !slices.Equal(j.Log, want) {
 		t.Errorf("%q", j.Log)
 	}
@@ -476,18 +696,34 @@ func TestClearAndUndo(t *testing.T) {
 	}
 }
 
+// "Clear finished": only what has its file. The rest can still be tried again.
+func TestClearDone(t *testing.T) {
+	mu.Lock()
+	saved := jobs
+	jobs = []*Job{{ID: 1, Status: "done"}, {ID: 2, Status: "running"}, {ID: 3, Status: "error"}, {ID: 4, Status: "cancelled", Stopped: true}, {ID: 5, Status: "queued"}}
+	mu.Unlock()
+	defer func() { mu.Lock(); jobs, cleared = saved, nil; mu.Unlock() }()
+	if n := clearDone(); n != 1 {
+		t.Errorf("cleared %d, want 1", n)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(jobs) != 4 || jobs[0].ID != 2 {
+		t.Errorf("left: %d rows", len(jobs))
+	}
+}
+
+// Left by an older ТЯГА, a download goes on in the downloads folder itself: what it finds there isn't
+// this row's.
 func TestAlreadyThere(t *testing.T) {
-	j := &Job{Options: Options{Mode: "audio"}, Status: "running"}
-	onLine(j, `[download] C:\Users\x\Downloads\YouTube\Song.m4a has already been downloaded`)
-	if !j.had || j.got {
-		t.Errorf("had %v got %v", j.had, j.got)
+	j := &Job{Options: Options{Mode: "audio"}, Status: "running", inPlace: true}
+	song := filepath.Join(t.TempDir(), "Song.m4a")
+	onLine(j, `[download] `+song+` has already been downloaded`)
+	if !j.there[song] || len(j.paths) != 0 {
+		t.Errorf("there %v, paths %v", j.there, j.paths)
 	}
 	if last := j.Log[len(j.Log)-1]; last != "Already in the folder" {
 		t.Errorf("log line %q: no paths on the page", last)
-	}
-	onLine(j, "PROG|1|10|NA|1|1|NA|NA")
-	if !j.got {
-		t.Error("a progress line means something was downloaded")
 	}
 }
 
@@ -561,21 +797,16 @@ func TestTrayStatus(t *testing.T) {
 		add(j)
 	}
 	a.Status = "cancelled"
-	b.Status, b.Progress, b.Pos, b.Of, b.Title = "running", 37.5, 2, 4, "Song" // 2nd video of 4, half of it: 37.5 % of the list
+	b.Status, b.Progress, b.Pos, b.Of, b.Title = "running", 37.5, 2, 4, "[2/4] Song" // 2nd video of 4, half of it: 37.5 % of the list
+	b.List, b.ListTitle = true, "My list"
 	mu.Unlock()
 
 	s := trayStatus()
-	if s.Title != "Song" || s.Busy != 2 || s.N != 2 || s.Of != 3 || s.Pos != 2 || s.Count != 4 {
+	if s.Title != "My list" || s.Item != "Song" || s.Busy != 2 || s.Running != 1 || s.N != 2 || s.Of != 3 || s.Pos != 2 || s.Count != 4 {
 		t.Errorf("what's going on: %+v", s)
 	}
-	if math.Abs(s.All-(100+37.5+0)/3) > 0.01 || math.Abs(s.Item-50) > 0.01 {
-		t.Errorf("overall %.1f (want 45.8: the cancelled one is over), this video %.1f (want 50)", s.All, s.Item)
-	}
-	mu.Lock()
-	b.Pos, b.Progress = 3, 50.5 // the 3rd video starts: its own line from 0, the list's goes on
-	mu.Unlock()
-	if s := trayStatus(); s.Item > 3 || s.All < 50 {
-		t.Errorf("next video: this one %.1f, overall %.1f", s.Item, s.All)
+	if math.Abs(s.All-(100+37.5+0)/3) > 0.01 || s.Progress != 37.5 {
+		t.Errorf("overall %.1f (want 45.8: the cancelled one is over), the playlist %.1f (want 37.5)", s.All, s.Progress)
 	}
 }
 
@@ -648,14 +879,11 @@ func TestTimeLeft(t *testing.T) {
 }
 
 // TestForgedLines: a line break in a title (a web page's can have one) starts a line that looks
-// like one of ТЯГА's own. Only lines with the run's mark count, and Cancel leaves alone an older
-// file that a forged "Destination" line named.
+// like one of ТЯГА's own. Only lines with the run's mark count.
 func TestForgedLines(t *testing.T) {
 	dir := t.TempDir()
 	old := filepath.Join(dir, "precious.mp3")
-	os.WriteFile(old, []byte("x"), 0o644)
-	os.Chtimes(old, time.Now().Add(-time.Hour), time.Now().Add(-time.Hour))
-	j := &Job{mark: "~m~", began: time.Now(), dir: dir}
+	j := &Job{mark: "~m~", dir: dir}
 	onLine(j, "FILE|"+old)
 	onLine(j, `SONG|{"filepath":"`+old+`"}`)
 	onLine(j, `TRACK|{"filepath":"`+old+`"}`)
@@ -671,28 +899,40 @@ func TestForgedLines(t *testing.T) {
 	if len(j.paths) != 1 || j.paths[0] != mine {
 		t.Errorf("the marked line: %v", j.paths)
 	}
-	fresh := filepath.Join(dir, "new.webm")
-	os.WriteFile(fresh, []byte("x"), 0o644)
-	os.WriteFile(old+".part", []byte("x"), 0o644)
-	onLine(j, "[download] Destination: "+old)
-	onLine(j, "[download] Destination: "+fresh)
-	got := strings.Join(leftovers(j), "\n")
-	if strings.Contains(got, old+"\n") || strings.HasSuffix(got, old) || !strings.Contains(got, fresh) || !strings.Contains(got, old+".part") {
-		t.Errorf("leftovers: %q", got)
-	}
 }
 
-// TestStillEnding: the same link pasted again while its cancelled run is still removing its
-// unfinished files waits for it; it would resume those files and have them deleted under it.
-func TestStillEnding(t *testing.T) {
+// A download waits while another one is making the same files, running or still ending: of the same
+// playlist or video in the same format, however it's linked. The others go ahead.
+func TestFilesBusy(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
-	old := &Job{URL: "https://youtu.be/a", Options: Options{Mode: "audio"}, Status: "cancelled"}
-	again := &Job{URL: "https://youtu.be/a", Options: Options{Mode: "audio"}, Status: "queued"}
-	other := &Job{URL: "https://youtu.be/b", Options: Options{Mode: "audio"}, Status: "queued"}
-	procs[old] = &exec.Cmd{}
-	defer delete(procs, old)
-	if !stillEnding(again) || stillEnding(other) {
-		t.Errorf("stillEnding: the same link %v, another link %v", stillEnding(again), stillEnding(other))
+	m4a, mp3, video := Options{Mode: "audio", Format: "m4a"}, Options{Mode: "audio", Format: "mp3"}, Options{Mode: "video"}
+	one, piece := m4a, video
+	one.Merge = true
+	piece.From, piece.To = "0:10", "0:20"
+	for _, c := range []struct {
+		what         string
+		first, again *Job
+		wait         bool
+	}{
+		{"a video twice", &Job{URL: "https://youtu.be/dQw4w9WgXcQ", Options: video}, &Job{URL: "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=5", Options: video}, true},
+		{"its sound as well", &Job{URL: "https://youtu.be/dQw4w9WgXcQ", Options: video}, &Job{URL: "https://youtu.be/dQw4w9WgXcQ", Options: m4a}, false},
+		{"a piece of it as well", &Job{URL: "https://youtu.be/dQw4w9WgXcQ", Options: video}, &Job{URL: "https://youtu.be/dQw4w9WgXcQ", Options: piece}, false},
+		{"another video", &Job{URL: "https://youtu.be/dQw4w9WgXcQ", Options: video}, &Job{URL: "https://youtu.be/dQw4w9WgXcR", Options: video}, false},
+		{"another site's link twice", &Job{URL: "https://vimeo.com/76979871", Options: video}, &Job{URL: "https://vimeo.com/76979871", Options: video}, true},
+		{"a playlist as one file and as songs", &Job{URL: "https://www.youtube.com/playlist?list=PLx", List: true, Options: one}, &Job{URL: "https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=PLx", List: true, Options: m4a}, true},
+		{"a playlist in two formats", &Job{URL: "https://www.youtube.com/playlist?list=PLx", List: true, Options: one}, &Job{URL: "https://www.youtube.com/playlist?list=PLx", List: true, Options: mp3}, false},
+		{"two playlists", &Job{URL: "https://www.youtube.com/playlist?list=PLx", List: true, Options: m4a}, &Job{URL: "https://www.youtube.com/playlist?list=PLy", List: true, Options: m4a}, false},
+		{"one channel twice", &Job{URL: "https://www.youtube.com/@name/videos", List: true, Options: m4a}, &Job{URL: "https://www.youtube.com/@name/videos", List: true, Options: m4a}, true},
+		{"a playlist and a video of it", &Job{URL: "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLx", List: true, Options: m4a}, &Job{URL: "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLx", Options: m4a}, false},
+	} {
+		for _, status := range []string{"running", "cancelled"} {
+			c.first.Status = status
+			procs[c.first] = &exec.Cmd{}
+			if got := filesBusy(c.again); got != c.wait {
+				t.Errorf("%s, the first %s: waits: %v", c.what, status, got)
+			}
+			delete(procs, c.first)
+		}
 	}
 }
