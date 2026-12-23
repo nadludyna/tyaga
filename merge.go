@@ -531,7 +531,7 @@ func mergePlaylist(j *Job, tracks []track) (string, error) {
 	if old != nil && filepath.Dir(old.Path) == filepath.Clean(home) && strings.EqualFold(filepath.Ext(old.Path), ext) && replace(tmp, old) == nil {
 		out = old.Path
 	} else {
-		out, same, err = give(tmp, filepath.Join(home, base), ext, nil, func(there string) (bool, string) { return compare(tmp, there, "") })
+		out, same, err = give(tmp, home, base, ext, nil, func(there string) (bool, string) { return compare(tmp, there, "") })
 		if err != nil {
 			return "", err
 		}

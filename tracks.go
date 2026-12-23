@@ -145,7 +145,7 @@ func (j *Job) giveTracks(info splitInfo) {
 	if in := j.inside(long); in != "" {
 		base = filepath.Join(j.dir, strings.TrimSuffix(in, filepath.Ext(in)))
 	}
-	base = filepath.Join(filepath.Dir(base), cmp.Or(strings.TrimRight(filepath.Base(base), ". "), "_"))
+	dir, name := filepath.Dir(base), cmp.Or(strings.TrimRight(filepath.Base(base), ". "), "_")
 	theirs := j.there[long]
 	mu.Unlock()
 
@@ -163,7 +163,7 @@ func (j *Job) giveTracks(info splitInfo) {
 	// gets the tracks it lacks.
 	var lacks []string
 	took := func(to string) { archiveAdd(way, id, to, nil) }
-	to, same, err := give(from, base, "", took, func(there string) (bool, string) {
+	to, same, err := give(from, dir, name, "", took, func(there string) (bool, string) {
 		lacks = nil
 		for _, t := range tracks {
 			p := filepath.Join(there, filepath.Base(t))

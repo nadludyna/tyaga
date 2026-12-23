@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync/atomic"
 	"testing"
 )
@@ -114,10 +115,16 @@ func testUnpackedYtdlp(t *testing.T, b ytdlpBuild) {
 	}
 
 	// An archive with a name pointing outside the folder is refused.
-	evil, sum := fakeRelease(t, map[string]string{b.exe: "x", "../escaped.txt": "x"})
-	archive, sums = evil, sum+"  "+b.zip+"\n"
-	if _, err := setupUnpackedYtdlp(b); err == nil {
-		t.Error("an archive writing outside its folder should be refused")
+	names := []string{"../escaped.txt", "x/../../escaped.txt", "/escaped.txt"}
+	if runtime.GOOS == "windows" {
+		names = append(names, `..\escaped.txt`, `C:\escaped.txt`, "C:escaped.txt")
+	}
+	for _, name := range names {
+		evil, sum := fakeRelease(t, map[string]string{b.exe: "x", name: "x"})
+		archive, sums = evil, sum+"  "+b.zip+"\n"
+		if _, err := setupUnpackedYtdlp(b); err == nil {
+			t.Errorf("an archive with %q in it should be refused", name)
+		}
 	}
 	if fileExists(filepath.Join(binDir, "escaped.txt")) || fileExists(filepath.Join(filepath.Dir(binDir), "escaped.txt")) {
 		t.Error("a file got out of the folder")

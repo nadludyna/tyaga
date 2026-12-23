@@ -444,7 +444,7 @@ func retitle(work string, s song, artist, title, albumName string, rename bool) 
 		return s
 	}
 	from := s.Filepath
-	to, found, err := give(from, filepath.Join(dir, name), ext, func(to string) { archiveMoved(from, to) },
+	to, found, err := give(from, dir, name, ext, func(to string) { archiveMoved(from, to) },
 		func(there string) (bool, string) { return compare(from, there, "") })
 	if err != nil || found && os.Remove(from) != nil {
 		return s

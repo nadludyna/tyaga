@@ -485,7 +485,7 @@ func TestGive(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			told := ""
-			to, same, err := give(from, filepath.Join(home, "Song"), ".mp3", func(to string) { told = to }, nil)
+			to, same, err := give(from, home, "Song", ".mp3", func(to string) { told = to }, nil)
 			if b, _ := os.ReadFile(to); err != nil || same || told != to || string(b) != from {
 				t.Errorf("%s → %s: %v, same %v, told %q, has %q in it", from, to, err, same, told, b)
 			}
@@ -499,6 +499,27 @@ func TestGive(t *testing.T) {
 	}
 	if got := files(home); len(got) != 22 || !slices.Contains(got, "Song (22).mp3") {
 		t.Errorf("%d files: %q", len(got), got)
+	}
+}
+
+// A name that would take a file out of the folder it goes to is refused, wherever the name comes
+// from, and the file stays where it was.
+func TestGiveStaysInside(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "a", "Music")
+	from := filepath.Join(t.TempDir(), "made")
+	put(t, filepath.Dir(from), "made")
+	names := []string{"../Song", "../../Song", "x/../../Song", "/Song"}
+	if runtime.GOOS == "windows" {
+		names = append(names, `..\Song`, `C:\Song`, "C:Song")
+	}
+	for _, name := range names {
+		if to, _, err := give(from, home, name, ".mp3", nil, nil); err == nil || !fileExists(from) {
+			t.Fatalf("%q went to %s: %v", name, to, err)
+		}
+	}
+	// A folder inside is fine: a playlist's.
+	if to, _, err := give(from, home, "List/Song", ".mp3", nil, nil); err != nil || to != filepath.Join(home, "List", "Song.mp3") {
+		t.Errorf("a playlist's file: %s, %v", to, err)
 	}
 }
 

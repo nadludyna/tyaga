@@ -36,17 +36,21 @@ import (
 // mu with it: moving can take a while, and the page asks for the list twice a second.
 var nameMu sync.Mutex
 
-// give moves a finished file or folder to base+ext, or to the next name that's free, and says where
-// it is now. took is told the name while it can't be anyone else's yet (for the archive). is looks
+// give moves a finished file or folder into dir as name+ext, or under the next name that's free, and
+// says where it is now. took is told the name while it can't be anyone else's yet (for the archive). is looks
 // at what already has a name: it's the same as what's being moved (then nothing is moved, and to is
 // the one that's there), or a tail tells the two apart and goes into the name (" [480p]"). Without
 // is only the name counts.
-func give(from, base, ext string, took func(to string), is func(there string) (same bool, tail string)) (to string, same bool, err error) {
+func give(from, dir, name, ext string, took func(to string), is func(there string) (same bool, tail string)) (to string, same bool, err error) {
 	for n := 1; ; n++ {
-		to = base + ext
+		file := name + ext
 		if n > 1 {
-			to = fmt.Sprintf("%s (%d)%s", base, n, ext)
+			file = fmt.Sprintf("%s (%d)%s", name, n, ext)
 		}
+		if !filepath.IsLocal(file) { // whoever chose the name: nothing leaves dir
+			return "", false, fmt.Errorf("the name points outside its folder: %s", file)
+		}
+		to = filepath.Join(dir, file)
 		if free, err := takeName(from, to, took); free || err != nil {
 			return to, false, err
 		}
@@ -57,8 +61,8 @@ func give(from, base, ext string, took func(to string), is func(there string) (s
 		if same {
 			return to, true, nil
 		}
-		if tail != "" && !strings.HasSuffix(base, tail) {
-			base, n = base+tail, 0
+		if tail != "" && !strings.HasSuffix(name, tail) {
+			name, n = name+tail, 0
 		}
 	}
 }
@@ -280,7 +284,7 @@ func (j *Job) place(from, want string) (string, error) {
 	if want != "" {
 		var err error
 		ext := filepath.Ext(want)
-		to, found, err = give(from, filepath.Join(dir, strings.TrimSuffix(want, ext)), ext, took,
+		to, found, err = give(from, dir, strings.TrimSuffix(want, ext), ext, took,
 			func(there string) (bool, string) { return compare(from, there, id) })
 		if err != nil {
 			return "", err

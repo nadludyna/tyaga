@@ -174,7 +174,7 @@ func renamed(path, title, artist, suffix string, cut, titleOnly bool) string {
 	if filepath.Dir(filepath.Join(dir, name+ext)) != filepath.Clean(dir) {
 		return path
 	}
-	to, _, err := give(path, filepath.Join(dir, name), ext, func(to string) { archiveMoved(path, to) }, nil)
+	to, _, err := give(path, dir, name, ext, func(to string) { archiveMoved(path, to) }, nil)
 	if err != nil {
 		return path
 	}

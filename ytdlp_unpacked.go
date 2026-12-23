@@ -341,19 +341,16 @@ func unzipAll(archive, dir string) error {
 		return err
 	}
 	defer zr.Close()
-	root, err := filepath.Abs(dir)
-	if err != nil {
-		return err
-	}
 	var out, all int64
 	for _, f := range zr.File {
 		all += int64(f.UncompressedSize64)
 	}
 	for _, f := range zr.File {
-		dst := filepath.Join(root, filepath.FromSlash(f.Name))
-		if rel, err := filepath.Rel(root, dst); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(f.Name) {
+		name := filepath.FromSlash(f.Name)
+		if !filepath.IsLocal(name) {
 			return fmt.Errorf("a file in the archive points outside it: %s", f.Name)
 		}
+		dst := filepath.Join(dir, name)
 		if f.FileInfo().IsDir() {
 			if err := os.MkdirAll(dst, 0o755); err != nil {
 				return err
