@@ -193,7 +193,9 @@ func TestFragmentForReal(t *testing.T) {
 	}
 	whole, _ := os.ReadFile(file)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.ServeContent(&slowly{w, len(whole) / 4, len(whole) / 8}, r, "Clip.mp4", time.Time{}, strings.NewReader(string(whole)))
+		// Slow enough for ffmpeg to say several times how far it is: it does so twice a second, and only once
+		// the encoder lets the first pictures out, which with ffmpeg 8.0 is two seconds of video later.
+		http.ServeContent(&slowly{w, len(whole) / 8, len(whole) / 8}, r, "Clip.mp4", time.Time{}, strings.NewReader(string(whole)))
 	}))
 	defer srv.Close()
 	t.Setenv("NO_PROXY", "127.0.0.1")
