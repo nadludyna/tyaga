@@ -583,7 +583,7 @@ var facts = {}, LOOKS = 4, looking = 0, toLook = [], looks = {}; // looks: what 
 function look(link, again) {
   var was = facts[link];
   if (was && was.dropped) { delete was.dropped; if (!was.title) peek(link); toLook.push(link); nextLook(); return; } // added again: looked up after all
-  if (was && !(again && (was.failed || was.stop))) return; // (what couldn't be downloaded then may be fine by now)
+  if (was && !(again && (was.failed || was.stop || was.ads < 0))) return; // (what couldn't be downloaded then may be fine by now, and SponsorBlock may answer)
   facts[link] = { looking: true, id: ytIds(link).v, title: was && was.title, channel: was && was.channel };
   peek(link);
   toLook.push(link);
@@ -754,10 +754,10 @@ function plan(c, m) {
   o.canSplit = audio && !o.whole && !o.part && f.chapters >= 2;
   o.album = o.canSplit && !!f.music && f.chapters >= 3; // its chapters are tracks; a talk's or a lesson's are only chapters
   o.split = o.canSplit && (p.split !== undefined ? p.split : o.album);
-  o.canAds = o.whole ? !f.looking && !o.stop : !o.part && (f.ads > 0 || junk); // (a playlist: known only as its videos download)
-  // Not known (still looking, couldn't look, SponsorBlock was silent, a playlist): cutting stays on, it only cuts what's known.
+  o.canAds = o.whole ? !f.looking && !o.stop : !o.part && !!(f.ads || junk); // (a playlist's are known only as its videos download, a silent SponsorBlock's (-1) when yt-dlp asks it)
+  // On unless it was turned off, also with nothing to cut: a row's "off" is then somebody's choice (other).
   // A fragment is taken as it is (buildArgs).
-  o.sponsors = !o.part && (p.sponsors !== undefined ? p.sponsors : o.canAds || !(f.ads === 0));
+  o.sponsors = !o.part && p.sponsors !== false;
   o.canMerge = o.whole && !o.stop && f.listCount !== 1; // (one video is one file anyway)
   o.merge = o.canMerge && !!p.merge;
   // Which of a playlist's videos: all of them unless some were unticked. items: the rest, as
@@ -901,9 +901,9 @@ function fillChips(c, f, o) {
   // From sound the talking goes along with the ads: the time is of both, and the hint says what of what.
   var ads = f.ads > 0 && f.adsSec || 0, talk = opt.mode === 'audio' && f.offtopic || 0;
   if (o.canAds) chips.push(sw(o.sponsors, 'noads',
-    o.whole ? T('Without ads') : T(f.ads > 0 ? 'Without ads' : 'Only the music') + ', −' + clockOf(ads + talk),
+    o.whole || f.ads < 0 ? T('Without ads') : T(f.ads > 0 ? 'Without ads' : 'Only the music') + ', −' + clockOf(ads + talk),
     !o.whole && ads && talk ? tr('Cut out the ads (' + clockOf(ads) + ') and the talking (' + clockOf(talk) + ') people marked in SponsorBlock', 'Вырезать рекламу (' + clockOf(ads) + ') и разговоры (' + clockOf(talk) + '), которые отметили люди в SponsorBlock') :
-      o.whole || f.ads > 0 ? 'Cut out the ads people marked in SponsorBlock' : 'Cut out the talking people marked in SponsorBlock', function () { set(c, 'sponsors', !o.sponsors); }));
+      o.whole || f.ads ? 'Cut out the ads people marked in SponsorBlock' : 'Cut out the talking people marked in SponsorBlock', function () { set(c, 'sponsors', !o.sponsors); }));
   // Rebuilt chip by chip only where something changed: the focus and what's under the pointer stay.
   chips.forEach(function (n, i) {
     var was = box.children[i];
@@ -2089,11 +2089,10 @@ function rowMenu(r, b, x, y, byKey) {
     fly.style.transformOrigin = (b ? at.left + 18 - parseFloat(fly.style.left) : 10) + 'px ' + (b ? at.top + 18 - parseFloat(fly.style.top) : 0) + 'px';
   });
 }
-// The same video once more, as the other kind. A video with no ads was asked for whole, but its sound
-// may have talking to cut out: it stays whole only where the switch was there and was turned off.
+// The same video once more, as the other kind.
 function other(r) {
-  var j = r.j, audio = j.mode === 'audio', cut = j.sponsors !== false || (!audio && !((facts[j.url] || {}).ads > 0));
-  act('/api/add', { text: j.url, mode: audio ? 'video' : 'audio', format: opt.format, quality: +opt.quality, edit: false, auto: !audio && !j.from && !j.to, playlist: false, split: false, merge: false, sponsors: cut, items: '', picked: [], from: j.from || '', to: j.to || '', lang: LANG }).then(goOn).then(function (x) {
+  var j = r.j, audio = j.mode === 'audio';
+  act('/api/add', { text: j.url, mode: audio ? 'video' : 'audio', format: opt.format, quality: +opt.quality, edit: false, auto: !audio && !j.from && !j.to, playlist: false, split: false, merge: false, sponsors: j.sponsors !== false, items: '', picked: [], from: j.from || '', to: j.to || '', lang: LANG }).then(goOn).then(function (x) {
     if (x.there) sayThere(r.name, x);
     return refresh();
   }, broke);

@@ -1,9 +1,11 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -88,10 +90,18 @@ func inspect(link string) Facts {
 		looks[l.url] = look
 	}
 	factsMu.Unlock()
-	if ok {
-		return f
+	if !ok {
+		return look()
 	}
-	return look()
+	if f.Ads < 0 { // SponsorBlock was silent then: only it is asked again
+		if parts, answered := sponsorSegments(f.ID); answered {
+			f.mark(parts, true)
+			factsMu.Lock()
+			factsCache[l.url] = f
+			factsMu.Unlock()
+		}
+	}
+	return f
 }
 
 // lookAt looks the link up with yt-dlp (no download) and asks SponsorBlock about ads.
@@ -118,11 +128,11 @@ func lookAt(link string) (f Facts) {
 		var wg sync.WaitGroup
 		// SponsorBlock is asked at the same time as yt-dlp, with the id from the link itself: one
 		// after the other added its answer time to every preview.
-		var adsSec, offtopic float64
-		var nAds int
+		var parts []marked
+		var answered bool
 		if l.id != "" {
 			wg.Add(1)
-			go func() { defer wg.Done(); nAds, adsSec, offtopic = sponsorSegments(l.id) }()
+			go func() { defer wg.Done(); parts, answered = sponsorSegments(l.id) }()
 		}
 		if inList {
 			wg.Add(1)
@@ -139,11 +149,10 @@ func lookAt(link string) (f Facts) {
 			f.Kind, f.ListTitle, f.ListCount, f.ListMore, f.Mix, f.Entries = "inlist", lf.ListTitle, lf.ListCount, lf.ListMore, lf.Mix, lf.Entries
 		}
 		if f.Error == "" && f.Stop == "" && f.ID != "" {
-			if f.ID == l.id {
-				f.Ads, f.AdsSec, f.Offtopic = nAds, adsSec, offtopic
-			} else { // the link didn't show its id plainly
-				f.Ads, f.AdsSec, f.Offtopic = sponsorSegments(f.ID)
+			if f.ID != l.id { // the link didn't show its id plainly
+				parts, answered = sponsorSegments(f.ID)
 			}
+			f.mark(parts, answered)
 		}
 	}
 	if u, err := url.Parse(l.url); err == nil && u.Host == "music.youtube.com" {
@@ -365,40 +374,70 @@ func listEntries(raw []json.RawMessage) []Entry {
 
 var sponsorBlock = "https://sponsor.ajay.app"
 
-// sponsorSegments asks SponsorBlock (the same service yt-dlp uses to cut them) what's known
-// about the video: how many ad bits and how long, and how long the non-music parts are.
-// n is -1 when it didn't answer: there may be some, and yt-dlp asks it again when it downloads.
-func sponsorSegments(id string) (n int, sec, offtopic float64) {
+// marked is a part of a video that people marked in SponsorBlock: from and to, in seconds, and
+// how long the video was then.
+type marked struct {
+	Segment       [2]float64
+	Category      string
+	VideoDuration float64
+}
+
+// sponsorSegments asks SponsorBlock (the same service yt-dlp uses to cut them) for the ads and the
+// parts without music marked in the video. answered is false when it was silent: there may be some, and
+// yt-dlp asks it again when it downloads.
+func sponsorSegments(id string) (parts []marked, answered bool) {
 	if os.Getenv("TYAGA_SPONSORBLOCK") == "fake" { // the test stand: ids with SPON in them have ads
 		if strings.Contains(id, "SPON") {
-			return 2, 80, 0
+			parts = []marked{{Segment: [2]float64{0, 50}, Category: "sponsor"}, {Segment: [2]float64{60, 90}, Category: "interaction"}}
 		}
-		return 0, 0, 0
+		return parts, true
 	}
 	q := url.Values{"videoID": {id}, "categories": {`["sponsor","selfpromo","interaction","music_offtopic"]`}}
 	c := http.Client{Timeout: 6 * time.Second}
 	resp, err := c.Get(sponsorBlock + "/api/skipSegments?" + q.Encode())
 	if err != nil {
-		return -1, 0, 0
+		return nil, false
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound { // its way to say that nothing is marked
-		return 0, 0, 0
+		return nil, true
 	}
-	var segs []struct {
-		Segment  [2]float64
-		Category string
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&parts) != nil {
+		return nil, false
 	}
-	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&segs) != nil {
-		return -1, 0, 0
+	return parts, true
+}
+
+// mark sets what there is to cut out of the video, as yt-dlp will: a part marked when the video had
+// another length doesn't count, and where two overlap the time counts once.
+func (f *Facts) mark(parts []marked, answered bool) {
+	f.Ads, f.AdsSec, f.Offtopic = 0, 0, 0
+	if !answered {
+		f.Ads = -1
+		return
 	}
-	for _, s := range segs {
-		if s.Category == "music_offtopic" {
-			offtopic += s.Segment[1] - s.Segment[0]
+	var all, ads [][2]float64
+	for _, p := range parts {
+		off := math.Abs(f.Duration - p.VideoDuration)
+		if p.VideoDuration > 0 && off >= 1 && (off >= 5 || off/(p.Segment[1]-p.Segment[0]) >= 0.05) { // yt-dlp's rule (duration_filter)
 			continue
 		}
-		n++
-		sec += s.Segment[1] - s.Segment[0]
+		all = append(all, p.Segment)
+		if p.Category != "music_offtopic" {
+			ads = append(ads, p.Segment)
+		}
 	}
-	return
+	f.Ads, f.AdsSec = len(ads), together(ads)
+	f.Offtopic = together(all) - f.AdsSec
+}
+
+// together: how long the parts are, with what they share counted once.
+func together(parts [][2]float64) (sec float64) {
+	slices.SortFunc(parts, func(a, b [2]float64) int { return cmp.Compare(a[0], b[0]) })
+	end := 0.0
+	for _, p := range parts {
+		sec += max(0, p[1]-max(p[0], end))
+		end = max(end, p[1])
+	}
+	return sec
 }

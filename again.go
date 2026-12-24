@@ -92,9 +92,9 @@ func (j *Job) looked() (Facts, bool) {
 	return Facts{}, false
 }
 
-// cutsAds: will anything be cut out of it, as far as it's known? Before the look at a video the page
-// asks for it without the ads, and after one that found none (plan in ui/page.js), whole: that's no
-// other download.
+// cutsAds: will anything be cut out of it, as far as it's known? Sponsors only says that nobody turned
+// the cutting off. When the look found nothing to cut, SponsorBlock isn't asked, and it's the same
+// download as a whole one.
 func (j *Job) cutsAds() bool {
 	f, known := j.looked()
 	return j.Sponsors && !j.fragment() && !(known && f.Ads == 0 && (f.Offtopic < 1 || j.Mode != "audio"))

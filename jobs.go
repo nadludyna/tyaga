@@ -466,7 +466,7 @@ func buildArgs(j *Job) []string {
 	// For music also the non-music parts of a clip (talking, intro scenes). A fragment comes as it is:
 	// their times are counted from the video's start, and yt-dlp would cut them out of the fragment by
 	// its own.
-	if j.Sponsors && !j.uncut && !cut {
+	if j.cutsAds() && !j.uncut && !cut {
 		cut := "sponsor,selfpromo,interaction"
 		if j.Mode == "audio" {
 			cut += ",music_offtopic"
@@ -1441,7 +1441,7 @@ func (j *Job) runYtdlp() {
 	if browserSource() == "" {
 		j.cookies, cookiesBack = cookieRun()
 	}
-	asked := j.Sponsors && !j.uncut // SponsorBlock is asked in this run
+	asked := j.cutsAds() && !j.uncut // SponsorBlock is asked in this run
 	wait, err := launch(j)
 	if err != nil {
 		if cookiesBack != nil {

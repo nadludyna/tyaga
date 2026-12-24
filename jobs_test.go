@@ -756,15 +756,16 @@ func TestSmoothSpeed(t *testing.T) {
 // The stand's SponsorBlock: ids with SPON in them have two ads, 80 s together.
 func TestFakeSponsorBlock(t *testing.T) {
 	t.Setenv("TYAGA_SPONSORBLOCK", "fake")
-	if n, sec, _ := sponsorSegments("SPONvideo01"); n != 2 || sec != 80 {
-		t.Fatalf("SPON: %d ads, %v s", n, sec)
-	}
-	if n, _, _ := sponsorSegments("Ab3dEf5Gh7J"); n != 0 {
-		t.Fatalf("plain: %d ads", n)
+	for id, want := range map[string]Facts{"SPONvideo01": {Ads: 2, AdsSec: 80}, "Ab3dEf5Gh7J": {}} {
+		var f Facts
+		if f.mark(sponsorSegments(id)); f.Ads != want.Ads || f.AdsSec != want.AdsSec {
+			t.Errorf("%s: %d ads, %v s; want %d, %v", id, f.Ads, f.AdsSec, want.Ads, want.AdsSec)
+		}
 	}
 }
 
-// SponsorBlock's silence isn't "nothing to cut": the page then left the cutting off.
+// What the card promises is what yt-dlp cuts, and SponsorBlock's silence isn't "nothing to cut": the page
+// then left the cutting off.
 func TestSponsorBlockAnswers(t *testing.T) {
 	t.Setenv("TYAGA_SPONSORBLOCK", "")
 	was := sponsorBlock
@@ -776,7 +777,10 @@ func TestSponsorBlockAnswers(t *testing.T) {
 		n             int
 		sec, offtopic float64
 	}{
-		{"an ad and an intro", 200, `[{"segment":[30,50],"category":"sponsor"},{"segment":[0,12.5],"category":"music_offtopic"}]`, 1, 20, 12.5},
+		{"an ad and an intro", 200, `[{"segment":[30,50],"category":"sponsor","videoDuration":250},{"segment":[0,12.5],"category":"music_offtopic"}]`, 1, 20, 12.5},
+		{"an ad inside the outro", 200, `[{"segment":[220,250],"category":"music_offtopic"},{"segment":[230,245],"category":"selfpromo"}]`, 1, 15, 15},
+		{"marked on a shorter cut of it", 200, `[{"segment":[0,12],"category":"music_offtopic","videoDuration":248.6}]`, 0, 0, 0},
+		{"a long part, a little off", 200, `[{"segment":[0,60],"category":"music_offtopic","videoDuration":248.6}]`, 0, 0, 60},
 		{"nothing is marked", 404, "Not Found", 0, 0, 0},
 		{"it's down", 503, "", -1, 0, 0},
 		{"not its answer", 200, "<html>", -1, 0, 0},
@@ -786,14 +790,41 @@ func TestSponsorBlockAnswers(t *testing.T) {
 			io.WriteString(w, c.body)
 		}))
 		sponsorBlock = srv.URL
-		if n, sec, offtopic := sponsorSegments("dQw4w9WgXcQ"); n != c.n || sec != c.sec || offtopic != c.offtopic {
-			t.Errorf("%s: %d ads, %v s, %v s of talking; want %d, %v, %v", c.what, n, sec, offtopic, c.n, c.sec, c.offtopic)
+		f := Facts{Duration: 250}
+		if f.mark(sponsorSegments("dQw4w9WgXcQ")); f.Ads != c.n || f.AdsSec != c.sec || f.Offtopic != c.offtopic {
+			t.Errorf("%s: %d ads, %v s, %v s of talking; want %d, %v, %v", c.what, f.Ads, f.AdsSec, f.Offtopic, c.n, c.sec, c.offtopic)
 		}
 		srv.Close()
 	}
+}
+
+// A link SponsorBlock was silent about is asked about again when it's pasted again, without another look.
+func TestSponsorBlockAskedAgain(t *testing.T) {
+	const link = "https://www.youtube.com/watch?v=SILENTthen1"
+	t.Setenv("TYAGA_SPONSORBLOCK", "")
+	was := sponsorBlock
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `[{"segment":[0,15],"category":"music_offtopic"}]`)
+	}))
+	defer srv.Close()
+	factsMu.Lock()
+	factsCache[link] = Facts{ID: "SILENTthen1", Kind: "video", Duration: 200, Ads: -1}
+	factsMu.Unlock()
+	defer func() {
+		sponsorBlock = was
+		factsMu.Lock()
+		delete(factsCache, link)
+		factsMu.Unlock()
+	}()
 	sponsorBlock = "http://127.0.0.1:1"
-	if n, _, _ := sponsorSegments("dQw4w9WgXcQ"); n != -1 {
-		t.Errorf("no answer: %d ads, want -1", n)
+	if f := inspect(link); f.Ads != -1 || f.Duration != 200 {
+		t.Errorf("still silent: %+v", f)
+	}
+	sponsorBlock = srv.URL
+	inspect(link)
+	sponsorBlock = "http://127.0.0.1:1"
+	if f := inspect(link); f.Ads != 0 || f.Offtopic != 15 {
+		t.Errorf("it answered: %d ads, %v s of talking; want 0, 15", f.Ads, f.Offtopic)
 	}
 }
 
@@ -807,6 +838,8 @@ func TestCutsShortTalking(t *testing.T) {
 	for mode, want := range map[string]bool{"audio": true, "video": false} {
 		if j := (&Job{URL: link, Options: Options{Mode: mode, Sponsors: true}}); j.cutsAds() != want {
 			t.Errorf("%s: something is cut: %t, want %t", mode, !want, want)
+		} else if got := slices.Contains(buildArgs(j), "--sponsorblock-remove"); got != want {
+			t.Errorf("%s: yt-dlp is asked to cut: %t, want %t", mode, got, want)
 		}
 	}
 }

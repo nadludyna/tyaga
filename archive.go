@@ -65,7 +65,7 @@ func (j *Job) kind() string {
 	if j.byChapters() {
 		kind += " split"
 	}
-	if j.Sponsors {
+	if j.cutsAds() {
 		kind += sponsorsCut
 	}
 	return kind

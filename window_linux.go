@@ -109,6 +109,7 @@ var win struct {
 }
 
 func startLinuxPage(address string) {
+	freshIcon()
 	if gtkStart != nil && gtkStart(address) {
 		return
 	}
@@ -861,6 +862,21 @@ func loginProfile() string { return filepath.Join(loginDir(), "Default") }
 //  A launcher for the desktop's app menu (tyaga -desktop)
 // ---------------------------------------------------------------------------
 
+func launcherIcon() string { return filepath.Join(appDir, "tyaga.png") }
+
+// freshIcon brings the launcher's icon up to date where there is one: an update replaces only the
+// program, and the launcher and the notifications kept the old picture.
+func freshIcon() {
+	icon := icoPNG(iconICO, 256)
+	for _, p := range []string{launcherIcon(), filepath.Join(dataDir, "icon.png")} { // (the second: from older versions)
+		if old, err := os.ReadFile(p); err == nil && !bytes.Equal(old, icon) {
+			if err := os.WriteFile(p, icon, 0o644); err != nil {
+				logf("The launcher's icon: %v", err)
+			}
+		}
+	}
+}
+
 // desktopEntry is a .desktop file for this copy of ТЯГА: the program where it is, its icon
 // (written next to it), and the window's name, so the desktop knows the window is this app's.
 // The icon isn't in .tyaga-data: KDE's KRunner shows no icon from a hidden folder. The one older
@@ -870,7 +886,7 @@ func desktopEntry() string {
 	if err == nil {
 		exe, _ = filepath.EvalSymlinks(exe)
 	}
-	icon := filepath.Join(appDir, "tyaga.png")
+	icon := launcherIcon()
 	if os.WriteFile(icon, icoPNG(iconICO, 256), 0o644) == nil {
 		os.Remove(filepath.Join(dataDir, "icon.png"))
 	}

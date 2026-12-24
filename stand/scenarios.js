@@ -677,27 +677,29 @@ const S = {
     await back();
   },
   // The talking in a music video goes however short it is (12 s of an intro stayed: under 20 it wasn't
-  // even offered), when SponsorBlock was silent at the look (yt-dlp asks it again), and from the sound
-  // made of a downloaded video, which had nothing to cut out of it as a video.
+  // even offered), and when SponsorBlock was silent at the look (yt-dlp asks it again): the card says so.
+  // The sound made of a downloaded video keeps what the video was made to keep, also after a reload.
   async intro({ pg, paste, card, mode, answer, expect }) {
     const facts = async more => answer('/api/inspect', async (b, r) => Object.assign(await (await r.fetch()).json(), more));
-    const sent = () => pg.evaluate(() => options(cards[0]).sponsors);
+    const sent = () => pg.evaluate(() => options(cards[0]).sponsors), chips = async () => (await card()).chips;
+    const fresh = async tag => { await pg.evaluate(() => setCards([])); await paste(L(tag, 'Song')); };
     await mode('audio');
     let back = await facts({ ads: 0, adsSec: 0, offtopic: 12 });
-    await paste(L('i1', 'Song'));
-    const chips = (await card()).chips;
-    expect(chips.some(x => /Только музыка, −0:12/.test(x)) && await sent() === true, `12 s of an intro are cut, and it says so (${chips.join(' | ')}; cut: ${await sent()})`);
+    await fresh('i1');
+    expect((await chips()).some(x => /Только музыка, −0:12/.test(x)) && await sent(), `12 s of an intro are cut, and it says so (${(await chips()).join(' | ')}; cut: ${await sent()})`);
     await back(); back = await facts({ ads: -1, adsSec: 0, offtopic: 0 });
-    await pg.evaluate(() => setCards([])); await paste(L('i2', 'Song'));
-    expect(await sent() === true && (await card()).chips.length === 1, `SponsorBlock was silent: still asked to cut (${await sent()}), nothing promised (${(await card()).chips.join(' | ')})`);
+    await fresh('i2');
+    expect((await chips()).some(x => /Без рекламы$/.test(x)) && await sent(), `SponsorBlock was silent: cut if there is any, no time promised (${(await chips()).join(' | ')}; cut: ${await sent()})`);
+    await pg.click('.pvc .chip:has(span:text("Без рекламы"))'); await sleep(200);
+    expect(await sent() === false, `and it can be turned off (cut: ${await sent()})`);
+    await back(); back = await facts({ ads: 0, adsSec: 0, offtopic: 0 });
+    await mode('video'); await fresh('i3');
+    expect((await chips()).length === 1 && await sent(), `nothing to cut: no switch, and not "turned off" (${(await chips()).join(' | ')}; cut: ${await sent()})`);
     await back();
-    let asked = [];
-    back = await answer('/api/add', async (b, r) => { asked.push(JSON.parse(r.request().postData())); return { ids: [] }; });
-    const row = more => pg.evaluate(j => { other({ name: '', j }); }, Object.assign({ url: L('i3', 'Song'), mode: 'video', sponsors: false }, more));
-    await row({}); await sleep(200);
-    await pg.evaluate(u => { facts[u] = { ads: 1 }; }, L('i3', 'Song')); await row({}); await sleep(200);
-    expect(asked.length === 2 && asked[1].sponsors === false, `its ads were kept on purpose: so they are in the sound (${JSON.stringify(asked.map(a => a.sponsors))})`);
-    expect(asked[0].mode === 'audio' && asked[0].sponsors === true, `the sound of a video that had no ads: ${JSON.stringify(asked.map(a => a.sponsors))}`);
+    const asked = [];
+    back = await answer('/api/add', b => { asked.push(b.mode + ' ' + b.sponsors); return { ids: [] }; });
+    for (const sponsors of [true, false]) { await pg.evaluate(j => other({ name: '', j }), { url: L('i4', 'Song'), mode: 'video', sponsors }); await sleep(200); }
+    expect(asked.join() === 'audio true,audio false', `the sound of a video: cut, unless that was turned off for the video (${asked.join()})`);
     await back();
   },
   // Times typed before the look at the video is over are fitted to its length when that comes. The card
