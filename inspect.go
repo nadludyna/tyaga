@@ -398,7 +398,7 @@ type marked struct {
 
 // sponsorSegments asks SponsorBlock (the same service yt-dlp uses to cut them) for the ads and the
 // parts without music marked in the video. answered is false when it was silent: there may be some, and
-// yt-dlp asks it again when it downloads.
+// it's asked again before the download (findAds).
 func sponsorSegments(id string) (parts []marked, answered bool) {
 	if os.Getenv("TYAGA_SPONSORBLOCK") == "fake" { // the test stand: ids with SPON in them have ads
 		if strings.Contains(id, "SPON") {
