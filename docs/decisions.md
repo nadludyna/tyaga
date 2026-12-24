@@ -409,10 +409,12 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   each.
 - **From sound every part without music goes, however short** (the owner, 2026-12). Under 20 s of it in
   a video weren't cut or offered, so a 15-second intro stayed in the song. When SponsorBlock doesn't
-  answer at the look at a link, the cutting stays on and yt-dlp asks again: silence was taken for
-  "nothing is marked". The card then has the switch without a time. A row's "sponsors: off" means only
-  that somebody turned the cutting off, so the sound made of a downloaded video is cut too; that there
-  is nothing to cut is ТЯГА's to know (`cutsAds`), and SponsorBlock isn't asked again for it.
+  answer at the look at a link, the cutting stays on and the card has the switch without a time (silence
+  was taken for "nothing is marked"). ТЯГА asks once more right before the download, for 6 s; silent
+  again, the video comes whole, with the note. yt-dlp isn't left to ask: it waits up to 100 s. A row's
+  "sponsors: off" means only that somebody turned the cutting off, so the sound made of a downloaded
+  video is cut too; that there is nothing to cut is ТЯГА's to know (`cutsAds`), and SponsorBlock isn't
+  asked again for it.
 - **A fragment is taken as it is, its ads too.** SponsorBlock counts from the video's start and yt-dlp
   cuts by the fragment's own: 5:00–7:00 of a video with an ad at 0:30 lost half a minute that was
   wanted, and an ad inside the fragment stayed.

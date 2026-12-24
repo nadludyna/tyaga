@@ -3,7 +3,10 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -420,6 +423,94 @@ touch "$home/$id.mp4"; say "GOT|Youtube $id|$home/$id.mp4"; say "FILE|$home/$id.
 	}
 	if n := len(runs()); n != 4 {
 		t.Errorf("%d runs, want two for the second and one for each of the others", n)
+	}
+}
+
+// SponsorBlock was silent when the link was looked at. ТЯГА asks it once more before the download, and
+// yt-dlp, which would wait for it up to 100 s, only when it has said that there is something to cut.
+func TestSponsorBlockAskedBeforeDownload(t *testing.T) {
+	standIn(t, `
+echo "${link##*=} ${cut:-no}" >> "$0.cuts"
+say "PROG|10|10|NA|1|1|NA|NA"
+f="$home/${link##*=}.mp4"; touch "$f"; say "GOT|Youtube ${link##*=}|$f"; say "FILE|$f"
+`)
+	t.Setenv("TYAGA_SPONSORBLOCK", "")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("videoID") {
+		case "stillsilent":
+			http.Error(w, "down", http.StatusInternalServerError)
+		case "nothingther":
+			http.NotFound(w, r)
+		default:
+			io.WriteString(w, `[{"segment":[0,15],"category":"sponsor"}]`)
+		}
+	}))
+	defer srv.Close()
+	defer func(was string) { sponsorBlock = was }(sponsorBlock)
+	sponsorBlock = srv.URL
+	for _, c := range []struct{ id, list, cut, note string }{
+		{"stillsilent", "", "no", saidWhole},
+		{"nothingther", "", "no", ""},
+		{"hassomeads1", "", "yes", ""},
+		{"insidealist", "&list=PLaaa", "yes", ""}, // looked at with its playlist, downloaded alone
+	} {
+		link := "https://www.youtube.com/watch?v=" + c.id
+		factsMu.Lock()
+		factsCache[link+c.list] = Facts{ID: c.id, Kind: "video", Duration: 200, Ads: -1}
+		factsMu.Unlock()
+		defer func() { factsMu.Lock(); delete(factsCache, link+c.list); factsMu.Unlock() }()
+		addJobs([]string{link}, Options{Mode: "video", Sponsors: true})
+		mu.Lock()
+		j := jobs[len(jobs)-1]
+		mu.Unlock()
+		until(t, c.id+" done", func() bool { return j.Status == "done" && len(procs) == 0 })
+		mu.Lock()
+		note := j.Note
+		mu.Unlock()
+		runs, _ := os.ReadFile(tools.ytdlp + ".cuts")
+		os.Remove(tools.ytdlp + ".cuts")
+		if got, want := string(runs), c.id+" "+c.cut+"\n"; got != want || note != c.note {
+			t.Errorf("%s: yt-dlp's runs %q, note %q; want %q, %q", c.id, got, note, want, c.note)
+		}
+	}
+}
+
+// A row resumed after a restart knows nothing of the look at its video, so yt-dlp is asked to cut, and the
+// file is remembered as a cut one. Asked for again when it's known that there is nothing to cut, it's the
+// same file. One with the ads left in is another.
+func TestCutOfNothingIsWhole(t *testing.T) {
+	home, _ := standIn(t, `
+id=${link##*=}
+grep -qs "youtube $id" "$skip" && { echo "[download] $id: has already been recorded in the archive"; exit 0; }
+say "PROG|10|10|NA|1|1|NA|NA"
+touch "$home/$id.mp4"; say "GOT|Youtube $id|$home/$id.mp4"; say "FILE|$home/$id.mp4"
+`)
+	const link = "https://www.youtube.com/watch?v=nothingther"
+	download := func(sponsors bool) (already bool) {
+		addJobs([]string{link}, Options{Mode: "video", Sponsors: sponsors})
+		mu.Lock()
+		j := jobs[len(jobs)-1]
+		mu.Unlock()
+		until(t, "done", func() bool { return j.Status == "done" && len(procs) == 0 })
+		mu.Lock()
+		defer mu.Unlock()
+		return j.Already
+	}
+	download(true)
+	first, renamed := filepath.Join(home, "nothingther.mp4"), filepath.Join(home, "Renamed.mp4")
+	if err := os.Rename(first, renamed); err != nil {
+		t.Fatal(err)
+	}
+	archiveMoved(first, renamed)
+	factsMu.Lock()
+	factsCache[link] = Facts{ID: "nothingther", Kind: "video", Duration: 200}
+	factsMu.Unlock()
+	defer func() { factsMu.Lock(); delete(factsCache, link); factsMu.Unlock() }()
+	if !download(true) {
+		t.Error("with nothing to cut: downloaded again")
+	}
+	if download(false) {
+		t.Error("with the ads left in: taken for the one they were to be cut out of")
 	}
 }
 

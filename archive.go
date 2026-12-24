@@ -76,6 +76,20 @@ func (j *Job) kind() string {
 // the sponsors cut out, it isn't taken for a cut one.
 const sponsorsCut = " sb"
 
+// archiveWays: the ways that count as downloaded already. Where there is nothing to cut out, a file is the
+// same with it cut: it was made when that wasn't known, by a row resumed after a restart for one. Call with
+// mu held.
+func (j *Job) archiveWays() []string {
+	way := j.archiveWay()
+	if way == "" {
+		return nil
+	}
+	if j.Sponsors && !j.cutsAds() {
+		return []string{way + sponsorsCut, way}
+	}
+	return []string{way}
+}
+
 // loadArchive reads downloads.json once. Call with archMu held.
 func loadArchive() {
 	if archLoaded {
@@ -100,20 +114,20 @@ func saveArchive() {
 }
 
 // archiveRun writes the archive file for one run, as yt-dlp's --download-archive reads it: the
-// videos already downloaded this way whose files are still there, and what the row itself finished
-// before (mine: file → video), whatever the archive says: SponsorBlock may have been silent then,
-// or it's a cut piece. A video with one of the row's own files gone is downloaded again. Returns
-// the file's path ("" when there's nothing to skip) and the videos' files by their ids (yt-dlp names
-// the ones it skips by id).
-func archiveRun(way string, mine map[string]string) (string, map[string][]string) {
+// videos already downloaded in one of these ways (archiveWays) whose files are still there, and what the
+// row itself finished before (mine: file → video), whatever the archive says: SponsorBlock may have been
+// silent then, or it's a cut piece. A video with one of the row's own files gone is downloaded again.
+// Returns the file's path ("" when there's nothing to skip) and the videos' files by their ids (yt-dlp
+// names the ones it skips by id).
+func archiveRun(ways []string, mine map[string]string) (string, map[string][]string) {
 	files := map[string][]string{} // by archive id
-	if way != "" {
+	if len(ways) > 0 {
 		archMu.Lock()
 		loadArchive()
 		all := slices.Clone(arch)
 		archMu.Unlock()
 		for _, a := range all {
-			if id, w, ok := strings.Cut(a.Key, "|"); ok && w == way {
+			if id, w, ok := strings.Cut(a.Key, "|"); ok && slices.Contains(ways, w) {
 				if there := filesAt(a.Path); len(there) > 0 {
 					files[id] = there
 				}

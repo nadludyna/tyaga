@@ -1277,6 +1277,10 @@ func (j *Job) asks() func(*Job) {
 		return findPicked
 	case j.Auto && j.Mode == "audio" && !j.List && !j.Split && !j.fragment():
 		return findAlbum
+	case j.cutsAds() && !j.uncut:
+		if f, known := j.looked(); known && f.Ads < 0 {
+			return func(j *Job) { findAds(j, f.ID) }
+		}
 	}
 	return nil
 }
@@ -1293,6 +1297,15 @@ func getReady(j *Job, find func(*Job)) {
 	}
 	mu.Unlock()
 	pump()
+}
+
+// findAds: SponsorBlock was silent when the video was looked at, so it's asked once more. Silent again:
+// the video comes whole. yt-dlp would wait for it up to 100 s before every download, ТЯГА waits 6.
+func findAds(j *Job, id string) {
+	_, answered := sponsorsAgain(id)
+	mu.Lock()
+	defer mu.Unlock()
+	j.uncut = !answered
 }
 
 // findPicked: the picked videos of a playlist were numbered by their places when it was looked
@@ -1396,7 +1409,7 @@ func start(j *Job) {
 		mu.Lock()
 		j.dir = dir
 		j.way = j.archiveWay()
-		way, mine := j.way, maps.Clone(j.mine)
+		ways, mine := j.archiveWays(), maps.Clone(j.mine)
 		mu.Unlock()
 		err := j.openWork()
 		var said, skip string
@@ -1404,7 +1417,7 @@ func start(j *Job) {
 		if err != nil {
 			said = noFolder(dir, err)
 		} else {
-			skip, there = archiveRun(way, mine)
+			skip, there = archiveRun(ways, mine)
 		}
 
 		mu.Lock()

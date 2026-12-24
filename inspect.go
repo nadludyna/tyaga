@@ -94,14 +94,28 @@ func inspect(link string) Facts {
 		return look()
 	}
 	if f.Ads < 0 { // SponsorBlock was silent then: only it is asked again
-		if parts, answered := sponsorSegments(f.ID); answered {
+		if parts, answered := sponsorsAgain(f.ID); answered {
 			f.mark(parts, true)
-			factsMu.Lock()
-			factsCache[l.url] = f
-			factsMu.Unlock()
 		}
 	}
 	return f
+}
+
+// sponsorsAgain asks SponsorBlock about a video it was silent about, and puts its answer into every look at
+// that video: its link may have been written in several ways.
+func sponsorsAgain(id string) (parts []marked, answered bool) {
+	if parts, answered = sponsorSegments(id); !answered {
+		return nil, false
+	}
+	factsMu.Lock()
+	defer factsMu.Unlock()
+	for link, f := range factsCache {
+		if f.ID == id && f.Ads < 0 {
+			f.mark(parts, true)
+			factsCache[link] = f
+		}
+	}
+	return parts, true
 }
 
 // lookAt looks the link up with yt-dlp (no download) and asks SponsorBlock about ads.
