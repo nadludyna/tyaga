@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the Windows resources (icon + version info) into .syso files that "go build"
-# picks up by itself for windows/amd64 and windows/arm64. Needs llvm-windres
+# Builds the Windows resources (icon + version info) into .syso files here, which "go build" links in
+# by itself with this package (winres.go), for windows/amd64 and windows/arm64. Needs llvm-windres
 # (apt install llvm). The .syso files are committed, so a normal build doesn't need this;
 # the release workflow reruns it to stamp the real version.
 #   winres/make.sh 1.2.0
@@ -31,5 +31,5 @@ sed -e "s/@MAJOR@/$major/g; s/@MINOR@/$minor/g; s/@PATCH@/$patch/g; s/@VERSION@/
 trap 'rm -f tyaga.rc' EXIT
 # --no-preprocess: the script needs no C preprocessor, and so no clang on the machine.
 for arch in amd64:x86_64 arm64:aarch64; do
-  "$windres" --no-preprocess --target="${arch#*:}-w64-mingw32" -O coff tyaga.rc "../rsrc_windows_${arch%%:*}.syso"
+  "$windres" --no-preprocess --target="${arch#*:}-w64-mingw32" -O coff tyaga.rc "rsrc_windows_${arch%%:*}.syso"
 done

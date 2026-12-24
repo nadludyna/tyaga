@@ -9,7 +9,8 @@ notifications and the folder dialog go over D-Bus (`tray_linux.go`). The window 
 embedded page (`ui/`: `index.html`, `page.css`, `page.js`, merged into one document when served).
 With `-no-browser` (the test stand, CI) it's only the server. There are no macOS releases.
 
-`README.md` covers what ТЯГА does, how to run it from source and where things are in the code.
+`README.md` covers what ТЯГА does and how to run it from source, `app/README.md` where things are in
+the code: the Go files named here are in `app/`.
 `docs/ui-principles.md` defines how the window must behave; `docs/decisions.md` records why things
 are the way they are, and what was tried and rejected. Read both before changing the page.
 
@@ -60,7 +61,7 @@ From the repo root (on Windows: Git Bash; the stand also runs on Linux):
 gofmt -l .                                   # must print nothing (CI fails on it, import order too)
 go vet ./... && GOOS=windows go vet ./...    # run both: part of the code is Windows-only, part Linux-only
 go test ./...                                # the merge and cover tests need ffmpeg in PATH
-TYAGA_LIVE=1 go test -run Live -v            # also calls the real YouTube, GitHub and Apple
+TYAGA_LIVE=1 go test ./app -run Live -v      # also calls the real YouTube, GitHub and Apple
 node stand/syntax.js                         # checks that the page's script compiles
 ```
 

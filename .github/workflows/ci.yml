@@ -17,7 +17,6 @@ on:
       - 'go.sum'
       - 'ui/**'
       - 'winres/**'
-      - '*.syso'
       - '.github/workflows/ci.yml'
 
 jobs:
@@ -32,7 +31,7 @@ jobs:
       - id: diff
         run: |
           if [ "${{ github.event_name }}" != pull_request ] \
-            || git diff --name-only HEAD^1 HEAD | grep -qE '\.go$|^go\.(mod|sum)$|^(ui|winres)/|^[^/]*\.syso$|^\.github/workflows/ci\.yml$'; then
+            || git diff --name-only HEAD^1 HEAD | grep -qE '\.go$|^go\.(mod|sum)$|^(ui|winres)/|^\.github/workflows/ci\.yml$'; then
             echo run=true >> "$GITHUB_OUTPUT"
           else
             echo run=false >> "$GITHUB_OUTPUT"
@@ -79,7 +78,7 @@ jobs:
           else
             echo "::error::winres failed: $(echo "$out" | tr '\n' ' ')"; exit 1
           fi
-          git checkout -- rsrc_windows_*.syso # keep the committed ones
+          git checkout -- winres/rsrc_windows_*.syso # keep the committed ones
 
       - name: Build for Windows
         run: |
