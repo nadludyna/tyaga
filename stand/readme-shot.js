@@ -61,12 +61,12 @@ const svg = body => ({ contentType: 'image/svg+xml', body });
 
   // The window and its shadow, the same margin all round.
   const clip = await pg.evaluate(() => { const r = $('win').getBoundingClientRect(); return { x: 0, y: 0, width: innerWidth, height: Math.ceil(r.bottom + r.left + 4) }; });
-  // The fish on a crest: where the play button on its side (the white in the line's canvas) is
+  // The fish on a crest: where its eye (the white in the line's canvas) is
   // highest, over a few seconds of the download.
   const fishY = () => pg.$eval('.job.running canvas.wave', cv => {
     const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
     let sum = 0, n = 0;
-    for (let i = 0; i < d.length; i += 4) if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235 && d[i + 3] > 200) { sum += (i / 4 / cv.width) | 0; n++; }
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 235 && d[i + 1] > 225 && d[i + 2] > 200 && d[i + 3] > 200) { sum += (i / 4 / cv.width) | 0; n++; }
     return n ? sum / n : Infinity;
   }).catch(() => Infinity);
   let best = null, bestY = Infinity;

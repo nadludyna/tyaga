@@ -5,7 +5,7 @@
 <h1 align="center">ТЯГА</h1>
 
 <p align="center">
-  <b>Paste a YouTube link, get a file.</b><br><br>
+  <b>Yanks video and music out of YouTube by the lip.</b><br><br>
   <a href="../../releases/latest"><b>Download for Windows and Linux →</b></a>
 </p>
 
@@ -142,7 +142,7 @@ It began as a batch script around yt-dlp and grew into a Go program with its own
 
 ### // The name
 
-**ТЯГА** (say *TYA-ga*; the file is `tyaga`) is Russian and Ukrainian for *pull*, *traction*, from *тянуть*, "to pull"; pulling a file down off the internet is *стянуть*. The icon says the same: a hook that caught a fat fish with a play button on its side.
+**ТЯГА** (say *TYA-ga*; the file is `tyaga`) is Russian and Ukrainian for *pull*, *traction*, from *тянуть*, "to pull"; pulling a file down off the internet is *стянуть*. The icon is the eye of the fish that got pulled out, with a play button for a pupil.
 
 ---
 

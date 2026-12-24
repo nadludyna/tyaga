@@ -12,7 +12,6 @@ import (
 	"image"
 	"image/png"
 	"net/url"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -113,7 +112,7 @@ func notify(title, text, label string, click func()) {
 		actions = []string{"default", label}
 	}
 	icon, hints := "", map[string]dbus.Variant{}
-	if p := filepath.Join(appDir, "tyaga.png"); fileExists(p) { // the launcher's (desktopEntry)
+	if p := launcherIcon(); fileExists(p) { // the launcher's (desktopEntry)
 		icon = (&url.URL{Scheme: "file", Path: p}).String()
 	} else if pic, ok := noticeIcon(); ok {
 		hints["image-data"] = dbus.MakeVariant(pic)

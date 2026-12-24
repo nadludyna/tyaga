@@ -45,7 +45,7 @@ func TestArchive(t *testing.T) {
 	archiveMoved(first, renamed)
 
 	arch, archLoaded = nil, false // read back from downloads.json
-	run, files := archiveRun(way, nil)
+	run, files := archiveRun([]string{way}, nil)
 	if run == "" {
 		t.Fatal("no archive for the next run")
 	}
@@ -54,7 +54,7 @@ func TestArchive(t *testing.T) {
 	if string(b) != "youtube aaaaaaaaaaa\n" || len(files) != 1 || !slices.Equal(files["aaaaaaaaaaa"], []string{renamed}) {
 		t.Errorf("the next run's archive: %q, files %v (a file that isn't there doesn't count)", b, files)
 	}
-	if r, _ := archiveRun("elsewhere|one|audio mp3", nil); r != "" {
+	if r, _ := archiveRun([]string{"elsewhere|one|audio mp3"}, nil); r != "" {
 		t.Error("another way got the archive")
 	}
 

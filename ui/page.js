@@ -583,11 +583,19 @@ var facts = {}, LOOKS = 4, looking = 0, toLook = [], looks = {}; // looks: what 
 function look(link, again) {
   var was = facts[link];
   if (was && was.dropped) { delete was.dropped; if (!was.title) peek(link); toLook.push(link); nextLook(); return; } // added again: looked up after all
-  if (was && !(again && (was.failed || was.stop))) return; // (what couldn't be downloaded then may be fine by now)
+  if (was && !(again && (was.failed || was.stop))) { if (again && was.ads < 0) askAds(link); return; } // (what couldn't be downloaded then may be fine by now)
   facts[link] = { looking: true, id: ytIds(link).v, title: was && was.title, channel: was && was.channel };
   peek(link);
   toLook.push(link);
   nextLook();
+}
+// SponsorBlock was silent about a link: it's asked again. The card keeps what it knows meanwhile, so that
+// Download takes what was picked on it; no answer changes nothing.
+function askAds(link) {
+  var was = facts[link];
+  api('/api/inspect', { text: link }, 10000).then(function (f) {
+    if (facts[link] === was && !f.error && !f.stop) { facts[link] = f; learned(true); }
+  }, function () {});
 }
 // One title at a time: ten at once took every connection the page has to ТЯГА, and with YouTube slow
 // to answer the window and Download waited for all of them.
@@ -745,7 +753,7 @@ function plan(c, m) {
   var f = facts[c.link] || { looking: true }, p = c.p, audio = (m || opt.mode) === 'audio';
   var kind = f.kind || (isListLink(c.link) ? 'list' : /[?&]list=/.test(c.link) ? 'inlist' : 'video');
   var o = { kind: kind, whole: kind === 'list' || (kind === 'inlist' && !!p.whole) };
-  var junk = audio && f.offtopic >= 20; // music: talking and intros SponsorBlock knows of
+  var junk = audio && f.offtopic >= 1; // music: talking and intros SponsorBlock knows of, however short (seconds)
   // It can't be downloaded: said on the card, Download leaves it out. (Of a video in a playlist only the
   // video itself; the rest of the playlist may be fine.)
   o.stop = f.stop && (kind === 'list' || !o.whole) ? f.stop : '';
@@ -754,10 +762,10 @@ function plan(c, m) {
   o.canSplit = audio && !o.whole && !o.part && f.chapters >= 2;
   o.album = o.canSplit && !!f.music && f.chapters >= 3; // its chapters are tracks; a talk's or a lesson's are only chapters
   o.split = o.canSplit && (p.split !== undefined ? p.split : o.album);
-  o.canAds = o.whole ? !f.looking && !o.stop : !o.part && (f.ads > 0 || junk); // (a playlist: known only as its videos download)
-  // Not known (still looking, couldn't look, a playlist): cutting stays on, it only cuts what's known.
+  o.canAds = o.whole ? !f.looking && !o.stop : !o.part && !!(f.ads || junk); // (a playlist's are known only as its videos download, a silent SponsorBlock's (-1) when yt-dlp asks it)
+  // On unless it was turned off, also with nothing to cut: a row's "off" is then somebody's choice (other).
   // A fragment is taken as it is (buildArgs).
-  o.sponsors = !o.part && (p.sponsors !== undefined ? p.sponsors : o.canAds || !(f.ads === 0));
+  o.sponsors = !o.part && p.sponsors !== false;
   o.canMerge = o.whole && !o.stop && f.listCount !== 1; // (one video is one file anyway)
   o.merge = o.canMerge && !!p.merge;
   // Which of a playlist's videos: all of them unless some were unticked. items: the rest, as
@@ -901,9 +909,9 @@ function fillChips(c, f, o) {
   // From sound the talking goes along with the ads: the time is of both, and the hint says what of what.
   var ads = f.ads > 0 && f.adsSec || 0, talk = opt.mode === 'audio' && f.offtopic || 0;
   if (o.canAds) chips.push(sw(o.sponsors, 'noads',
-    o.whole ? T('Without ads') : T(f.ads > 0 ? 'Without ads' : 'Only the music') + ', −' + clockOf(ads + talk),
+    o.whole || f.ads < 0 ? T('Without ads') : T(f.ads > 0 ? 'Without ads' : 'Only the music') + ', −' + clockOf(ads + talk),
     !o.whole && ads && talk ? tr('Cut out the ads (' + clockOf(ads) + ') and the talking (' + clockOf(talk) + ') people marked in SponsorBlock', 'Вырезать рекламу (' + clockOf(ads) + ') и разговоры (' + clockOf(talk) + '), которые отметили люди в SponsorBlock') :
-      o.whole || f.ads > 0 ? 'Cut out the ads people marked in SponsorBlock' : 'Cut out the talking people marked in SponsorBlock', function () { set(c, 'sponsors', !o.sponsors); }));
+      o.whole || f.ads ? 'Cut out the ads people marked in SponsorBlock' : 'Cut out the talking people marked in SponsorBlock', function () { set(c, 'sponsors', !o.sponsors); }));
   // Rebuilt chip by chip only where something changed: the focus and what's under the pointer stay.
   chips.forEach(function (n, i) {
     var was = box.children[i];
@@ -2292,7 +2300,7 @@ function render() {
   booted = true;
   anim.kick();
   fitIfNew();
-  // Just finished: the row glows green for a moment and the fish on the logo's hook jumps.
+  // Just finished: the row glows green for a moment and the logo's eye opens wide.
   caught.splice(0).forEach(function (id) {
     var r = rows[id];
     if (!r) return;
@@ -2620,7 +2628,7 @@ addEventListener('focus', wake);
 //  The fishing line
 // ---------------------------------------------------------------------------
 
-// The progress bar is a fishing line with ТЯГА's fish on it (the one from the logo). The line is a
+// The progress bar is a fishing line with ТЯГА's fish on it (its eye is the logo's). The line is a
 // gentle wave the whole length, grey ahead and orange where the fish has been, and the fish says
 // what's going on without words:
 // - starting (no number yet): the line runs out from the left and the fish swims in over the left
@@ -2651,7 +2659,7 @@ var waveTarget = {}, waveState = {};
   }
   colours();
   themeHooks.push(function () { colours(); anim.kick(); });
-  var EYE = '#161616', GLINT = 'rgba(255,255,255,.6)';
+  var EYE = '#f6ecd8', PUPIL = '#12080e', GLINT = 'rgba(255,255,255,.6)';
   // A swell the fish glides over, tilting up to about 10°: 3 px every 30 px, it hopped from bump
   // to bump (19°); 2 px every 60 px read as almost flat (the owner).
   var AMP = 2.5, LEN = 50, S = 7, MID = 22; // px: wave height (half), wavelength, fish size, the line's place in the canvas
@@ -2675,8 +2683,8 @@ var waveTarget = {}, waveState = {};
     return Math.max(0, Math.min(1, Math.log(b / 51200) / Math.log(200)));
   }
 
-  // The fish from the logo: a fat body, a tail, the play button on its side, an eye. A thin ring
-  // is cut out of the line round it first, so the line seems to go into the fish.
+  // A fat body, a tail, and the logo's eye with the play button for a pupil. A thin ring is cut
+  // out of the line round it first, so the line seems to go into the fish.
   function fish(cx, x, y, col, tail, rot, dir, op) {
     if (op <= 0) return;
     cx.save();
@@ -2694,10 +2702,10 @@ var waveTarget = {}, waveState = {};
     cx.globalAlpha = op;
     cx.fillStyle = col;
     tailPath(); cx.fill(); bodyPath(); cx.fill();
-    cx.fillStyle = '#fff';
-    cx.beginPath(); cx.moveTo(-.31, -.29); cx.lineTo(-.31, .29); cx.lineTo(.22, 0); cx.closePath(); cx.fill();
     cx.fillStyle = EYE;
-    cx.beginPath(); cx.arc(.58, -.26, .12, 0, 2 * Math.PI); cx.fill();
+    cx.beginPath(); cx.arc(.3, -.1, .56, 0, 2 * Math.PI); cx.fill();
+    cx.fillStyle = PUPIL;
+    cx.beginPath(); cx.moveTo(.12, -.42); cx.lineTo(.12, .22); cx.lineTo(.68, -.1); cx.closePath(); cx.fill();
     cx.restore();
   }
 

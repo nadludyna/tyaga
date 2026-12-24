@@ -454,6 +454,24 @@ func TestDesktopIcon(t *testing.T) {
 	}
 }
 
+// An update brings the launcher the new icon, and doesn't write one where there was none.
+func TestFreshIcon(t *testing.T) {
+	oldApp, oldData := appDir, dataDir
+	t.Cleanup(func() { appDir, dataDir = oldApp, oldData })
+	appDir, dataDir = t.TempDir(), t.TempDir()
+	freshIcon()
+	for _, dir := range []string{appDir, dataDir} {
+		if files, _ := os.ReadDir(dir); len(files) > 0 {
+			t.Errorf("it wrote %s where there was no icon", files[0].Name())
+		}
+	}
+	os.WriteFile(launcherIcon(), []byte("an older version's"), 0o644)
+	freshIcon()
+	if b, _ := os.ReadFile(launcherIcon()); !bytes.Equal(b, icoPNG(iconICO, 256)) {
+		t.Error("the launcher still has the old icon")
+	}
+}
+
 // With no browser to sign in with, Sign in says what's missing: it did nothing at all.
 func TestSignInWithoutBrowser(t *testing.T) {
 	standInYtdlp(t, "exit 1")

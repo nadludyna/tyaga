@@ -1,13 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- ТЯГА's icon, 48 px and up: the original picture, its lines a little bolder. -->
-  <rect width="256" height="256" rx="58" fill="#161616"/>
-  <path d="M178 0 V20" stroke="#9aa5b1" stroke-width="8"/>
-  <circle cx="178" cy="36" r="13" fill="none" stroke="#fff" stroke-width="11"/>
-  <path d="M178 50 V168 A43 43 0 0 1 92 168 V44" fill="none" stroke="#fff" stroke-width="23"/>
-  <path d="M79 46 L92 10 L105 46 Z" fill="#fff"/>
-  <path d="M101 38 L120 58" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
-  <g fill="#161616" stroke="#161616" stroke-width="15" stroke-linejoin="round"><ellipse cx="100" cy="128" rx="60" ry="51"/><path d="M56 128 L17 87 Q28 128 17 169 Z"/></g>
-  <g fill="#ff6b2c" stroke="#ff6b2c" stroke-width="2" stroke-linejoin="round"><ellipse cx="100" cy="128" rx="60" ry="51"/><path d="M56 128 L17 87 Q28 128 17 169 Z"/></g>
-  <path d="M80 109 L80 147 L114 128 Z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>
-  <circle cx="134" cy="111" r="7.5" fill="#161616"/>
+  <!-- ТЯГА's icon, 40 px and up: the eye of the fish on the social preview, close up, with a play
+       button for a pupil. icon-small.svg is the same eye for 32 px and down; node winres/icon.js
+       makes icon.ico of the two. -->
+  <clipPath id="tile"><rect width="256" height="256" rx="58"/></clipPath>
+  <g clip-path="url(#tile)">
+    <path d="M0 0H256V256H0z" fill="#ff6b2c"/>
+    <path d="M0 0H256V48C190-28 34-4 0 92z" fill="#ff9459"/>
+    <path d="M0 152C48 226 122 256 196 256H0z" fill="#80101e"/>
+  </g>
+  <circle cx="128" cy="135" r="102" fill="#80101e"/>
+  <circle cx="128" cy="128" r="96" fill="#f6ecd8"/>
+  <g transform="translate(128 131) scale(.74)">
+    <circle r="100" fill="#12080e"/><path d="M0 -92l7 12l10-12l3 20l14-16l0 20l16-13l-3 19l16-7l-10 20l22-8l-19 23l28-8l-22 18l27-1l-20 12l22 5l-22 8l22 8l-24 4l22 13l-21 1l15 15l-16 0l6 14l-14-1l4 15l-18-9l5 20l-16-12l0 21l-13-15l-4 18l-10-20l-7 22l-6-29l-11 28l-1-29l-16 23l3-24l-17 15l6-23l-20 13l12-22l-24 10l12-17l-21 2l10-13l-15-3l9-10l-14-6l18-9l-19-9l19-5l-16-12l19-2l-12-14l23 4l-14-19l27 13l-16-26l24 17l-9-26l18 16l-2-22l14 18l2-23l11 22z" fill="#9fd8e6"/>
+    <path d="M-29-40V40L42 0z" fill="#12080e" stroke="#12080e" stroke-width="17" stroke-linejoin="round"/>
+    <ellipse cx="44" cy="-50" rx="16" ry="10" transform="rotate(38 44 -50)" fill="#f6ecd8"/>
+  </g>
 </svg>

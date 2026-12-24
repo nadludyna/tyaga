@@ -1,9 +1,11 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -35,13 +37,13 @@ type Facts struct {
 	ListMore  bool             `json:"listMore,omitempty"` // there are more than ListCount, nobody knows how many (a big channel)
 	Mix       bool             `json:"mix,omitempty"`      // the list is a YouTube Mix, which never ends: ListCount is how many of it are taken
 	Entries   []Entry          `json:"entries,omitempty"`  // a playlist's videos, for picking some (up to maxPick)
-	Ads       int              `json:"ads"`                // SponsorBlock: sponsor, self-promotion and "subscribe!" bits
+	Ads       int              `json:"ads"`                // SponsorBlock: sponsor, self-promotion and "subscribe!" bits; -1: it didn't answer
 	AdsSec    float64          `json:"adsSec"`             // how long they are together
-	Offtopic  float64          `json:"offtopic"`
-	Sizes     map[string]int64 `json:"sizes,omitempty"` // how big each download of it would be (size.go)
-	Live      bool             `json:"live"`            // it's on air right now
-	Stop      string           `json:"stop"`            // why it can't be downloaded at all, a sentence for the card; "" = it can
-	Error     string           `json:"error,omitempty"` // "not ready", "couldn't look it up": nothing is known, it may still download
+	Offtopic  float64          `json:"offtopic"`           // how long the parts without music are together
+	Sizes     map[string]int64 `json:"sizes,omitempty"`    // how big each download of it would be (size.go)
+	Live      bool             `json:"live"`               // it's on air right now
+	Stop      string           `json:"stop"`               // why it can't be downloaded at all, a sentence for the card; "" = it can
+	Error     string           `json:"error,omitempty"`    // "not ready", "couldn't look it up": nothing is known, it may still download
 }
 
 // Entry is one video of a playlist, in the playlist's order (its number is its place, from 1):
@@ -88,10 +90,32 @@ func inspect(link string) Facts {
 		looks[l.url] = look
 	}
 	factsMu.Unlock()
-	if ok {
-		return f
+	if !ok {
+		return look()
 	}
-	return look()
+	if f.Ads < 0 { // SponsorBlock was silent then: only it is asked again
+		if parts, answered := sponsorsAgain(f.ID); answered {
+			f.mark(parts, true)
+		}
+	}
+	return f
+}
+
+// sponsorsAgain asks SponsorBlock about a video it was silent about, and puts its answer into every look at
+// that video: its link may have been written in several ways.
+func sponsorsAgain(id string) (parts []marked, answered bool) {
+	if parts, answered = sponsorSegments(id); !answered {
+		return nil, false
+	}
+	factsMu.Lock()
+	defer factsMu.Unlock()
+	for link, f := range factsCache {
+		if f.ID == id && f.Ads < 0 {
+			f.mark(parts, true)
+			factsCache[link] = f
+		}
+	}
+	return parts, true
 }
 
 // lookAt looks the link up with yt-dlp (no download) and asks SponsorBlock about ads.
@@ -118,11 +142,11 @@ func lookAt(link string) (f Facts) {
 		var wg sync.WaitGroup
 		// SponsorBlock is asked at the same time as yt-dlp, with the id from the link itself: one
 		// after the other added its answer time to every preview.
-		var adsSec, offtopic float64
-		var nAds int
+		var parts []marked
+		var answered bool
 		if l.id != "" {
 			wg.Add(1)
-			go func() { defer wg.Done(); nAds, adsSec, offtopic = sponsorSegments(l.id) }()
+			go func() { defer wg.Done(); parts, answered = sponsorSegments(l.id) }()
 		}
 		if inList {
 			wg.Add(1)
@@ -139,11 +163,10 @@ func lookAt(link string) (f Facts) {
 			f.Kind, f.ListTitle, f.ListCount, f.ListMore, f.Mix, f.Entries = "inlist", lf.ListTitle, lf.ListCount, lf.ListMore, lf.Mix, lf.Entries
 		}
 		if f.Error == "" && f.Stop == "" && f.ID != "" {
-			if f.ID == l.id {
-				f.Ads, f.AdsSec, f.Offtopic = nAds, adsSec, offtopic
-			} else { // the link didn't show its id plainly
-				f.Ads, f.AdsSec, f.Offtopic = sponsorSegments(f.ID)
+			if f.ID != l.id { // the link didn't show its id plainly
+				parts, answered = sponsorSegments(f.ID)
 			}
+			f.mark(parts, answered)
 		}
 	}
 	if u, err := url.Parse(l.url); err == nil && u.Host == "music.youtube.com" {
@@ -363,41 +386,72 @@ func listEntries(raw []json.RawMessage) []Entry {
 	return es
 }
 
-// sponsorSegments asks SponsorBlock (the same service yt-dlp uses to cut them) what's known
-// about the video: how many ad bits and how long, and how long the non-music parts are.
-// Nothing known, or no answer: none.
-func sponsorSegments(id string) (n int, sec, offtopic float64) {
-	base := "https://sponsor.ajay.app"
+var sponsorBlock = "https://sponsor.ajay.app"
+
+// marked is a part of a video that people marked in SponsorBlock: from and to, in seconds, and
+// how long the video was then.
+type marked struct {
+	Segment       [2]float64
+	Category      string
+	VideoDuration float64
+}
+
+// sponsorSegments asks SponsorBlock (the same service yt-dlp uses to cut them) for the ads and the
+// parts without music marked in the video. answered is false when it was silent: there may be some, and
+// yt-dlp asks it again when it downloads.
+func sponsorSegments(id string) (parts []marked, answered bool) {
 	if os.Getenv("TYAGA_SPONSORBLOCK") == "fake" { // the test stand: ids with SPON in them have ads
 		if strings.Contains(id, "SPON") {
-			return 2, 80, 0
+			parts = []marked{{Segment: [2]float64{0, 50}, Category: "sponsor"}, {Segment: [2]float64{60, 90}, Category: "interaction"}}
 		}
-		return 0, 0, 0
+		return parts, true
 	}
 	q := url.Values{"videoID": {id}, "categories": {`["sponsor","selfpromo","interaction","music_offtopic"]`}}
 	c := http.Client{Timeout: 6 * time.Second}
-	resp, err := c.Get(base + "/api/skipSegments?" + q.Encode())
+	resp, err := c.Get(sponsorBlock + "/api/skipSegments?" + q.Encode())
 	if err != nil {
-		return
+		return nil, false
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode == http.StatusNotFound { // its way to say that nothing is marked
+		return nil, true
+	}
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&parts) != nil {
+		return nil, false
+	}
+	return parts, true
+}
+
+// mark sets what there is to cut out of the video, as yt-dlp will: a part marked when the video had
+// another length doesn't count, and where two overlap the time counts once.
+func (f *Facts) mark(parts []marked, answered bool) {
+	f.Ads, f.AdsSec, f.Offtopic = 0, 0, 0
+	if !answered {
+		f.Ads = -1
 		return
 	}
-	var segs []struct {
-		Segment  [2]float64
-		Category string
-	}
-	if json.NewDecoder(resp.Body).Decode(&segs) != nil {
-		return
-	}
-	for _, s := range segs {
-		if s.Category == "music_offtopic" {
-			offtopic += s.Segment[1] - s.Segment[0]
+	var all, ads [][2]float64
+	for _, p := range parts {
+		off := math.Abs(f.Duration - p.VideoDuration)
+		if p.VideoDuration > 0 && off >= 1 && (off >= 5 || off/(p.Segment[1]-p.Segment[0]) >= 0.05) { // yt-dlp's rule (duration_filter)
 			continue
 		}
-		n++
-		sec += s.Segment[1] - s.Segment[0]
+		all = append(all, p.Segment)
+		if p.Category != "music_offtopic" {
+			ads = append(ads, p.Segment)
+		}
 	}
-	return
+	f.Ads, f.AdsSec = len(ads), together(ads)
+	f.Offtopic = together(all) - f.AdsSec
+}
+
+// together: how long the parts are, with what they share counted once.
+func together(parts [][2]float64) (sec float64) {
+	slices.SortFunc(parts, func(a, b [2]float64) int { return cmp.Compare(a[0], b[0]) })
+	end := 0.0
+	for _, p := range parts {
+		sec += max(0, p[1]-max(p[0], end))
+		end = max(end, p[1])
+	}
+	return sec
 }
