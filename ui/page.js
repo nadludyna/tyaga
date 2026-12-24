@@ -2292,7 +2292,7 @@ function render() {
   booted = true;
   anim.kick();
   fitIfNew();
-  // Just finished: the row glows green for a moment and the fish on the logo's hook jumps.
+  // Just finished: the row glows green for a moment and the logo's eye opens wide.
   caught.splice(0).forEach(function (id) {
     var r = rows[id];
     if (!r) return;
@@ -2620,7 +2620,7 @@ addEventListener('focus', wake);
 //  The fishing line
 // ---------------------------------------------------------------------------
 
-// The progress bar is a fishing line with ТЯГА's fish on it (the one from the logo). The line is a
+// The progress bar is a fishing line with ТЯГА's fish on it (its eye is the logo's). The line is a
 // gentle wave the whole length, grey ahead and orange where the fish has been, and the fish says
 // what's going on without words:
 // - starting (no number yet): the line runs out from the left and the fish swims in over the left
@@ -2651,7 +2651,7 @@ var waveTarget = {}, waveState = {};
   }
   colours();
   themeHooks.push(function () { colours(); anim.kick(); });
-  var EYE = '#161616', GLINT = 'rgba(255,255,255,.6)';
+  var EYE = '#f6ecd8', PUPIL = '#12080e', GLINT = 'rgba(255,255,255,.6)';
   // A swell the fish glides over, tilting up to about 10°: 3 px every 30 px, it hopped from bump
   // to bump (19°); 2 px every 60 px read as almost flat (the owner).
   var AMP = 2.5, LEN = 50, S = 7, MID = 22; // px: wave height (half), wavelength, fish size, the line's place in the canvas
@@ -2675,8 +2675,8 @@ var waveTarget = {}, waveState = {};
     return Math.max(0, Math.min(1, Math.log(b / 51200) / Math.log(200)));
   }
 
-  // The fish from the logo: a fat body, a tail, the play button on its side, an eye. A thin ring
-  // is cut out of the line round it first, so the line seems to go into the fish.
+  // A fat body, a tail, and the logo's eye with the play button for a pupil. A thin ring is cut
+  // out of the line round it first, so the line seems to go into the fish.
   function fish(cx, x, y, col, tail, rot, dir, op) {
     if (op <= 0) return;
     cx.save();
@@ -2694,10 +2694,10 @@ var waveTarget = {}, waveState = {};
     cx.globalAlpha = op;
     cx.fillStyle = col;
     tailPath(); cx.fill(); bodyPath(); cx.fill();
-    cx.fillStyle = '#fff';
-    cx.beginPath(); cx.moveTo(-.31, -.29); cx.lineTo(-.31, .29); cx.lineTo(.22, 0); cx.closePath(); cx.fill();
     cx.fillStyle = EYE;
-    cx.beginPath(); cx.arc(.58, -.26, .12, 0, 2 * Math.PI); cx.fill();
+    cx.beginPath(); cx.arc(.3, -.1, .56, 0, 2 * Math.PI); cx.fill();
+    cx.fillStyle = PUPIL;
+    cx.beginPath(); cx.moveTo(.12, -.42); cx.lineTo(.12, .22); cx.lineTo(.68, -.1); cx.closePath(); cx.fill();
     cx.restore();
   }
 

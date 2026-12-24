@@ -158,7 +158,7 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 - **The menu is 296 × 320 px**: wide enough for the longest lines, tall enough for Stop and Update
   together, so nothing moves while it's open. A corner of sky (the sun) top right, no water.
 - **The status icon is ТЯГА's hook on a line from above the card**: empty while nothing
-  downloads, with the icon's fish on it while something does; each opening lowers it a little
+  downloads, with the fishing line's fish on it while something does; each opening lowers it a little
   on its line (a response to the click). The progress under it is a fishing line with a still
   wave. Picked by the owner from three variants on the stand (the hook; a tonal Material 3
   Expressive menu with icons in tinted tiles, 34 px taller; both). Replaced a plain fish icon. The stand serves it too (`trayCommon`).
@@ -638,7 +638,13 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 - **Nothing that answers a click or opens the window takes longer than 0.35 s** (rule 1a): the
   window's opening rise was 0.6 s after up to 0.16 s of delay, the theme icon 0.5 s, the press
   ripple 0.55 s (the owner: animations should be quick; the ripple is gone since). Celebrations that answer nothing (the
-  fish jumping on the hook, a finished row's glow) keep their length.
+  logo's eye opening wide, a finished row's glow) keep their length.
+- **The logo is a fish's eye with the play button for a pupil**, the eye of the social preview's fish
+  (the owner, 2026-12: the window was underwhelming next to that picture, the logo most of all).
+  The fish on the line and in the tray menu has the same eye. The icon has a simpler drawing for
+  32 px and less (`winres/icon-small.svg`; `winres/icon.js` makes `icon.ico` of both). It replaced a
+  whole fish on a hook, which was a blur at 16 px. Rejected by the owner: a big fish with that eye in
+  the empty window's water (it looked strange there).
 - **Hover, press and keyboard focus are clearly visible** on every control; hover and press are
   about twice as fast as the first version (the owner: snappy).
 - **The keyboard's focus never falls off the page**: when the button that had it goes away (a card's ×,

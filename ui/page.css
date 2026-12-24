@@ -21,21 +21,21 @@
   --fg:#14191c;--mut:#4f5b62;--acct:#a83a00;--ok:#17692f;--err:#a81f18;
   --acc:#ff6b2c;--on:#1f0b00;--prog:#ef5a12;--tb:#ffd8c4;--tf:#8a3000;--eb:#ffe1de;
   --far:#c4e0e9;--g0:#def0f5;--g1:#c8e2ea;--sil:#9fcbd9;--sil2:#b1d6e2;--lum:#ffd2ae;--hook:#3d4d56;--trk:#aec6cf;
-  --act:rgba(255,255,255,.78);--wh:rgba(20,70,90,.10);--wh2:rgba(20,70,90,.17);--tile:#15181b;
+  --act:rgba(255,255,255,.78);--wh:rgba(20,70,90,.10);--wh2:rgba(20,70,90,.17);
   --sh:0 6px 18px -8px rgba(20,50,70,.5)}
 :root[data-theme=dark]{color-scheme:dark;
   --bg:#15181b;--s1:#1f2327;--s2:#2b3035;--s3:#363c42;--pop:#272c31;--line:rgba(255,255,255,.075);--edge:rgba(255,255,255,.10);
   --fg:#f2f4f5;--mut:#a3acb3;--acct:#ff8f5c;--ok:#6fd68c;--err:#ff8a80;
   --prog:#ff6b2c;--tb:#472413;--tf:#ffb28d;--eb:#3b2426;
   --far:#23454f;--g0:#142e38;--g1:#0d1b21;--sil:#24505d;--sil2:#1c3f4a;--lum:#7b858b;--hook:#d5dde1;--trk:#4a5b63;
-  --act:rgba(255,255,255,.065);--wh:rgba(255,255,255,.10);--wh2:rgba(255,255,255,.17);--tile:#2b3137;
+  --act:rgba(255,255,255,.065);--wh:rgba(255,255,255,.10);--wh2:rgba(255,255,255,.17);
   --sh:0 6px 18px -8px rgba(0,0,0,.6)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
   --bg:#15181b;--s1:#1f2327;--s2:#2b3035;--s3:#363c42;--pop:#272c31;--line:rgba(255,255,255,.075);--edge:rgba(255,255,255,.10);
   --fg:#f2f4f5;--mut:#a3acb3;--acct:#ff8f5c;--ok:#6fd68c;--err:#ff8a80;
   --prog:#ff6b2c;--tb:#472413;--tf:#ffb28d;--eb:#3b2426;
   --far:#23454f;--g0:#142e38;--g1:#0d1b21;--sil:#24505d;--sil2:#1c3f4a;--lum:#7b858b;--hook:#d5dde1;--trk:#4a5b63;
-  --act:rgba(255,255,255,.065);--wh:rgba(255,255,255,.10);--wh2:rgba(255,255,255,.17);--tile:#2b3137;
+  --act:rgba(255,255,255,.065);--wh:rgba(255,255,255,.10);--wh2:rgba(255,255,255,.17);
   --sh:0 6px 18px -8px rgba(0,0,0,.6)}}
 
 /* ---------- the page ---------- */
@@ -116,9 +116,7 @@ html[data-gtk=linux] #pin,html[data-gtk=hypr] #wMin{display:none}
 header{flex:none;height:56px;display:flex;align-items:center;padding:0 10px 0 16px;app-region:drag;-webkit-app-region:drag;--wails-draggable:drag}
 header button,header .fly{app-region:no-drag;-webkit-app-region:no-drag;--wails-draggable:no-drag}
 .logo{flex:none;width:32px;height:32px;margin-right:11px;overflow:visible}
-.logo .tile{fill:var(--tile)}
-.logo .ring{stroke:var(--tile)}
-.logo .catch{transform-origin:176px 0}
+.logo .look{transform-origin:128px 131px}
 h1{font-size:18px;font-weight:800;letter-spacing:.05em}
 .ver{margin:3px 0 0 8px;color:var(--mut)}
 .vup{height:28px;margin-left:10px;padding:0 11px 0 7px;gap:4px;border-radius:14px;background:var(--tb);color:var(--tf);font-size:13px;font-weight:600;transition:background .08s,border-radius .1s;animation:fadein .2s ease backwards}
@@ -129,9 +127,9 @@ h1{font-size:18px;font-weight:800;letter-spacing:.05em}
 .hpair{display:flex}
 .wbtns{display:flex;margin-left:8px}
 #wClose:hover{background:#d93a31;color:#fff}
-/* A download finished: the fish jumps on the hook. */
-body.caught .logo .catch{animation:jump .9s cubic-bezier(.3,1.5,.5,1)}
-@keyframes jump{0%{transform:none}35%{transform:translateY(-18px) rotate(-10deg)}70%{transform:translateY(3px) rotate(4deg)}100%{transform:none}}
+/* A download finished: the eye opens wide. */
+body.caught .logo .look{animation:wide .9s cubic-bezier(.3,1.5,.5,1)}
+@keyframes wide{0%{transform:none}35%{transform:scale(1.2)}70%{transform:scale(.95)}100%{transform:none}}
 /* The account: a person, and on it how the sign-in is: a green dot (signed in), an orange one
    that breathes (the sign-in window is open). */
 .acctw{position:relative;animation:fadein .2s ease backwards}
