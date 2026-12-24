@@ -583,11 +583,19 @@ var facts = {}, LOOKS = 4, looking = 0, toLook = [], looks = {}; // looks: what 
 function look(link, again) {
   var was = facts[link];
   if (was && was.dropped) { delete was.dropped; if (!was.title) peek(link); toLook.push(link); nextLook(); return; } // added again: looked up after all
-  if (was && !(again && (was.failed || was.stop || was.ads < 0))) return; // (what couldn't be downloaded then may be fine by now, and SponsorBlock may answer)
+  if (was && !(again && (was.failed || was.stop))) { if (again && was.ads < 0) askAds(link); return; } // (what couldn't be downloaded then may be fine by now)
   facts[link] = { looking: true, id: ytIds(link).v, title: was && was.title, channel: was && was.channel };
   peek(link);
   toLook.push(link);
   nextLook();
+}
+// SponsorBlock was silent about a link: it's asked again. The card keeps what it knows meanwhile, so that
+// Download takes what was picked on it; no answer changes nothing.
+function askAds(link) {
+  var was = facts[link];
+  api('/api/inspect', { text: link }, 10000).then(function (f) {
+    if (facts[link] === was && !f.error && !f.stop) { facts[link] = f; learned(true); }
+  }, function () {});
 }
 // One title at a time: ten at once took every connection the page has to ТЯГА, and with YouTube slow
 // to answer the window and Download waited for all of them.

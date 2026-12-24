@@ -692,6 +692,18 @@ const S = {
     expect((await chips()).some(x => /Без рекламы$/.test(x)) && await sent(), `SponsorBlock was silent: cut if there is any, no time promised (${(await chips()).join(' | ')}; cut: ${await sent()})`);
     await pg.click('.pvc .chip:has(span:text("Без рекламы"))'); await sleep(200);
     expect(await sent() === false, `and it can be turned off (cut: ${await sent()})`);
+    // Pasted again, it's asked about again: Download takes what was picked on the card meanwhile. (It took
+    // the whole playlist.)
+    await back(); let slow = 0;
+    back = await answer('/api/inspect', async (b, r) => { const f = await (await r.fetch()).json(); await sleep(slow); return Object.assign(f, { ads: slow ? 1 : -1, adsSec: slow ? 20 : 0, offtopic: 0 }); });
+    const list = `https://www.youtube.com/watch?v=TINYNEW${R}i5&list=PLi5${R}`, takes = () => pg.evaluate(() => { const o = options(cards[0]); return `${o.playlist} ${o.items} ${o.picked.length} ${o.auto}`; });
+    await pg.evaluate(() => setCards([])); await paste(list);
+    await pg.evaluate(() => { cards[0].p.whole = true; cards[0].p.off = [2]; changed(); });
+    const picked = await takes(); slow = 1500;
+    await paste(list, false);
+    expect(/^true 1,3\S* [1-9]\d* false$/.test(picked) && await takes() === picked, `pasted again: the picked videos stay picked (${picked}; ${await takes()})`);
+    await sleep(1800);
+    expect(await takes() === picked && await pg.evaluate(() => facts[cards[0].link].ads) === 1, `and the answer comes to the card (${await takes()})`);
     await back(); back = await facts({ ads: 0, adsSec: 0, offtopic: 0 });
     await mode('video'); await fresh('i3');
     expect((await chips()).length === 1 && await sent(), `nothing to cut: no switch, and not "turned off" (${(await chips()).join(' | ')}; cut: ${await sent()})`);
