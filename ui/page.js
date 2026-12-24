@@ -745,7 +745,7 @@ function plan(c, m) {
   var f = facts[c.link] || { looking: true }, p = c.p, audio = (m || opt.mode) === 'audio';
   var kind = f.kind || (isListLink(c.link) ? 'list' : /[?&]list=/.test(c.link) ? 'inlist' : 'video');
   var o = { kind: kind, whole: kind === 'list' || (kind === 'inlist' && !!p.whole) };
-  var junk = audio && f.offtopic >= 20; // music: talking and intros SponsorBlock knows of
+  var junk = audio && f.offtopic >= 1; // music: talking and intros SponsorBlock knows of, however short (seconds)
   // It can't be downloaded: said on the card, Download leaves it out. (Of a video in a playlist only the
   // video itself; the rest of the playlist may be fine.)
   o.stop = f.stop && (kind === 'list' || !o.whole) ? f.stop : '';
@@ -755,7 +755,7 @@ function plan(c, m) {
   o.album = o.canSplit && !!f.music && f.chapters >= 3; // its chapters are tracks; a talk's or a lesson's are only chapters
   o.split = o.canSplit && (p.split !== undefined ? p.split : o.album);
   o.canAds = o.whole ? !f.looking && !o.stop : !o.part && (f.ads > 0 || junk); // (a playlist: known only as its videos download)
-  // Not known (still looking, couldn't look, a playlist): cutting stays on, it only cuts what's known.
+  // Not known (still looking, couldn't look, SponsorBlock was silent, a playlist): cutting stays on, it only cuts what's known.
   // A fragment is taken as it is (buildArgs).
   o.sponsors = !o.part && (p.sponsors !== undefined ? p.sponsors : o.canAds || !(f.ads === 0));
   o.canMerge = o.whole && !o.stop && f.listCount !== 1; // (one video is one file anyway)
@@ -2089,10 +2089,11 @@ function rowMenu(r, b, x, y, byKey) {
     fly.style.transformOrigin = (b ? at.left + 18 - parseFloat(fly.style.left) : 10) + 'px ' + (b ? at.top + 18 - parseFloat(fly.style.top) : 0) + 'px';
   });
 }
-// The same video once more, as the other kind.
+// The same video once more, as the other kind. A video with no ads was asked for whole, but its sound
+// may have talking to cut out: it stays whole only where the switch was there and was turned off.
 function other(r) {
-  var j = r.j, audio = j.mode === 'audio';
-  act('/api/add', { text: j.url, mode: audio ? 'video' : 'audio', format: opt.format, quality: +opt.quality, edit: false, auto: !audio && !j.from && !j.to, playlist: false, split: false, merge: false, sponsors: j.sponsors !== false, items: '', picked: [], from: j.from || '', to: j.to || '', lang: LANG }).then(goOn).then(function (x) {
+  var j = r.j, audio = j.mode === 'audio', cut = j.sponsors !== false || (!audio && !((facts[j.url] || {}).ads > 0));
+  act('/api/add', { text: j.url, mode: audio ? 'video' : 'audio', format: opt.format, quality: +opt.quality, edit: false, auto: !audio && !j.from && !j.to, playlist: false, split: false, merge: false, sponsors: cut, items: '', picked: [], from: j.from || '', to: j.to || '', lang: LANG }).then(goOn).then(function (x) {
     if (x.there) sayThere(r.name, x);
     return refresh();
   }, broke);

@@ -35,13 +35,13 @@ type Facts struct {
 	ListMore  bool             `json:"listMore,omitempty"` // there are more than ListCount, nobody knows how many (a big channel)
 	Mix       bool             `json:"mix,omitempty"`      // the list is a YouTube Mix, which never ends: ListCount is how many of it are taken
 	Entries   []Entry          `json:"entries,omitempty"`  // a playlist's videos, for picking some (up to maxPick)
-	Ads       int              `json:"ads"`                // SponsorBlock: sponsor, self-promotion and "subscribe!" bits
+	Ads       int              `json:"ads"`                // SponsorBlock: sponsor, self-promotion and "subscribe!" bits; -1: it didn't answer
 	AdsSec    float64          `json:"adsSec"`             // how long they are together
-	Offtopic  float64          `json:"offtopic"`
-	Sizes     map[string]int64 `json:"sizes,omitempty"` // how big each download of it would be (size.go)
-	Live      bool             `json:"live"`            // it's on air right now
-	Stop      string           `json:"stop"`            // why it can't be downloaded at all, a sentence for the card; "" = it can
-	Error     string           `json:"error,omitempty"` // "not ready", "couldn't look it up": nothing is known, it may still download
+	Offtopic  float64          `json:"offtopic"`           // how long the parts without music are together
+	Sizes     map[string]int64 `json:"sizes,omitempty"`    // how big each download of it would be (size.go)
+	Live      bool             `json:"live"`               // it's on air right now
+	Stop      string           `json:"stop"`               // why it can't be downloaded at all, a sentence for the card; "" = it can
+	Error     string           `json:"error,omitempty"`    // "not ready", "couldn't look it up": nothing is known, it may still download
 }
 
 // Entry is one video of a playlist, in the playlist's order (its number is its place, from 1):
@@ -363,11 +363,12 @@ func listEntries(raw []json.RawMessage) []Entry {
 	return es
 }
 
+var sponsorBlock = "https://sponsor.ajay.app"
+
 // sponsorSegments asks SponsorBlock (the same service yt-dlp uses to cut them) what's known
 // about the video: how many ad bits and how long, and how long the non-music parts are.
-// Nothing known, or no answer: none.
+// n is -1 when it didn't answer: there may be some, and yt-dlp asks it again when it downloads.
 func sponsorSegments(id string) (n int, sec, offtopic float64) {
-	base := "https://sponsor.ajay.app"
 	if os.Getenv("TYAGA_SPONSORBLOCK") == "fake" { // the test stand: ids with SPON in them have ads
 		if strings.Contains(id, "SPON") {
 			return 2, 80, 0
@@ -376,20 +377,20 @@ func sponsorSegments(id string) (n int, sec, offtopic float64) {
 	}
 	q := url.Values{"videoID": {id}, "categories": {`["sponsor","selfpromo","interaction","music_offtopic"]`}}
 	c := http.Client{Timeout: 6 * time.Second}
-	resp, err := c.Get(base + "/api/skipSegments?" + q.Encode())
+	resp, err := c.Get(sponsorBlock + "/api/skipSegments?" + q.Encode())
 	if err != nil {
-		return
+		return -1, 0, 0
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return
+	if resp.StatusCode == http.StatusNotFound { // its way to say that nothing is marked
+		return 0, 0, 0
 	}
 	var segs []struct {
 		Segment  [2]float64
 		Category string
 	}
-	if json.NewDecoder(resp.Body).Decode(&segs) != nil {
-		return
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&segs) != nil {
+		return -1, 0, 0
 	}
 	for _, s := range segs {
 		if s.Category == "music_offtopic" {

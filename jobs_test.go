@@ -3,7 +3,10 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -758,6 +761,53 @@ func TestFakeSponsorBlock(t *testing.T) {
 	}
 	if n, _, _ := sponsorSegments("Ab3dEf5Gh7J"); n != 0 {
 		t.Fatalf("plain: %d ads", n)
+	}
+}
+
+// SponsorBlock's silence isn't "nothing to cut": the page then left the cutting off.
+func TestSponsorBlockAnswers(t *testing.T) {
+	t.Setenv("TYAGA_SPONSORBLOCK", "")
+	was := sponsorBlock
+	defer func() { sponsorBlock = was }()
+	for _, c := range []struct {
+		what          string
+		status        int
+		body          string
+		n             int
+		sec, offtopic float64
+	}{
+		{"an ad and an intro", 200, `[{"segment":[30,50],"category":"sponsor"},{"segment":[0,12.5],"category":"music_offtopic"}]`, 1, 20, 12.5},
+		{"nothing is marked", 404, "Not Found", 0, 0, 0},
+		{"it's down", 503, "", -1, 0, 0},
+		{"not its answer", 200, "<html>", -1, 0, 0},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(c.status)
+			io.WriteString(w, c.body)
+		}))
+		sponsorBlock = srv.URL
+		if n, sec, offtopic := sponsorSegments("dQw4w9WgXcQ"); n != c.n || sec != c.sec || offtopic != c.offtopic {
+			t.Errorf("%s: %d ads, %v s, %v s of talking; want %d, %v, %v", c.what, n, sec, offtopic, c.n, c.sec, c.offtopic)
+		}
+		srv.Close()
+	}
+	sponsorBlock = "http://127.0.0.1:1"
+	if n, _, _ := sponsorSegments("dQw4w9WgXcQ"); n != -1 {
+		t.Errorf("no answer: %d ads, want -1", n)
+	}
+}
+
+// Talking in a music video counts as something to cut however short it is; in the video it stays.
+func TestCutsShortTalking(t *testing.T) {
+	const link = "https://youtu.be/TALKING0012"
+	factsMu.Lock()
+	factsCache[link] = Facts{ID: "TALKING0012", Kind: "video", Offtopic: 12}
+	factsMu.Unlock()
+	defer func() { factsMu.Lock(); delete(factsCache, link); factsMu.Unlock() }()
+	for mode, want := range map[string]bool{"audio": true, "video": false} {
+		if j := (&Job{URL: link, Options: Options{Mode: mode, Sponsors: true}}); j.cutsAds() != want {
+			t.Errorf("%s: something is cut: %t, want %t", mode, !want, want)
+		}
 	}
 }
 

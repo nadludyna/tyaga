@@ -407,6 +407,11 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   remembers the file as not cut. It used to fail and ask to turn the cutting off. A playlist is
   started again without cutting at the first silence: yt-dlp would ask for every video, up to 100 s
   each.
+- **From sound every part without music goes, however short** (the owner, 2026-12). Under 20 s of it in
+  a video weren't cut or offered, so a 15-second intro stayed in the song. When SponsorBlock doesn't
+  answer at the look at a link, the cutting stays on and yt-dlp asks again: silence was taken for
+  "nothing is marked". The sound made of a downloaded video is cut too, unless its ads were kept on
+  purpose.
 - **A fragment is taken as it is, its ads too.** SponsorBlock counts from the video's start and yt-dlp
   cuts by the fragment's own: 5:00–7:00 of a video with an ad at 0:30 lost half a minute that was
   wanted, and an ad inside the fragment stayed.

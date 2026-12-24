@@ -676,6 +676,30 @@ const S = {
     expect(/−0:20$/.test(v) && !/разговоры/.test(vtip), `as video: ${v} (${vtip})`);
     await back();
   },
+  // The talking in a music video goes however short it is (12 s of an intro stayed: under 20 it wasn't
+  // even offered), when SponsorBlock was silent at the look (yt-dlp asks it again), and from the sound
+  // made of a downloaded video, which had nothing to cut out of it as a video.
+  async intro({ pg, paste, card, mode, answer, expect }) {
+    const facts = async more => answer('/api/inspect', async (b, r) => Object.assign(await (await r.fetch()).json(), more));
+    const sent = () => pg.evaluate(() => options(cards[0]).sponsors);
+    await mode('audio');
+    let back = await facts({ ads: 0, adsSec: 0, offtopic: 12 });
+    await paste(L('i1', 'Song'));
+    const chips = (await card()).chips;
+    expect(chips.some(x => /Только музыка, −0:12/.test(x)) && await sent() === true, `12 s of an intro are cut, and it says so (${chips.join(' | ')}; cut: ${await sent()})`);
+    await back(); back = await facts({ ads: -1, adsSec: 0, offtopic: 0 });
+    await pg.evaluate(() => setCards([])); await paste(L('i2', 'Song'));
+    expect(await sent() === true && (await card()).chips.length === 1, `SponsorBlock was silent: still asked to cut (${await sent()}), nothing promised (${(await card()).chips.join(' | ')})`);
+    await back();
+    let asked = [];
+    back = await answer('/api/add', async (b, r) => { asked.push(JSON.parse(r.request().postData())); return { ids: [] }; });
+    const row = more => pg.evaluate(j => { other({ name: '', j }); }, Object.assign({ url: L('i3', 'Song'), mode: 'video', sponsors: false }, more));
+    await row({}); await sleep(200);
+    await pg.evaluate(u => { facts[u] = { ads: 1 }; }, L('i3', 'Song')); await row({}); await sleep(200);
+    expect(asked.length === 2 && asked[1].sponsors === false, `its ads were kept on purpose: so they are in the sound (${JSON.stringify(asked.map(a => a.sponsors))})`);
+    expect(asked[0].mode === 'audio' && asked[0].sponsors === true, `the sound of a video that had no ads: ${JSON.stringify(asked.map(a => a.sponsors))}`);
+    await back();
+  },
   // Times typed before the look at the video is over are fitted to its length when that comes. The card
   // said "5:00–3:20" and a length under zero, a handle was outside the window, and Download sent them.
   async lateTimes({ pg, paste, card, looked, answer, told, expect }) {

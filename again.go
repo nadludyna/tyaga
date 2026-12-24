@@ -97,7 +97,7 @@ func (j *Job) looked() (Facts, bool) {
 // other download.
 func (j *Job) cutsAds() bool {
 	f, known := j.looked()
-	return j.Sponsors && !j.fragment() && !(known && f.Ads == 0 && (f.Offtopic < 20 || j.Mode != "audio"))
+	return j.Sponsors && !j.fragment() && !(known && f.Ads == 0 && (f.Offtopic < 1 || j.Mode != "audio"))
 }
 
 // wish says all that a download was asked to be: two rows with the same one are the same download.
