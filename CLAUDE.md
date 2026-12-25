@@ -3,11 +3,12 @@
 ТЯГА (pronounced *TYA-ga*; file name `tyaga`) downloads video and music from YouTube with yt-dlp.
 It is a **Windows and Linux app**: one Go program (no CGO) with its own window and tray icon. On
 Windows: Wails v3 and WebView2; the tray menu is a separate small window (`ui/menu.html`). On
-Linux (made for Omarchy: Arch and Hyprland): the program serves the page on `127.0.0.1` and shows
-it as an app window of a Chromium-family browser (`window_linux.go`); the tray icon, its menu,
-notifications and the folder dialog go over D-Bus (`tray_linux.go`). The window shows one
-embedded page (`ui/`: `index.html`, `page.css`, `page.js`, merged into one document when served).
-With `-no-browser` (the test stand, CI) it's only the server. There are no macOS releases.
+Linux (the owner has CachyOS with KDE Plasma on Wayland; Hyprland is handled too): the program
+serves the page on `127.0.0.1` and shows it as an app window of a Chromium-family browser
+(`window_linux.go`); the tray icon, its menu, notifications and the folder dialog go over D-Bus
+(`tray_linux.go`). The window shows one embedded page (`ui/`: `index.html`, `page.css`,
+`page.js`, merged into one document when served). With `-no-browser` (the test stand, CI) it's
+only the server. There are no macOS releases.
 
 `README.md` covers what ТЯГА does and how to run it from source, `app/README.md` where things are in
 the code: the Go files named here are in `app/`.
@@ -27,8 +28,8 @@ are the way they are, and what was tried and rejected. Read both before changing
   why in the comment at the top of `data.go`. WebView2, the Linux window's browser and the external
   tools default to AppData and the user profile: always pass them a folder explicitly (see
   `toolEnv`, `cacheArgs` in `tools.go`, `browserArgs` in `window_linux.go`).
-- **Minimal network access.** Every host ТЯГА contacts is listed under "Privacy and security" in
-  the README. A new network call needs a new line there, with a reason.
+- **Minimal network access.** Every host ТЯГА contacts is listed in `docs/privacy.md`. A new network
+  call needs a new line there, with a reason.
 - **Never commit cookies** (`youtube-cookies.txt`, `*cookies*.txt`, `tyaga-data/`): they give
   access to someone's YouTube account. `.gitignore` excludes them; don't work around it.
 - The page renders titles and errors as **text only** (never `innerHTML` with data from yt-dlp or
@@ -48,7 +49,8 @@ are the way they are, and what was tried and rejected. Read both before changing
 3. **One PR per piece of work.** The description says what changed, why, how it was checked and
    what wasn't checked. A decision that changes how ТЯГА behaves gets a couple of lines in
    `docs/decisions.md` under its topic (what was chosen, why, what was rejected, what it
-   replaced). Update the README when something users see or do changes.
+   replaced). Update the README when something users see or do changes, in
+   a sentence: it is short on purpose.
 4. **Releases** are made on GitHub: Actions → Release, with a version like `v1.2.0`. Never delete
    and recreate a release: a fix gets the next patch version (`v1.2.1`), a new feature the next
    minor (`v1.3.0`).
