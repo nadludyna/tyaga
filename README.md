@@ -104,27 +104,9 @@ Releases are made from Actions → **Release** with a version like `v2.1.0`. Rul
 
 | | |
 |---|---|
-| `main.go`, `app.go` | local server and API; logging, single-instance lock, shutdown |
-| `jobs.go`, `auto.go`, `fragment.go`, `lines.go` | download queue, yt-dlp arguments and output parsing; waiting for the look at a link; a fragment's progress; reading long lines |
-| `size.go` | qualities, the choice of formats, the file size estimate |
-| `inspect.go`, `links.go` | fetching link info for a card; the forms a link comes in, and why a video can't be downloaded |
-| `search.go` | search by name |
-| `given.go` | links given to the program (`tyaga <link>`), also to one that is already running |
-| `work.go`, `place.go` | a download's working folder: unfinished files, resuming, cleaning up; moving finished files out of it under free names |
-| `tools.go`, `toolfiles.go`, `ytdlp_unpacked.go` | downloading and updating yt-dlp, ffmpeg and Deno; unpacking them safely |
-| `update.go` | ТЯГА's own updates |
-| `cover.go`, `album.go`, `lyrics.go` | album covers; real artists and albums; lyrics |
-| `merge.go`, `tracks.go` | joining a playlist into one file; splitting an album into tracks |
-| `edit.go` | the pencil: a finished file's title and author, into its tags and its name |
-| `queue.go`, `data.go` | queue persistence across restarts; the `tyaga-data` folder |
-| `archive.go`, `again.go` | what was downloaded, so a renamed file isn't fetched again; pointing to the row that already has it |
-| `words.go`, `notices.go` | the words outside the page in both languages; notifications |
-| `login.go` | YouTube sign-in |
-| `window_windows.go` | Windows: window, tray icon and tray menu |
-| `window_linux.go`, `window_gtk_linux.go`, `tray_linux.go`, `notices_linux.go` | Linux: the browser's app window, ТЯГА's own GTK window, Hyprland, the sign-in window; tray icon, folder dialog, notifications (D-Bus) |
-| `proc_*.go`, `media_*.go`, `window_other.go` | platform-specific code: processes, opening files, the clipboard, Music and Videos folders |
+| `app/` | the program: `main.go` only starts it; which file is for what is in [`app/README.md`](app/README.md) |
 | `ui/` | the page: `index.html`, `page.css`, `page.js` (inlined into one page when served); `menu.html` (Windows tray menu); the font |
-| `winres/`, `rsrc_*.syso` | icon and version info embedded in the exe |
+| `winres/` | the icon and version info embedded in the exe |
 | `stand/` | test stand: the real program against a fake yt-dlp |
 | `docs/` | window behaviour rules (`ui-principles.md`); design decisions and their reasons (`decisions.md`) |
 

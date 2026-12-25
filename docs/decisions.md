@@ -694,8 +694,13 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 - **The page in `ui/` is three files, served as one document**: `index.html` (markup),
   `page.css`, `page.js`. At startup ТЯГА inlines the style and script back into the page
   (`inlinePage`), byte for byte, so the window still loads a single document with no extra
-  requests. Previously one 2,800-line `index.html`. The Go code stays one flat `package main` in
-  the root. Rejected: splitting it into packages (`internal/cover`, ...): the files share the
-  tools, the log and the jobs, so it would mean renaming exports just for the folder structure,
-  and the `.syso` icon has to sit next to `main` anyway.
+  requests. Previously one 2,800-line `index.html`.
+- **The Go code is one flat package in `app/`, its tests beside it**, and the root has only `main.go`,
+  which starts it, so `go run .` and the release build are what they were. It replaced everything in the
+  root: 92 Go files stood before the README (the owner). Rejected: a folder for the tests alone (they use
+  what the code doesn't export, and Go looks for them beside it), and splitting the code into packages
+  (`internal/cover`, ...): the files share the tools, the log and the jobs, so it would mean renaming
+  exports just for the folder structure. The page (`ui/`) and the icon (`winres/`) are packages of a few
+  lines, because Go builds in only files under a package's own folder; the exe's `.syso` icon is linked in
+  from `winres/` too.
 - **One piece of work = one branch = one PR.** Releases only for Windows x64 and ARM64.
