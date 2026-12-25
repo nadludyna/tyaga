@@ -588,7 +588,7 @@ button.side:hover .veil,button.side:focus-visible .veil{opacity:1}
 @media (max-width:560px){
   .side{width:80px;margin-right:12px}
   .acts{margin-left:8px}
-  .acts .pen{display:none}
+  .acts .quiet{display:none}
   .acts .pill{min-width:0;padding:0;width:36px}
   .acts .pill span{display:none}
   .sub{padding-left:92px}

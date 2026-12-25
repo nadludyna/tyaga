@@ -538,14 +538,18 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 - **Stop all, Resume all and Retry all are words in the header**, one at a time, whichever makes
   sense now. Ten failed downloads used to need ten clicks.
 - **A narrow window (under 560 px) keeps the time left**: the numbers drop the speed, the buttons
-  drop their words, the pencil goes. Under 390 px (a page zoomed to 200 %) the pictures go too, so
-  the names stay readable. The header puts failures first, so a cut-off line keeps them.
+  drop their words, the pencil and ✕ move into the "⋯" menu. Under 390 px (a page zoomed to
+  200 %) the pictures go too, so the names stay readable. The header puts failures first, so a cut-off line keeps them.
 - **A row says its next step in words**: Retry on a failed one, Resume on a stopped one, Sign in where
   YouTube asked for it, Download again where the file is gone. A finished row has the pencil, Copy,
-  the folder and "⋯" with the rest (also as video or audio, the link, open on YouTube, copy the
-  error, remove). A click on the picture plays the file. It replaced equal outlined icon buttons,
+  the folder, ✕ and "⋯" with the rest (also as video or audio, the link, open on YouTube, copy the
+  error). A click on the picture plays the file. It replaced equal outlined icon buttons,
   where Retry and Copy looked alike; that had been chosen over words because of a gap in English,
   which isn't there now that the buttons are right-aligned.
+- **✕ (Remove from the list) is on the row** of everything that's over, under the header's Clear
+  (the owner; it was the last item of the "⋯" menu, two clicks away). It stands before "⋯", not at
+  the row's end: Stop is there while the row downloads, and a second click would remove the row.
+  Under 560 px it stays in the menu: on the row it left "Night Drive" as "Night Dri…".
 - **"Resume" when something was kept, "Retry" when it starts from nothing.** The same two words
   everywhere: rows, the header, the tray menu.
 - **✕ on a running row stops it and keeps what was fetched, on a queued row removes it**, with
@@ -649,7 +653,8 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   logo's eye opening wide, a finished row's glow) keep their length.
 - **The logo is a fish's eye with the play button for a pupil**, the eye of the social preview's fish
   (the owner, 2026-12: the window was underwhelming next to that picture, the logo most of all).
-  The fish on the line and in the tray menu has the same eye. The icon has a simpler drawing for
+  The fish on the line and in the tray menu has the same eye, a seventh smaller than at first (the
+  owner). The icon has a simpler drawing for
   32 px and less (`winres/icon-small.svg`; `winres/icon.js` makes `icon.ico` of both). It replaced a
   whole fish on a hook, which was a blur at 16 px. Rejected by the owner: a big fish with that eye in
   the empty window's water (it looked strange there).
