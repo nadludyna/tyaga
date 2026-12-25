@@ -114,7 +114,7 @@ var RU = {
   "The downloads folder isn't there: plug the drive in or pick another one.": 'Папки для загрузок нет на месте: подключи диск или выбери другую.',
   'YouTube refused several times. Try again later.': 'YouTube несколько раз отказал. Попробуй позже.', "There's no space left on the disk. Free some up.": 'На диске кончилось место. Освободи немного.',
   "ТЯГА can't write to this folder: pick another one.": 'В эту папку нельзя сохранять: выбери другую.', "ТЯГА can't download from this page.": 'С этой страницы ТЯГА качать не умеет.',
-  "Couldn't download it. Copy the error to see the details.": 'Скачать не получилось. Подробности — в тексте ошибки, его можно скопировать.',
+  "Couldn't download it. Copy the error to see the details.": 'Скачать не получилось. Подробности — в тексте ошибки, скопируй его.',
   "SponsorBlock didn't answer: the ads are still in.": 'SponsorBlock не ответил: реклама осталась.', 'The picked videos are no longer in the playlist.': 'Выбранных видео в плейлисте больше нет.',
   "The fragment times look wrong. Examples: 1:20, 0:45, 1:02:03; \"to\" after \"from\".": 'Время фрагмента не похоже на правду. Примеры: 1:20, 0:45, 1:02:03; «до» позже «с».',
   "ТЯГА is still getting ready. Sign in again once it's done.": 'ТЯГА ещё готовится. Войди снова, когда она будет готова.', "Couldn't open the sign-in window.": 'Не получилось открыть окно входа.',
@@ -2014,6 +2014,9 @@ function updateRow(r, j) {
 }
 function word(icon, text, run, cls) { var b = el('button', 'pill' + (cls ? ' ' + cls : '')); b.type = 'button'; b.innerHTML = ic(icon); b.append(el('span', '', T(text))); b.setAttribute('aria-label', T(text)); b.onclick = run; return b; }
 function dots(r) { var b = button('ibtn', 'more', 'More', function (e) { e.stopPropagation(); if (flyOpen && flyOpen.btn === b) closeFly(); else rowMenu(r, b, 0, 0, e.detail === 0); }); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); return b; }
+// ✕: removes the row from the list. On a finished row it goes before the dots, not in Stop's place,
+// so a second click on Stop can't remove the row.
+function off(r, cls) { return button('ibtn ' + cls, 'x', 'Remove from the list', function () { remove(r); }); }
 function fillActs(r, j, running, needIn) {
   var a = r.acts, retry = function () { act('/api/retry', { id: j.id }).then(refresh); };
   if (r.editing) {
@@ -2025,19 +2028,19 @@ function fillActs(r, j, running, needIn) {
     return;
   }
   if (running) { a.append(button('ibtn stop', 'x', 'Stop', function () { act('/api/cancel', { id: j.id }).then(refresh); })); return; }
-  if (j.status === 'queued') { a.append(button('ibtn stop', 'x', 'Remove from the list', function () { remove(r); })); return; }
-  if (j.status === 'done' && j.gone) { a.append(word('down', 'Download again', retry), dots(r)); return; }
+  if (j.status === 'queued') { a.append(off(r, 'stop')); return; }
+  if (j.status === 'done' && j.gone) { a.append(word('down', 'Download again', retry), off(r, 'quiet'), dots(r)); return; }
   if (j.status === 'done') {
     if (j.error) a.append(button('ibtn', 'retry', 'Retry', retry)); // some of a playlist's were skipped
-    if (!j.files.length) { a.append(dots(r)); return; }
+    if (!j.files.length) { a.append(off(r, 'quiet'), dots(r)); return; }
     if (j.tags) a.append(button('ibtn quiet pen', 'pen', 'Rename', function () { editRow(r); }));
     a.append(button('ibtn', 'copy', j.files.length > 1 ? 'Copy all files' : 'Copy the file', function () { copyFiles(r, this); }),
-      button('ibtn fill', 'folder', 'Show in the folder', function () { withFile('/api/reveal', { id: j.id, n: j.files.length - 1 }); }), dots(r));
+      button('ibtn fill', 'folder', 'Show in the folder', function () { withFile('/api/reveal', { id: j.id, n: j.files.length - 1 }); }), off(r, 'quiet'), dots(r));
     return;
   }
   if (needIn) a.append(word('user', 'Sign in', signIn, 'solid'));
   else a.append(j.stopped && !partText(j) ? word('down', 'Resume', retry) : word('retry', 'Retry', retry)); // (a fragment starts over: ffmpeg fetches it in one go)
-  a.append(dots(r));
+  a.append(off(r, 'quiet'), dots(r));
 }
 // The file (all of them, for a row with several) goes to the clipboard: Ctrl+V in a chat attaches
 // it. Said where it was clicked, with what to do next: a tick alone didn't say it was a file.
@@ -2074,8 +2077,8 @@ function undoClear() { act('/api/unclear', {}).then(refresh); }
 // A row's menu: what isn't worth a button of its own. By its dots, or a right click on the row.
 function rowMenu(r, b, x, y, byKey) {
   var m = $('rowMenu'), j = r.j, L = [], add = function (icon, name, run, cls) { L.push(item(icon, T(name), '', undefined, function () { closeFly(true); run(); })); L[L.length - 1].dataset.k = icon; if (cls) L[L.length - 1].classList.add(cls); };
-  var done = j.status === 'done', file = done && j.files.length && !j.gone, over = !/^(running|queued)$/.test(j.status);
-  if (file && j.tags && innerWidth <= 560) add('pen', 'Rename', function () { editRow(r); }); // no room there for its button
+  var done = j.status === 'done', file = done && j.files.length && !j.gone, over = !/^(running|queued)$/.test(j.status), narrow = innerWidth <= 560; // (no room there for the row's .quiet buttons)
+  if (file && j.tags && narrow) add('pen', 'Rename', function () { editRow(r); });
   if (over && ytIds(j.url).v && !isList(j)) { // ("also" only when there's a file already)
     var as = done ? { video: 'Also as video', audio: 'Also as audio' } : { video: 'Download as video', audio: 'Download as audio' }, to = j.mode === 'audio' ? 'video' : 'audio';
     add(to, as[to], function () { other(r); });
@@ -2083,7 +2086,7 @@ function rowMenu(r, b, x, y, byKey) {
   add('link', 'Copy the link', function () { copyText(j.url, b || r.name); });
   add('out', isYouTube(j.url) ? 'Open on YouTube' : 'Open the page', function () { act('/api/link', { id: j.id }); });
   if (j.status === 'error') add('note', 'Copy the error', function () { copyText('ТЯГА ' + (state.version || '') + '\nLink: ' + j.url + '\n' + (j.errorRaw || j.error || ''), b || r.name); });
-  if (over || j.status === 'queued') { L.push(el('hr')); add('x', 'Remove from the list', function () { remove(r); }, 'bad'); }
+  if (over && narrow) { L.push(el('hr')); add('x', 'Remove from the list', function () { remove(r); }, 'bad'); }
   m.innerHTML = '';
   L.forEach(function (e) { m.append(e); });
   openFly(b || r.name, m, byKey, function (fly) {

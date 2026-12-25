@@ -199,7 +199,7 @@ const S = {
       const at = () => [...document.querySelectorAll('#list .job')].map(j => [j.getAttribute('aria-label').slice(-2), j.classList.contains('bye'), Math.round(j.getBoundingClientRect().top)]);
       (function look() { __f.push(at()); if (__f.length < 90) requestAnimationFrame(look); })();
     });
-    await menu('#list .job:nth-child(1)', 'x'); await sleep(1300);
+    await pg.click('#list .job:nth-child(1) [data-tip="Remove from the list"]'); await sleep(1300);
     const f = await pg.evaluate(() => window.__f), first = f[0][0][0];
     let jump = 0, order = true;
     f.forEach((now, i) => { if (!i) return; now.forEach(([n, , y]) => { const w = f[i - 1].find(x => x[0] === n); if (w) jump = Math.max(jump, Math.abs(w[2] - y)); }); const k = now.findIndex(x => x[1]); if (k > 0) order = false; });
@@ -264,7 +264,8 @@ const S = {
     expect(/Докачать.*job/.test(await mark('Stop')), 'after Stop: ' + await at());
     await idle();
     await press('.job.done [aria-haspopup]'); expect(await pg.evaluate(() => !!document.activeElement.closest('#rowMenu')), 'Enter opens the row menu with the focus in it: ' + await at());
-    await pg.keyboard.press('End'); await pg.keyboard.press('Enter'); await sleep(900);
+    await pg.keyboard.press('Escape'); await sleep(200);
+    await press('.job.done [data-tip="Remove from the list"]'); await sleep(200);
     expect(!!await mark('Remove from the list'), 'after Remove from the list: ' + await at());
     await press('#clear'); expect(!!await mark('Clear'), 'after Clear: ' + await at());
     await pg.focus('.inote button').catch(() => {}); await pg.keyboard.press('Enter'); await sleep(900); expect(!!await mark('Undo'), 'after Undo: ' + await at());
@@ -1323,8 +1324,8 @@ const S = {
   // ---- done ----
 
   // A finished row: a click on its picture plays the file, so does a double-click on the row; the
-  // folder button shows it; its menu copies the link, downloads it the other way and takes it off
-  // the list, with a way back.
+  // folder button shows it; its menu copies the link and downloads it the other way; its ✕ takes it
+  // off the list, with a way back. In a narrow window the ✕ is in the menu.
   async row({ pg, paste, go, idle, menu, rows, told, last, answer, expect }) {
     const played = [], shown = [];
     const a = await answer('/api/play', b => { played.push(b); return { ok: true }; }), b = await answer('/api/reveal', x => { shown.push(x); return { ok: true }; });
@@ -1346,10 +1347,21 @@ const S = {
     const two = await rows();
     expect(two.length === 2 && await pg.evaluate(() => state.jobs[1].mode) === 'video', '"Also as video" adds the video');
     await idle();
+    const cross = '.job:nth-child(1) [data-tip="Remove from the list"]', back = async how => {
+      expect((await rows()).length === 1 && /Убрано/.test(await pg.$eval('.inote', e => e.textContent)), `removed from the list ${how}, and said`);
+      await pg.click('.inote .pill'); await sleep(900);
+      expect((await rows()).length === 2 && (await rows())[0].name === two[0].name, 'Undo puts it back in its place');
+    };
+    await pg.click('.job:nth-child(1) .acts [aria-haspopup]'); await sleep(200);
+    expect(!(await pg.$('#rowMenu [data-k=x]')), 'the menu does not repeat the ✕ on the row');
+    await pg.keyboard.press('Escape'); await sleep(200);
+    await pg.dblclick(cross); await sleep(900); // (the row under it slides to the pointer: it stays)
+    await back('by a double-click on its ✕');
+    await pg.setViewportSize({ width: 440, height: 900 }); await sleep(300);
+    expect(await pg.isHidden(cross), 'a narrow window has no ✕ on the row');
     await menu('.job:nth-child(1)', 'x'); await sleep(700);
-    expect((await rows()).length === 1 && /Убрано/.test(await pg.$eval('.inote', e => e.textContent)), 'removed from the list, and said');
-    await pg.click('.inote .pill'); await sleep(900);
-    expect((await rows()).length === 2 && (await rows())[0].name === two[0].name, 'Undo puts it back in its place');
+    await back('by the menu');
+    await pg.setViewportSize({ width: 653, height: 900 });
     await a(); await b();
   },
   // The file moved or deleted by hand: the row says so instead of doing nothing, and offers to
@@ -1723,6 +1735,10 @@ const S = {
     const seen = new Set([y0]);
     for (let i = 0; i < 16; i++) { await pg.mouse.move(ax - 30 + (i % 4) * 12, ay + 60 + (i % 3) * 8, { steps: 3 }); await sleep(200); seen.add(await at()); }
     expect(seen.size === 1, `the rows stay put after a ✕ (at ${[...seen].join(', ')})`);
+    // Once more where Stop was, when the row has its other buttons already: it stays in the list.
+    await pg.mouse.click(ax, ay); await sleep(500);
+    expect((await rows()).length === 3, 'a second click where Stop was does not take the row off the list');
+    await pg.keyboard.press('Escape');
     void busy;
     for (const f of off) await f();
   },
