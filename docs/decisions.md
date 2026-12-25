@@ -8,9 +8,9 @@ couple of lines. The dated history is in git (this file was a dated log until 20
 ## Scope
 
 - **Windows and Linux.** Built for the owner's own use, on the system the owner uses: Windows
-  until 2026-12, then Linux ([Omarchy](https://omarchy.org): Arch, Hyprland). Linux releases came
-  back for that reason; they had been rejected (nobody used them, and a Wails window needs CGO and
-  WebKitGTK). Both are pure Go, no CGO. Rejected: macOS (nobody uses it).
+  until 2026-12, then Linux ([CachyOS](https://cachyos.org): Arch, KDE Plasma on Wayland). Linux
+  releases came back for that reason; they had been rejected (nobody used them, and a Wails window
+  needs CGO and WebKitGTK). Both are pure Go, no CGO. Rejected: macOS (nobody uses it).
 - **A downloader, not a show.** The window answers four questions: where to paste, what I'll get,
   is it downloading and how long is left, where is the file. One compact row per
   download, like Seal and 4K Video Downloader. Tried and rejected: falling notes, the link flying
@@ -100,7 +100,7 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   none). The window is found by its browser's process, not its name.
   Dispatches go in the language the socket speaks, asked once (`eval`): hyprlang up to 0.54,
   Lua from 0.55 (only Lua from 0.57: the old form failed there, the window stayed a tile and ×
-  did nothing; seen on the owner's Omarchy, Hyprland 0.57.2). It floats once the page has
+  did nothing; seen on Omarchy, Hyprland 0.57.2). It floats once the page has
   said its height (as the Windows window shows only then), and is watched for 3 s: put back in
   the tiles by a desktop's rule (Omarchy tiles Chromium's windows), it floats again. The window's
   browser runs with `--disable-extensions` (Omarchy's Chromium flags load three into any profile). Rejected: a rule in `hyprland.conf` (ТЯГА doesn't write outside its folder, and
@@ -703,4 +703,7 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   exports just for the folder structure. The page (`ui/`) and the icon (`winres/`) are packages of a few
   lines, because Go builds in only files under a package's own folder; the exe's `.syso` icon is linked in
   from `winres/` too.
+- **The README is short**: what ТЯГА does, how to start it and what people trip over, a sentence or two
+  each. It replaced 2,400 words: too much text (the owner). What ТЯГА connects to is in `docs/privacy.md`,
+  the files of the program in `app/README.md`, the rest in the window itself.
 - **One piece of work = one branch = one PR.** Releases only for Windows x64 and ARM64.
