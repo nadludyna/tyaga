@@ -208,7 +208,7 @@ func TestRetitle(t *testing.T) {
 
 // TestLiveAlbum asks the real MusicBrainz about a fan's upload of a soundtrack (the playlist
 // PLSaqatgfAMp3AKCD344q2waVX4vOKjkt2, "Echo Point Nova OST" by VideoGameGut5).
-// Off by default (needs the internet): TYAGA_LIVE=1 go test -run Live -v
+// Off by default (needs the internet): TYAGA_LIVE=1 go test ./app -run Live -v
 func TestLiveAlbum(t *testing.T) {
 	if os.Getenv("TYAGA_LIVE") == "" {
 		t.Skip("set TYAGA_LIVE=1 to ask the real catalogue")
@@ -273,7 +273,7 @@ func TestSongArtist(t *testing.T) {
 }
 
 // TestLiveSongArtist asks Apple's real catalogue who sings songs uploaded by someone else.
-// Off by default (needs the internet): TYAGA_LIVE=1 go test -run Live -v
+// Off by default (needs the internet): TYAGA_LIVE=1 go test ./app -run Live -v
 func TestLiveSongArtist(t *testing.T) {
 	if os.Getenv("TYAGA_LIVE") == "" {
 		t.Skip("set TYAGA_LIVE=1 to ask the real catalogue")

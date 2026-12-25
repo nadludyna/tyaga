@@ -11,7 +11,7 @@ import (
 )
 
 // TestLiveCovers asks the real Apple Music catalogue which cover each song gets.
-// Off by default (needs the internet): TYAGA_LIVE=1 go test -run Live -v
+// Off by default (needs the internet): TYAGA_LIVE=1 go test ./app -run Live -v
 func TestLiveCovers(t *testing.T) {
 	if os.Getenv("TYAGA_LIVE") == "" {
 		t.Skip("set TYAGA_LIVE=1 to ask the real catalogue")
