@@ -653,7 +653,8 @@ couple of lines. The dated history is in git (this file was a dated log until 20
   logo's eye opening wide, a finished row's glow) keep their length.
 - **The logo is a fish's eye with the play button for a pupil**, the eye of the social preview's fish
   (the owner, 2026-12: the window was underwhelming next to that picture, the logo most of all).
-  The fish on the line and in the tray menu has the same eye. The icon has a simpler drawing for
+  The fish on the line and in the tray menu has the same eye, a seventh smaller than at first (the
+  owner). The icon has a simpler drawing for
   32 px and less (`winres/icon-small.svg`; `winres/icon.js` makes `icon.ico` of both). It replaced a
   whole fish on a hook, which was a blur at 16 px. Rejected by the owner: a big fish with that eye in
   the empty window's water (it looked strange there).

@@ -2706,9 +2706,9 @@ var waveTarget = {}, waveState = {};
     cx.fillStyle = col;
     tailPath(); cx.fill(); bodyPath(); cx.fill();
     cx.fillStyle = EYE;
-    cx.beginPath(); cx.arc(.3, -.1, .56, 0, 2 * Math.PI); cx.fill();
+    cx.beginPath(); cx.arc(.3, -.1, .48, 0, 2 * Math.PI); cx.fill();
     cx.fillStyle = PUPIL;
-    cx.beginPath(); cx.moveTo(.12, -.42); cx.lineTo(.12, .22); cx.lineTo(.68, -.1); cx.closePath(); cx.fill();
+    cx.beginPath(); cx.moveTo(.15, -.37); cx.lineTo(.15, .17); cx.lineTo(.63, -.1); cx.closePath(); cx.fill();
     cx.restore();
   }
 
